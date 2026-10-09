@@ -77,6 +77,10 @@ describe('AdminProjects', () => {
     const user = userEvent.setup();
     renderComponent();
     
+    await waitFor(() => {
+      expect(global.fetch).toHaveBeenCalledTimes(1);
+    });
+
     const btn = screen.getByRole('button', { name: /Create New Post/i });
     await user.click(btn);
     
