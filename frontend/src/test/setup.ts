@@ -50,4 +50,25 @@ window.getComputedStyle = element => {
     },
   });
 };
-afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+// Safeguard: define window fallback on prototype to prevent ReferenceError: window is not defined
+// when React Scheduler flushes passive effects after JSDOM environment teardown
+const globalProto = Object.getPrototypeOf(globalThis);
+let fallbackWindow: any = null;
+if (globalProto && !Object.getOwnPropertyDescriptor(globalProto, 'window')) {
+  Object.defineProperty(globalProto, 'window', {
+    get() {
+      return fallbackWindow || {};
+    },
+    set(val) {
+      fallbackWindow = val;
+    },
+    configurable: true,
+  });
+}
+
+afterEach(async () => {
+  cleanup();
+  vi.restoreAllMocks();
+  // Drain React 18 Scheduler immediate tasks before JSDOM environment is torn down
+  await new Promise(resolve => setImmediate(resolve));
+});
