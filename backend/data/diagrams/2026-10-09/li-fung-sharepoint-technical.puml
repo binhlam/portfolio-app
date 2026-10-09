@@ -1,0 +1,84 @@
+@startuml
+skinparam backgroundColor #F1F5FC
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 15
+skinparam defaultFontColor #182B47
+skinparam ArrowColor #2D678C
+skinparam ArrowFontSize 13
+skinparam ArrowThickness 1.5
+skinparam componentStyle rectangle
+skinparam roundcorner 7
+skinparam nodesep 25
+skinparam ranksep 30
+skinparam packageStyle rectangle
+skinparam packageBackgroundColor #EAF4FB
+skinparam packageBorderColor #5485A4
+skinparam packageFontColor #244B7B
+skinparam componentBackgroundColor #D8ECFB
+skinparam componentBorderColor #326B91
+skinparam componentBackgroundColor<<AI>> #E0F5ED
+skinparam componentBorderColor<<AI>> #4E9F81
+skinparam databaseBackgroundColor #EADFF2
+skinparam databaseBorderColor #9262AD
+skinparam actorBackgroundColor #D9F3E6
+skinparam actorBorderColor #48A779
+skinparam noteBackgroundColor #FFF5C4
+skinparam noteBorderColor #D9AC25
+skinparam titleFontSize 24
+skinparam dpi 130
+hide stereotype
+title SharePoint techpack intake — High-level architecture
+
+top to bottom direction
+actor "Product team" as user
+package "Document sources / staging" {
+ component "SharePoint\nXLSX source + published PDF" as sp
+ component "Excel Online\nOffice Script" as excel
+ component "OneDrive\nTemporary file + PDF conversion" as drive
+ component "Azure Blob Storage\nPaired XLSX / PDF" as blob
+}
+package "Workflow orchestration" {
+ component "Azure Logic Apps\nFile trigger + XLSX gate\nStage files / HTTP call / result branch" as logic
+}
+package "Python extraction backend" {
+ component "Extraction controller\nValidate metadata / select parser\nDownload paired artifacts" as ctrl
+ component "Workbook parser\npandas + openpyxl\nProduct / BOM fields" as parse
+ component "Version comparison\nLatest PDF / group identity\nIdentical returns early" as version
+ component "PDF image extraction\nFile / cover references" as image
+ component "Gemini\nCover-image selection\nInvalid response: fallback" as gemini <<AI>>
+ component "Persistence services\nStyle log, images, latest version" as persist
+ component "Separate text preparation\nContent cache / embedding operation" as emb
+}
+package "Data / AI services" {
+ database "PostgreSQL\nStyle versions + latest records\nImage / document references" as db
+ component "Azure OpenAI\nText embeddings on cache miss" as openai <<AI>>
+}
+user -down-> sp
+sp <--> logic : file trigger / Success PDF
+logic --> excel
+logic -right-> drive : stage / convert
+logic -right-> blob
+logic -down-> ctrl : HTTP metadata POST
+ctrl --> blob : download
+ctrl -down-> parse
+parse -down-> version
+version -down-> image : changed document
+image -right-> gemini
+image -down-> persist : selected cover / images
+persist -down-> db
+ctrl -up-> logic : parsed result
+logic -right-> drive : branch-dependent deletion
+emb --> db : read content / update vectors
+emb -right-> openai : cache miss
+note bottom of emb
+Separate searchable-text preparation operation.
+The supplied Logic Apps definition
+does not directly invoke this operation.
+end note
+note bottom of ctrl
+Backend finally cleans local working artifacts.
+Logic Apps OneDrive cleanup is not unconditional.
+end note
+
+@enduml

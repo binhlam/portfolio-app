@@ -1,0 +1,131 @@
+import { useEffect, useRef, useState } from 'react';
+import { Alert, Button, Collapse, Input, Spin, Tag } from 'antd';
+import { ArrowUpOutlined, CodeOutlined, MessageOutlined, ReloadOutlined } from '@ant-design/icons';
+import { Link } from 'react-router-dom';
+import { ApiError, request, type ChatResponse, type Health, type TraceEvent } from '../../shared/api/client';
+
+
+const PROJECT_EXAMPLES = [
+  'What was the main challenge in this project, and how did Binh address it?',
+  'How was the solution implemented, and what did it produce?',
+];
+
+const EXAMPLES = [
+  'Who is Thai Binh Lam?',
+  'What is his tech stack and strengths?',
+  'What questions would a tech lead ask about his work?'
+];
+type Exchange = { question: string; response?: ChatResponse; error?: ApiError };
+
+function Trace({ events }: { events: TraceEvent[] }) {
+  if (events.length === 0) return null;
+  return <Collapse ghost className="trace" items={[{
+    key: 'trace', label: <span><CodeOutlined /> View MCP trace <span className="trace-count">{events.length} steps</span></span>,
+    children: <ol className="trace-events">{events.map((event, index) => <li key={`${event.step}-${index}`}>
+      <div className="trace-event-heading"><strong>{event.label}</strong><span>{event.elapsed_ms} ms</span></div>
+      <details><summary>Details</summary><pre>{JSON.stringify(event.data, null, 2)}</pre></details>
+    </li>)}</ol>,
+  }]} />;
+}
+
+export function ChatPanel({ projectId, health, onRefresh, onFilter }: {
+  projectId: string | null; health: Health | null; onRefresh: () => void; onFilter?: (tech: string[] | null) => void;
+}) {
+  const [question, setQuestion] = useState('');
+  const [exchanges, setExchanges] = useState<Exchange[]>([]);
+  const [loading, setLoading] = useState(false);
+  const input = useRef<React.ComponentRef<typeof Input.TextArea>>(null);
+  const activeRequest = useRef<AbortController | null>(null);
+  const end = useRef<HTMLDivElement>(null);
+
+  useEffect(() => () => activeRequest.current?.abort(), []);
+  useEffect(() => { end.current?.scrollIntoView({ block: 'nearest' }); }, [loading, exchanges]);
+
+  async function ask(value: string) {
+    const text = value.trim();
+    if (!text || loading) return;
+    setQuestion('');
+    setLoading(true);
+    const controller = new AbortController();
+    activeRequest.current = controller;
+    setExchanges(previous => [...previous, { question: text }]);
+    try {
+      const response = await request<ChatResponse>('/chat', {
+        method: 'POST', body: JSON.stringify({ question: text, project_id: projectId || null }),
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(85000)]),
+      });
+      setExchanges(previous => [...previous.slice(0, -1), { question: text, response }]);
+      
+      // Execute side effects if present in trace
+      const filterEvent = response.trace.find(t => t.step === 'Tool call: filter_projects');
+      if (filterEvent && onFilter) {
+        const args = (filterEvent.data as any).arguments || {};
+        onFilter(args.technologies || null);
+      } else if (onFilter) {
+        onFilter(null);
+      }
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      const problem = error instanceof ApiError ? error : new ApiError('The request could not be completed.');
+      setExchanges(previous => [...previous.slice(0, -1), { question: text, error: problem }]);
+    } finally {
+      if (!controller.signal.aborted) {
+        setLoading(false);
+        input.current?.focus();
+      }
+    }
+  }
+
+  return <section className="chat-panel" aria-labelledby="chat-heading">
+    <div className="chat-title"><MessageOutlined /><h2 id="chat-heading">Ask about the work</h2></div>
+    <p className="chat-intro">Ask me anything about my portfolio projects. I can summarize projects, explain technical decisions, or find specific technologies.</p>
+    {health?.chat === 'missing_api_key' && <div className="chat-setup" role="status">
+      <strong>Chat is not connected yet.</strong>
+      <p>You can still explore the full case study.</p>
+      <Button size="small" type="text" icon={<ReloadOutlined aria-hidden="true" />} onClick={onRefresh}>Check connection</Button>
+    </div>}
+    <div className="chat-conversation" role="log" aria-live="polite" aria-label="Questions and answers">
+      {exchanges.length === 0 && <div className="chat-welcome">
+        <p>Start with a question</p>
+        {(projectId ? PROJECT_EXAMPLES : EXAMPLES).map(example => (
+          <button key={example} className="suggested-question" disabled={loading} onClick={() => { setQuestion(example); input.current?.focus(); }}>
+            {example}<span aria-hidden="true">↗</span>
+          </button>
+        ))}
+      </div>}
+      {exchanges.map((exchange, index) => <div className="exchange" key={index}>
+        <p className="user-question"><span className="sr-only">You: </span>{exchange.question}</p>
+        {exchange.response && <div className="assistant-answer">
+          <span className="answer-label">PORTFOLIO ASSISTANT</span>
+          <p className="answer-text">{exchange.response.answer}</p>
+          {exchange.response.sources.map(source => <Link className="source-link" key={source.url} to={source.url}>Read the source: {source.title} ↗</Link>)}
+          {exchange.response.status === 'unsupported' && <Tag>Outside this demo</Tag>}
+          <Trace events={exchange.response.trace} />
+        </div>}
+        {exchange.error && <div className="chat-error">
+          <Alert type="warning" title="Couldn't answer this question" description={exchange.error.message} showIcon />
+          <Button size="small" type="text" disabled={loading} onClick={() => ask(exchange.question)}>Try again</Button>
+          <Trace events={exchange.error.trace} />
+        </div>}
+      </div>)}
+      {loading && <div className="chat-loading" role="status"><Spin size="small" /><span>Looking into the project…</span></div>}
+      <div ref={end} />
+    </div>
+    <form className="chat-form" onSubmit={event => { event.preventDefault(); void ask(question); }}>
+      <label className="sr-only" htmlFor="project-question">Your question about this project</label>
+      <Input.TextArea id="project-question" ref={input} value={question} maxLength={2000}
+        autoSize={{ minRows: 2, maxRows: 5 }} placeholder="Ask about this project…"
+        onChange={event => setQuestion(event.target.value)}
+        onKeyDown={event => {
+          if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+            event.preventDefault(); void ask(question);
+          }
+        }} />
+      <div className="composer-footer"><span>Enter to send · Shift + Enter for a new line</span>
+        <Button type="primary" shape="circle" htmlType="submit" icon={<ArrowUpOutlined />} loading={loading}
+          disabled={!question.trim()} aria-label="Send question" />
+      </div>
+    </form>
+    <p className="chat-footnote">Ask anything about the portfolio. Earlier questions are not sent as context.</p>
+  </section>;
+}

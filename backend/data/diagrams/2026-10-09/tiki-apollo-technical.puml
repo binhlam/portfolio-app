@@ -1,0 +1,84 @@
+@startuml
+skinparam backgroundColor #F1F5FC
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 15
+skinparam defaultFontColor #182B47
+skinparam ArrowColor #2D678C
+skinparam ArrowFontSize 13
+skinparam ArrowThickness 1.5
+skinparam componentStyle rectangle
+skinparam roundcorner 7
+skinparam nodesep 25
+skinparam ranksep 30
+skinparam packageStyle rectangle
+skinparam packageBackgroundColor #EAF4FB
+skinparam packageBorderColor #5485A4
+skinparam packageFontColor #244B7B
+skinparam componentBackgroundColor #D8ECFB
+skinparam componentBorderColor #326B91
+skinparam componentBackgroundColor<<AI>> #E0F5ED
+skinparam componentBorderColor<<AI>> #4E9F81
+skinparam databaseBackgroundColor #EADFF2
+skinparam databaseBorderColor #9262AD
+skinparam actorBackgroundColor #D9F3E6
+skinparam actorBorderColor #48A779
+skinparam noteBackgroundColor #FFF5C4
+skinparam noteBorderColor #D9AC25
+skinparam titleFontSize 24
+skinparam dpi 130
+hide stereotype
+title Apollo — High-level product synchronization architecture
+
+top to bottom direction
+package "Upstream systems" {
+ component "Catalog\nEvent producer + product HTTP API" as catalog
+ component "ERP\nAPI caller" as erp
+}
+queue "Kafka event bus" as kafka #D8ECFB
+package "Apollo transport / entry points" {
+ component "Sarama consumer group\npkg/pubsub/subscriber.go\nShared channel + configured workers" as sarama
+ component "Product consumer commands\ncmd/product_csm.go\nProduct / brand / category / inventory type" as cmds
+ component "HTTP / gRPC gateway\nApolloService" as gateway
+}
+package "Product integration / domain" {
+ component "ProductConsumer\nSave / attribute update / collection" as handler
+ component "Inventory-type consumer\nMap inventory_type" as itype
+ component "Payload converters\nIDs, numeric fields, associations\nInbound / outbound expiry policy" as dto
+ component "Product services\nSaveProductService\nUpdateCatalogProductService" as service
+ component "Reference resolution\nCatalog HTTP adapter\nTargeted missing-reference fetch" as adapter
+ component "Attribute ownership rule\nDimSource protects WMS dimensions\nCompute eligible derived attributes" as rule
+}
+package "Persistence" {
+ component "GORM repository\nSKU conflict upsert\nUpdates by catalog_platform_id" as repo
+ database "PostgreSQL inventory DB\nProducts + reference / association records" as db
+}
+component "Batch product API\nGetProductByListSku\nMaximum 30 SKU entries" as batch
+catalog --> kafka : publish events
+kafka --> sarama : consume
+cmds ..> sarama : configure
+sarama --> handler : worker dispatch
+sarama --> itype
+handler --> dto
+itype --> service
+dto --> service
+erp --> gateway : HTTP / gRPC
+gateway --> service
+service --> adapter : resolve references
+adapter --> catalog : HTTP fetch when required
+service --> rule
+rule --> repo
+repo --> db : read / write
+batch --> repo : primary DB lookup
+handler ..> sarama : deferred Done / MarkMessage
+note bottom of sarama
+Marking also occurs on dispatched-handler errors.
+Offsets and DB writes are not one atomic commit.
+Concurrent workers can complete out of order.
+end note
+note bottom of repo
+Product and association helpers use separate repositories.
+This path has no automatic retry or dead-letter publication.
+end note
+
+@enduml

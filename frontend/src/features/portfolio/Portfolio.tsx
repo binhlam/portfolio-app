@@ -1,0 +1,530 @@
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { Alert, Avatar, Button, Dropdown, Skeleton, Tag, Row, Col, message } from 'antd';
+import { GoogleOAuthProvider, GoogleLogin } from '@react-oauth/google';
+import { ArrowLeftOutlined, ArrowRightOutlined, DashboardOutlined, EyeOutlined, GithubOutlined, HomeOutlined, LinkedinOutlined, LogoutOutlined, MailOutlined, MessageOutlined, PhoneOutlined, UserOutlined } from '@ant-design/icons';
+import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { ProjectCard } from './ProjectCard';
+import { request, type Health, type Project } from '../../shared/api/client';
+import { AdminProjects } from './AdminProjects';
+import { orderedProjects } from '../../shared/api/projectOrder';
+import { AdminProjectEditor } from './AdminProjectEditor';
+import { AdminProfileEditor } from './AdminProfileEditor';
+import { ErrorBoundary } from '../../ErrorBoundary';
+
+// ─── View Stats Context ───────────────────────────────────────────
+// Fetched once at app level, shared by sidebar + cards + detail page.
+type ViewStats = { total: number; paths: Record<string, number> };
+const ViewStatsContext = createContext<ViewStats | null>(null);
+
+function useViewStats() {
+  return useContext(ViewStatsContext);
+}
+
+function ViewStatsProvider({ children }: { children: React.ReactNode }) {
+  const [stats, setStats] = useState<ViewStats | null>(null);
+  const location = useLocation();
+
+  useEffect(() => {
+    fetch('/api/analytics/public_stats')
+      .then(r => r.json())
+      .then(d => { if (d && d.total !== undefined) setStats(d); })
+      .catch(() => {});
+  }, [location.pathname]);   // re-fetch on every navigation to keep counts fresh
+
+  return <ViewStatsContext.Provider value={stats}>{children}</ViewStatsContext.Provider>;
+}
+
+// ─── Tiny eye-count badge ─────────────────────────────────────────
+function EyeCount({ count }: { count: number }) {
+  return (
+    <span className="view-count-badge">
+      <EyeOutlined /> {count}
+    </span>
+  );
+}
+
+// ─── Home ─────────────────────────────────────────────────────────
+export function Home({ projects }: { projects: Project[] }) {
+  const stats = useViewStats();
+  const [activeFilter, setActiveFilter] = useState<string | null>(null);
+
+  const visibleProjects = projects.filter(project => !project.archive);
+  const projectTypes = Array.from(
+    new Set(visibleProjects.map(p => p.project_type || 'Academic project'))
+  ).sort((a, b) => {
+    const priority = ['Academic project', 'Professional project'];
+    const rank = (type: string) => {
+      const index = priority.indexOf(type);
+      return index === -1 ? priority.length : index;
+    };
+    return rank(a) - rank(b) || a.localeCompare(b);
+  });
+
+  const filteredProjects = activeFilter 
+    ? visibleProjects.filter(p => (p.project_type || 'Academic project') === activeFilter)
+    : visibleProjects;
+
+  return <>
+    <header className="page-heading"><p className="eyebrow">THAI BINH LAM / PORTFOLIO</p><h1>Selected work</h1>
+      <p>Software architecture, backend integration,<br className="desktop-break" /> and the workflows that connect them.</p></header>
+    
+    {projectTypes.length > 0 && (
+      <div className="project-filters" style={{ marginBottom: '24px', display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+        <Tag.CheckableTag 
+          checked={activeFilter === null} 
+          onChange={() => setActiveFilter(null)}
+          style={{ padding: '4px 12px', fontSize: '14px', border: activeFilter === null ? '1px solid transparent' : '1px solid #d9d9d9', background: activeFilter === null ? '#000' : 'transparent', color: activeFilter === null ? '#fff' : 'inherit', borderRadius: '16px' }}
+        >
+          All
+        </Tag.CheckableTag>
+        {projectTypes.map(type => (
+          <Tag.CheckableTag
+            key={type}
+            checked={activeFilter === type}
+            onChange={() => setActiveFilter(type)}
+            style={{ padding: '4px 12px', fontSize: '14px', border: activeFilter === type ? '1px solid transparent' : '1px solid #d9d9d9', background: activeFilter === type ? '#000' : 'transparent', color: activeFilter === type ? '#fff' : 'inherit', borderRadius: '16px' }}
+          >
+            {type}
+          </Tag.CheckableTag>
+        ))}
+      </div>
+    )}
+
+    {projectTypes.map(type => {
+      const categoryProjects = orderedProjects(filteredProjects.filter(project => (project.project_type || 'Academic project') === type));
+      if (categoryProjects.length === 0) return null;
+      const heading = type === 'Academic project' ? 'Academic Projects' : type === 'Professional project' ? 'Professional Projects' : type;
+      const headingId = `category-${encodeURIComponent(type)}`;
+      return <section key={type} className="project-category-section" aria-labelledby={headingId}>
+        <div className="section-rule">
+          <h2 id={headingId}>{heading}</h2>
+          <span className="muted">{categoryProjects.length} case {categoryProjects.length === 1 ? 'study' : 'studies'}</span>
+        </div>
+        <div className="project-grid">
+          {categoryProjects.map(project => <ProjectCard key={project.id} project={project} viewCount={stats?.paths[`/projects/${project.id}`] ?? 0} />)}
+        </div>
+      </section>;
+    })}
+    {filteredProjects.length === 0 && <p className="empty-state">No case studies found for this category.</p>}
+    <section className="home-note"><span className="small-label">BEHIND THE WORK</span><h2>From systems to practical questions.</h2>
+      <p>My experience includes Python backend services, data integration, and workflow automation. I am interested in how software architecture makes these systems reliable.</p>
+      <Link to="/about">A little about me <ArrowRightOutlined /></Link></section>
+  </>;
+}
+
+// ─── Project Detail ───────────────────────────────────────────────
+function ProjectDetail({ onAsk }: { onAsk: () => void }) {
+  const { projectId } = useParams();
+  const [project, setProject] = useState<Project | null>(null);
+  const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  const stats = useViewStats();
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setError(''); setProject(null);
+    request<Project>(`/projects/${encodeURIComponent(projectId ?? '')}`, { signal: controller.signal })
+      .then(setProject).catch(error => { if (!controller.signal.aborted) setError(error.message); });
+    return () => controller.abort();
+  }, [projectId, attempt]);
+  useEffect(() => { if (project) document.title = `${project.title} — Thai Binh Lam`; }, [project]);
+
+  if (error) return <Alert type="warning" title="This case study couldn't be loaded" description={error}
+    action={<Button onClick={() => setAttempt(value => value + 1)}>Retry</Button>} />;
+  if (!project) return <Skeleton active paragraph={{ rows: 8 }} />;
+
+  const viewCount = stats?.paths[`/projects/${project.id}`] ?? 0;
+
+  return <article className="case-study">
+    <Link to="/" className="back-link"><ArrowLeftOutlined /> All projects</Link>
+    {project.thumbnail && <img src={project.thumbnail} alt="" style={{ width: '100%', maxHeight: '400px', objectFit: 'cover', borderRadius: '12px', marginBottom: '2rem' }} />}
+    <header><p className="eyebrow">{project.project_type ? project.project_type.toUpperCase() : (project.context.includes('Academic') ? 'ACADEMIC PROJECT' : 'PROFESSIONAL EXPERIENCE')} / {project.year}</p><h1>{project.title}</h1><p className="case-summary">{project.summary}</p>
+      <div className="case-byline"><Avatar size={40} src="/profile.jpg" alt="Thai Binh Lam" /><div><strong>Thai Binh Lam</strong><span>{project.context}</span></div>
+        <EyeCount count={viewCount} />
+      </div>
+    </header>
+    <div className="case-toolbar"><div>{project.technologies.map(technology => <Tag key={technology} bordered={false}>{technology}</Tag>)}</div>
+      <Button type="text" icon={<MessageOutlined />} onClick={onAsk}>Ask about this project</Button></div>
+    <section className="contribution-summary"><span className="small-label">MY CONTRIBUTION</span>
+      <ul>{project.contributions.map(contribution => <li key={contribution}>{contribution}</li>)}</ul></section>
+    <div className="article-body">
+      {project.body_html ? (
+        <div dangerouslySetInnerHTML={{ __html: project.body_html }} />
+      ) : (
+        project.sections.map(section => <section key={section.heading}><h2>{section.heading}</h2>{section.paragraphs.map(paragraph => <p key={paragraph}>{paragraph}</p>)}</section>)
+      )}
+    </div>
+    <footer className="case-study-footer" aria-label="End of case study">
+      <div><span className="small-label">END OF CASE STUDY</span><p>Thai Binh Lam</p></div>
+      <Link to="/projects">All projects <ArrowRightOutlined /></Link>
+    </footer>
+  </article>;
+}
+
+// ─── About ────────────────────────────────────────────────────────
+
+function ProtectedRoute({ children }: { children: any }) {
+  if (!localStorage.getItem('admin-token')) {
+    return <Navigate to="/admin/login" replace />;
+  }
+  return children;
+}
+
+function About() {
+  const [profile, setProfile] = useState<any>(null);
+
+  useEffect(() => {
+    fetch('/api/analytics/profile')
+      .then(res => res.json())
+      .then(data => setProfile(data));
+  }, []);
+
+  if (!profile) return <Skeleton active paragraph={{ rows: 10 }} />;
+
+  return (
+    <article className="about-page">
+      <Row gutter={[48, 48]}>
+        {/* Left Column: Photo & Intro */}
+        <Col xs={24} md={10}>
+          <div style={{ marginBottom: '24px' }}>
+            <img 
+              src={profile.photo_base64 || "/profile.jpg"} 
+              alt={profile.name} 
+              style={{ width: '100%', maxWidth: '300px', borderRadius: '16px', objectFit: 'cover', boxShadow: '0 4px 12px rgba(0,0,0,0.08)' }} 
+            />
+          </div>
+          <p className="eyebrow">ABOUT</p>
+          <h1 style={{ fontSize: '36px', lineHeight: 1.2, marginBottom: '16px' }}>{profile.name}</h1>
+          <p className="about-lead">{profile.title}</p>
+          
+          <div className="about-links" style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', marginTop: '16px', marginBottom: '32px' }}>
+            {profile.email && <a href={`mailto:${profile.email}`} className="about-social-link"><MailOutlined /> {profile.email}</a>}
+            {profile.phone && <a href={`tel:${profile.phone.replace(/[^0-9+]/g, '')}`} className="about-social-link"><PhoneOutlined /> {profile.phone}</a>}
+            {profile.linkedin && <a href={profile.linkedin} target="_blank" rel="noreferrer" className="about-social-link"><LinkedinOutlined /> LinkedIn</a>}
+            {profile.github && <a href={profile.github} target="_blank" rel="noreferrer" className="about-social-link"><GithubOutlined /> GitHub</a>}
+          </div>
+
+          <div className="article-body" style={{ fontSize: '15px' }}>
+            {profile.body && profile.body.map((p: string, i: number) => (
+              <p key={i}>{p}</p>
+            ))}
+          </div>
+        </Col>
+
+        {/* Right Column: Experience, Education, Tech Stack */}
+        <Col xs={24} md={14}>
+          <div className="about-section">
+            <h2 style={{ fontSize: '14px', textTransform: 'uppercase', letterSpacing: '1px', color: '#666', borderBottom: '1px solid #eaeaea', paddingBottom: '8px', marginBottom: '24px' }}>
+              Experience & Education
+            </h2>
+            
+            {profile.experience && profile.experience.map((exp: any, i: number) => (
+              <div className="timeline-item" key={`exp-${i}`}>
+                <div className="timeline-date">{exp.period}</div>
+                <div className="timeline-content">
+                  <h3>{exp.role}</h3>
+                  <p>{exp.company}</p>
+                  {exp.location && <span className="muted">📍 {exp.location}</span>}
+                </div>
+              </div>
+            ))}
+            
+            {profile.education && profile.education.map((edu: any, i: number) => (
+              <div className="timeline-item" key={`edu-${i}`}>
+                <div className="timeline-date">{edu.period}</div>
+                <div className="timeline-content">
+                  <h3>{edu.degree}</h3>
+                  <p>{edu.institution}</p>
+                  {edu.location && <span className="muted">📍 {edu.location}</span>}
+                  <div style={{ marginTop: '4px' }}>
+                    <span className="muted" style={{ whiteSpace: 'pre-wrap' }}>{edu.details}</span>
+                  </div>
+                  {edu.achievement && (
+                    <div style={{ 
+                      marginTop: '8px', 
+                      color: '#475569', /* softer slate gray */
+                      fontSize: '13px', 
+                      fontWeight: 500,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      background: '#f8fafc',
+                      padding: '4px 10px',
+                      borderRadius: '12px',
+                      border: '1px solid #e2e8f0'
+                    }}>
+                      🏆 {edu.achievement}
+                    </div>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="about-section" style={{ marginTop: '48px' }}>
+            <h2 style={{ fontSize: '14px', textTransform: 'uppercase', letterSpacing: '1px', color: '#666', borderBottom: '1px solid #eaeaea', paddingBottom: '8px', marginBottom: '24px' }}>
+              Tech Stack & Skills
+            </h2>
+            
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              {profile.tech_stack && profile.tech_stack.map((stack: any, i: number) => (
+                <div key={`stack-${i}`}>
+                  <strong style={{ display: 'block', marginBottom: '8px', fontSize: '14px' }}>{stack.category}</strong>
+                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                    {stack.items && stack.items.map((item: string, j: number) => <Tag key={j}>{item}</Tag>)}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </Col>
+      </Row>
+    </article>
+  );
+}
+
+// ─── Root Layout ──────────────────────────────────────────────────
+import { FloatingChat } from '../chat/FloatingChat';
+import { AdminLayout, AnalyticsDashboard } from './AdminLayout';
+
+function AdminAvatar() {
+  const navigate = useNavigate();
+  const handleLogout = async () => {
+    try {
+      const response = await fetch('/api/analytics/logout', { method: 'POST' });
+      if (!response.ok) throw new Error('Logout failed');
+      localStorage.removeItem('admin-token');
+      navigate('/admin/login');
+    } catch {
+      message.error('Sign-out could not be completed. Please try again.');
+    }
+  };
+  const menuItems = [
+    { key: 'admin', icon: <DashboardOutlined />, label: 'Admin Portal', onClick: () => navigate('/admin') },
+    { type: 'divider' as const },
+    { key: 'logout', icon: <LogoutOutlined />, label: 'Logout', danger: true, onClick: handleLogout },
+  ];
+  return (
+    <Dropdown menu={{ items: menuItems }} placement="bottomRight" trigger={['click']}>
+      <Avatar className="header-avatar" src="/profile.jpg" alt="Admin" style={{ cursor: 'pointer' }} />
+    </Dropdown>
+  );
+}
+
+function ViewAsUserBanner() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const isAdmin = location.pathname.startsWith('/admin');
+  if (!isAdmin) return null;
+  return (
+    <div style={{
+      background: '#fff7e6', borderBottom: '1px solid #ffd591',
+      padding: '8px 24px', display: 'flex', alignItems: 'center', gap: 12, fontSize: 13
+    }}>
+      <EyeOutlined style={{ color: '#fa8c16' }} />
+      <span style={{ color: '#8c4a00' }}>You're in the Admin Portal.</span>
+      <button
+        onClick={() => navigate('/projects')}
+        style={{
+          background: '#fa8c16', color: '#fff', border: 'none', borderRadius: 4,
+          padding: '3px 12px', cursor: 'pointer', fontWeight: 600, fontSize: 13
+        }}
+      >
+        View as User →
+      </button>
+    </div>
+  );
+}
+
+export function Portfolio() {
+  const [isChatOpen, setIsChatOpen] = useState(true);
+  const [activeChatProjectId, setActiveChatProjectId] = useState<string | null>(null);
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [health, setHealth] = useState<Health | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  const location = useLocation();
+  const [activeFilter, setActiveFilter] = useState<string[] | null>(null);
+
+  const previousPath = useRef(location.pathname);
+  const onProjectSaved = (saved: Project) => {
+    setProjects(items => {
+      const visible = items.filter(item => item.id !== saved.id);
+      if (saved.archive || (saved.status && saved.status !== 'published')) return visible;
+      const index = items.findIndex(item => item.id === saved.id);
+      if (index === -1) return [...visible, saved];
+      return items.map(item => item.id === saved.id ? saved : item);
+    });
+  };
+
+  useEffect(() => {
+    const returningToProjects = location.pathname === '/projects' && previousPath.current !== '/projects';
+    previousPath.current = location.pathname;
+    if (location.pathname !== '/projects') return;
+    let controller: AbortController | undefined;
+    const refresh = () => {
+      controller?.abort();
+      controller = new AbortController();
+      const signal = controller.signal;
+      request<Project[]>('/projects', { signal })
+        .then(items => { if (!signal.aborted) setProjects(items); })
+        .catch(() => {});
+    };
+    if (returningToProjects) refresh();
+    window.addEventListener('focus', refresh);
+    return () => {
+      controller?.abort();
+      window.removeEventListener('focus', refresh);
+    };
+  }, [location.pathname]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true); setError('');
+    request<Project[]>('/projects', { signal: controller.signal }).then(setProjects)
+      .catch(error => { if (!controller.signal.aborted) setError(error.message); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    request<Health>('/health', { signal: controller.signal }).then(setHealth)
+      .catch(() => { if (!controller.signal.aborted) setHealth(null); });
+    return () => controller.abort();
+  }, [attempt]);
+
+  useEffect(() => {
+    document.title = location.pathname === '/about' ? 'About — Thai Binh Lam' : 'Thai Binh Lam — Portfolio';
+    window.scrollTo({ top: 0 });
+    import('../../shared/api/client').then(m => m.trackView(location.pathname));
+  }, [location.pathname]);
+
+  const urlProjectId = location.pathname.startsWith('/projects/') ? location.pathname.split('/')[2] : null;
+
+  useEffect(() => {
+    if (location.pathname === '/' || location.pathname === '/about') {
+      setActiveChatProjectId(null);
+    }
+  }, [location.pathname]);
+
+  return <ViewStatsProvider>
+    <div className="portfolio-app">
+    <a className="skip-link" href="#main-content">Skip to content</a>
+    <header className="site-header"><Link className="wordmark" to="/">Portfolio<span>.</span></Link><span className="header-caption">Notes on building software</span>
+      <div className="header-actions">
+        {localStorage.getItem('admin-token') && <AdminAvatar />}
+      </div>
+    </header>
+    {localStorage.getItem('admin-token') && <ViewAsUserBanner />}
+    <div className={`page-grid${location.pathname === '/' ? ' page-grid--projects' : ''}`}>
+            <SideNav />
+    <main id="main-content" className="main-content" tabIndex={-1} style={{ gridColumn: '2 / -1', maxWidth: location.pathname.startsWith('/admin') ? '1680px' : location.pathname.startsWith('/projects/') ? '1000px' : (location.pathname === '/' ? 'none' : '1200px'), margin: '0 auto', width: '100%' }}>
+      {error ? <Alert type="error" title="The portfolio couldn't be loaded" description={error} showIcon action={<Button onClick={() => setAttempt(value => value + 1)}>Retry</Button>} /> : loading ? <Skeleton active paragraph={{ rows: 8 }} /> :
+        <Routes>
+          <Route path="/" element={<Navigate to="/about" replace />} />
+          <Route path="/projects" element={<Home projects={activeFilter ? projects.filter(p => p.technologies.some(t => activeFilter.includes(t)) || p.summary.toLowerCase().includes(activeFilter[0]?.toLowerCase() ?? '')) : projects} />} />
+          <Route path="/projects/:projectId" element={<ProjectDetail onAsk={() => { setIsChatOpen(true); setActiveChatProjectId(urlProjectId); }} />} />
+          <Route path="/about" element={<About />} />
+          <Route path="/admin/login" element={<Login />} />
+          <Route path="/admin" element={<ProtectedRoute><AdminLayout /></ProtectedRoute>}>
+            <Route index element={<Navigate to="analytics" replace />} />
+            <Route path="projects" element={<AdminProjects onProjectSaved={onProjectSaved} onProjectsReordered={items => items.forEach(onProjectSaved)} />} />
+            <Route path="analytics" element={<AnalyticsDashboard />} />
+            <Route path="profile" element={<ErrorBoundary><AdminProfileEditor /></ErrorBoundary>} />
+            <Route path="projects/new" element={<ErrorBoundary><AdminProjectEditor onProjectSaved={onProjectSaved} /></ErrorBoundary>} />
+            <Route path="projects/:id/edit" element={<ErrorBoundary><AdminProjectEditor onProjectSaved={onProjectSaved} /></ErrorBoundary>} />
+          </Route>
+          <Route path="*" element={<div className="not-found"><h1>Page not found</h1><Link to="/">Return to projects</Link></div>} />
+        </Routes>}
+      
+    </main>
+    </div>
+    <FloatingChat projectId={activeChatProjectId} health={health} onRefresh={() => setAttempt(value => value + 1)} onFilter={setActiveFilter} isOpen={isChatOpen} setIsOpen={setIsChatOpen} />
+  </div>
+  </ViewStatsProvider>;
+}
+
+// ─── Sidebar with Total Access ────────────────────────────────────
+function SideNav() {
+  const stats = useViewStats();
+  return (
+    <nav className="side-nav" aria-label="Main navigation"><div className="nav-links">
+      <NavLink to="/about"><UserOutlined /> About</NavLink><NavLink to="/projects"><HomeOutlined /> Projects</NavLink>
+    </div>
+    <div className="nav-bottom"><span>Thai Binh Lam</span><span>Software engineer<br />Master's student</span>
+      <a href="https://github.com/binhlam" target="_blank" rel="noreferrer"><GithubOutlined /> GitHub ↗</a>
+      {stats && stats.total > 0 && (
+        <div className="nav-total-access">
+          <EyeOutlined /> <span>Total Access</span> <strong>{stats.total}</strong>
+        </div>
+      )}
+    </div>
+  </nav>
+  );
+}
+
+
+export function Login() {
+  const [errorMsg, setErrorMsg] = useState('');
+
+  const submitToServer = async (payload: { credential?: string }) => {
+    setErrorMsg('');
+    try {
+      const res = await fetch('/api/analytics/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (res.ok) {
+        const data = await res.json();
+        localStorage.setItem('admin-token', data.token);
+        const returnTo = new URLSearchParams(window.location.search).get('returnTo');
+        window.location.href = returnTo === '/diagrams/index.html' || returnTo === '/admin/projects' ? returnTo : '/';
+      } else {
+        setErrorMsg('Unauthorized email. Access denied.');
+      }
+    } catch(err) {
+      setErrorMsg('Login failed. Please try again.');
+    }
+  };
+
+  const handleGoogleSuccess = (credentialResponse: any) => {
+    submitToServer({ credential: credentialResponse.credential });
+  };
+  
+  const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || "YOUR_CLIENT_ID.apps.googleusercontent.com";
+  
+  return (
+    <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>
+      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '60vh' }}>
+        <div style={{ width: '100%', maxWidth: '500px', padding: '48px', background: 'white', borderRadius: '16px', boxShadow: '0 12px 32px rgba(0,0,0,0.1)', textAlign: 'center' }}>
+          <h2 style={{ fontSize: '28px', marginBottom: '16px', color: '#1f2937' }}>Welcome Back</h2>
+          <p style={{ color: '#6b7280', marginBottom: '32px', fontSize: '16px' }}>Sign in to access the Admin Portal</p>
+
+          {errorMsg && (
+            <p style={{ color: '#dc2626', fontSize: '14px', marginBottom: '16px', fontWeight: 500 }}>
+              ⛔ {errorMsg}
+            </p>
+          )}
+
+          <div style={{ display: 'flex', justifyContent: 'center' }}>
+            <GoogleLogin 
+              onSuccess={handleGoogleSuccess} 
+              onError={() => setErrorMsg('Google sign-in failed. Please try again.')}
+              useOneTap
+              shape="pill"
+              size="large"
+            />
+          </div>
+          
+          {GOOGLE_CLIENT_ID.includes('YOUR_CLIENT_ID') && (
+            <div style={{ marginTop: '24px', fontSize: '14px', color: '#ef4444', lineHeight: 1.5, background: '#fef2f2', padding: '12px', borderRadius: '8px' }}>
+              ⚠️ Missing Google Client ID in .env. Please configure it to use Google Sign-In.
+            </div>
+          )}
+        </div>
+      </div>
+    </GoogleOAuthProvider>
+  );
+
+}
+
+
+

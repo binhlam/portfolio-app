@@ -1,0 +1,73 @@
+@startuml
+skinparam backgroundColor #F1F5FC
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 15
+skinparam defaultFontColor #182B47
+skinparam ArrowColor #2D678C
+skinparam ArrowFontSize 13
+skinparam ArrowThickness 1.5
+skinparam componentStyle rectangle
+skinparam roundcorner 7
+skinparam nodesep 25
+skinparam ranksep 30
+skinparam packageStyle rectangle
+skinparam packageBackgroundColor #EAF4FB
+skinparam packageBorderColor #5485A4
+skinparam packageFontColor #244B7B
+skinparam componentBackgroundColor #D8ECFB
+skinparam componentBorderColor #326B91
+skinparam componentBackgroundColor<<AI>> #E0F5ED
+skinparam componentBorderColor<<AI>> #4E9F81
+skinparam databaseBackgroundColor #EADFF2
+skinparam databaseBorderColor #9262AD
+skinparam actorBackgroundColor #D9F3E6
+skinparam actorBorderColor #48A779
+skinparam noteBackgroundColor #FFF5C4
+skinparam noteBorderColor #D9AC25
+skinparam titleFontSize 24
+skinparam dpi 130
+hide stereotype
+title Techpack SSO V1 — Cookie and server-side session architecture
+top to bottom direction
+actor "Employee" as employee
+package "V1 browser / Microsoft sign-in" {
+ component "V1 client\nAppServiceAuthSession cookie\nMicrosoft access token for /authorize" as client
+ component "App Service identity endpoints\nMicrosoft sign-in / access token" as identity
+ client --> identity : Microsoft sign-in
+}
+package "Flask V1 authentication" {
+ component "auth_middleware\nAppServiceAuthSession presence check\nRedirect to sign-in if missing outside DEV" as gate
+ component "POST /authorize\nauth.utils.authz" as auth
+ component "PostAuthorization.SAVE_SESSION\nPrepare application user and record scope" as save
+ folder "Flask filesystem session\nsession['user']" as session #EADFF2
+ component "@authorize — V1 request path\nget_current_user\nRead stored user context" as guard
+ gate --> auth : initial authorization request
+ auth --> save : resolved application User
+ save --> session : store context
+ gate --> guard : later API request
+ guard --> session : read stored context
+}
+package "Microsoft profile / application data" {
+ component "Microsoft Graph\nProfile retrieved with Microsoft access token" as graph
+ component "Application-user lookup\nTechpackUserController\nAccount origin / roles / customer mappings" as lookup
+ database "PostgreSQL\nAccounts / access mappings / customer records" as db
+ lookup --> db : read application account and scope
+}
+package "Business routes / authorization" {
+ component "Business API\ninfo + techpack_filtration_attrs" as api
+ component "Action permissions\nTechPackSecurity.has_permission\nConfigured policy exceptions" as action
+ component "Record retrieval\nCustomer + record-age SQL conditions" as records
+ api --> action : action check where used
+ api --> records : scoped record query
+ records --> db : parameterized SQL
+}
+
+employee --> client
+client --> gate : cookie on V1 requests
+client --> auth : initial Microsoft bearer token
+identity --> client : sign-in cookie / Microsoft token
+auth --> graph : get_userinfo
+auth --> lookup : find_by_email / customer scope
+guard --> api : user context read from session
+@enduml

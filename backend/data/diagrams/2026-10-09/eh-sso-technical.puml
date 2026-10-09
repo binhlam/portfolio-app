@@ -1,0 +1,66 @@
+@startuml
+skinparam backgroundColor #F1F5FC
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 15
+skinparam defaultFontColor #182B47
+skinparam ArrowColor #2D678C
+skinparam ArrowFontSize 13
+skinparam ArrowThickness 1.5
+skinparam componentStyle rectangle
+skinparam roundcorner 7
+skinparam nodesep 25
+skinparam ranksep 30
+skinparam packageStyle rectangle
+skinparam packageBackgroundColor #EAF4FB
+skinparam packageBorderColor #5485A4
+skinparam packageFontColor #244B7B
+skinparam componentBackgroundColor #D8ECFB
+skinparam componentBorderColor #326B91
+skinparam componentBackgroundColor<<AI>> #E0F5ED
+skinparam componentBorderColor<<AI>> #4E9F81
+skinparam databaseBackgroundColor #EADFF2
+skinparam databaseBorderColor #9262AD
+skinparam actorBackgroundColor #D9F3E6
+skinparam actorBorderColor #48A779
+skinparam noteBackgroundColor #FFF5C4
+skinparam noteBorderColor #D9AC25
+skinparam titleFontSize 24
+skinparam dpi 130
+hide stereotype
+title SAML SSO configuration — High-level architecture
+
+top to bottom direction
+actor "Organisation administrator" as user
+package "SSO configuration application" {
+ component "SSO::SamlController\ncreate_config" as ctrl
+ component "Configuration services\nCreateSSOConfiguration\nPrepareDraftSSOConfigForEdit" as services
+ database "OrganisationSSOConfig\nProvider, entity / service URL\nCertificate + draft state" as db
+ component "Existing SAML request builder\nRelayState selects test flow" as saml
+ component "Existing callback validation\nconsume / test_consume\nValidateSamlResponse" as callback
+}
+cloud "External identity provider\nAdministrator authentication" as idp
+package "Member-profile policy" {
+ component "Current membership\nSSO-enabled organisation" as membership
+ component "SSOEnforcementPolicy\nMyProfilePolicy\nCompany-email update permission" as policy
+ component "Application response\nAllow / reject update" as response
+}
+user --> ctrl
+ctrl --> services
+services --> db
+services --> saml
+saml --> idp : SAML redirect
+idp --> callback : SAML response
+callback --> db : verified state / error
+membership --> policy
+policy --> response
+note bottom of services
+Configuration services validate parameters,
+map providers and handle endpoint errors.
+end note
+note bottom of policy
+Profile updates use enforcement permissions.
+Configuration testing and member policy are separate paths.
+end note
+
+@enduml

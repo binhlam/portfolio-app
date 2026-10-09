@@ -1,0 +1,84 @@
+@startuml
+skinparam backgroundColor #F1F5FC
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 15
+skinparam defaultFontColor #182B47
+skinparam ArrowColor #2D678C
+skinparam ArrowFontSize 13
+skinparam ArrowThickness 1.5
+skinparam componentStyle rectangle
+skinparam roundcorner 7
+skinparam nodesep 25
+skinparam ranksep 30
+skinparam packageStyle rectangle
+skinparam packageBackgroundColor #EAF4FB
+skinparam packageBorderColor #5485A4
+skinparam packageFontColor #244B7B
+skinparam componentBackgroundColor #D8ECFB
+skinparam componentBorderColor #326B91
+skinparam componentBackgroundColor<<AI>> #E0F5ED
+skinparam componentBorderColor<<AI>> #4E9F81
+skinparam databaseBackgroundColor #EADFF2
+skinparam databaseBorderColor #9262AD
+skinparam actorBackgroundColor #D9F3E6
+skinparam actorBorderColor #48A779
+skinparam noteBackgroundColor #FFF5C4
+skinparam noteBorderColor #D9AC25
+skinparam titleFontSize 24
+skinparam dpi 130
+hide stereotype
+title Techpack SSO — V1 session and V2 JWT architectures
+top to bottom direction
+actor "Employee" as employee
+package "V1 — cookie + server-side session" as v1 {
+ component "V1 browser / client\nApp Service sign-in cookie\nMicrosoft access token\ninitial /authorize" as client1
+ component "V1 middleware\nAppServiceAuthSession check outside DEV\nRedirect to Microsoft sign-in if missing" as gate1
+ component "POST /authorize\nauth.utils.authz\nMicrosoft profile → application user" as auth1
+ component "PostAuthorization.SAVE_SESSION\nPrepare info + techpack_filtration_attrs" as save1
+ folder "Flask filesystem session\nsession['user']" as session1 #EADFF2
+ component "Later V1 request: @authorize\nget_current_user reads stored context" as guard1
+ client1 -down-> gate1 : App Service cookie
+ gate1 -down-> auth1 : initial authorization\nMicrosoft bearer access token
+ auth1 -down-> save1 : resolved User
+ save1 -down-> session1 : store context
+ client1 -down-> guard1 : later API request\ncookies / session identifier
+ guard1 -down-> session1 : read context
+}
+package "V2 — OAuth access-token exchange + internal JWT" as v2 {
+ component "V2 client\nMicrosoft OAuth access token for exchange\nInternal JWT for later requests" as client2
+ component "POST /v2/authorize\nAuthzService\nauthenticate_with_microsoft_token\nMicrosoft profile → application user → scope" as auth2
+ component "Internal JWT issuance\nHS256 signed token\nIdentity / roles / permissions / resources / root" as issue2
+ component "Later V2 request: @authorize JWT branch\nConfigured client bypasses V1 cookie gate\n_verify_internal_token: signature / issuer / expiry" as guard2
+ component "_build_current_user_session\nReconstruct info + techpack_filtration_attrs\nNo cookie session created" as context2
+ client2 -down-> auth2 : initial authorization\nMicrosoft OAuth bearer token
+ auth2 -down-> issue2 : prepared application scope
+ issue2 -up-> client2 : internal_access_token\ntoken_type + expires_in
+ client2 -down-> guard2 : later API request\nAuthorization: Bearer internal JWT
+ guard2 -down-> context2 : verified token data
+}
+package "Shared Microsoft identity and application data" as data {
+ component "Microsoft Graph\nProfile retrieval using Microsoft access token" as graph
+ component "Application-user lookup\nTechpackUserController / customer scope\nTechpack or XTS origin" as lookup
+ database "PostgreSQL\nAccounts / roles / customer mappings / records" as db
+ lookup -down-> db : account + mapping queries
+}
+package "Shared business routes and authorization" as business {
+ component "Business API\nOne current-user context format" as api
+ component "Action permissions\nTechPackSecurity.has_permission\nConfigured policy exceptions" as action
+ component "Record retrieval policy\nCustomer + record-age SQL conditions" as records
+ api -down-> action : route action check
+ api -down-> records : scoped record query
+}
+employee --> client1
+employee --> client2
+auth1 --> graph : profile lookup
+auth2 --> graph : profile lookup
+auth1 --> lookup : resolve account
+auth2 --> lookup : resolve account / scope
+guard1 --> api : context read from session
+context2 --> api : context rebuilt from JWT
+records --> db : parameterized query
+client1 -[hidden]right-> client2
+data -[hidden]down-> business
+@enduml

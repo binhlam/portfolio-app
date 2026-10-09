@@ -1,0 +1,79 @@
+@startuml
+skinparam backgroundColor #F1F5FC
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 14
+skinparam defaultFontColor #182B47
+skinparam ArrowColor #2D678C
+skinparam ArrowFontSize 12
+skinparam ArrowThickness 1.5
+skinparam activityBackgroundColor #D8ECFB
+skinparam activityBorderColor #326B91
+skinparam activityStartColor #48A779
+skinparam activityEndColor #48A779
+skinparam activityDiamondBackgroundColor #FFF5C4
+skinparam activityDiamondBorderColor #D9AC25
+skinparam swimlaneBorderColor #9CB2C8
+skinparam swimlaneTitleFontColor #214D75
+skinparam swimlaneTitleFontSize 15
+skinparam swimlaneWidth 300
+skinparam activityPadding 8
+skinparam titleFontSize 20
+skinparam dpi 145
+<style>
+activityDiagram {
+ activity {
+  MaximumWidth 220
+ }
+ swimlane {
+  LineColor #9CB2C8
+  FontColor #214D75
+  FontSize 15
+ }
+}
+</style>
+title SharePoint techpack intake — Business swimlane workflow
+
+|#E8F5EE|user| Product team
+|#EAF3FC|sp| SharePoint
+|#EAF3FC|wf| Logic Apps workflow
+|#EAF3FC|conv| Workbook / PDF preparation
+|#E8F5EE|backend| Extraction service
+|#F1EAF6|catalog| Style catalog
+|user|
+start
+:Create or update\ntechpack workbook;
+|sp|
+:Detect a changed file;
+|wf|
+:Process supported Excel changes\nSkip other file types;
+|conv|
+:Prepare workbook\nand PDF review copy;
+|wf|
+:Stage files and\nrequest style ingestion;
+|backend|
+:Extract product / BOM fields\nand compare style version;
+if (New or changed style?) then (yes)
+ :Select cover with AI assistance; <<#E0F5ED>>
+ |catalog|
+ :Save style version\nand document references; <<#EADFF2>>
+else (unchanged)
+ |catalog|
+ :Keep existing style version;
+endif
+|wf|
+:Read ingestion outcome;
+if (Result = Success?) then (yes)
+ |sp|
+ :Publish PDF for review;
+else (other parsed result)
+ |sp|
+ :Keep current published document;
+endif
+|wf|
+:Clean temporary copy\non configured result branch;
+|user|
+:Review techpack\nor inspect run outcome;
+stop
+
+@enduml

@@ -1,0 +1,74 @@
+@startuml
+skinparam backgroundColor #F1F5FC
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 15
+skinparam defaultFontColor #182B47
+skinparam ArrowColor #2D678C
+skinparam ArrowFontSize 13
+skinparam ArrowThickness 1.5
+skinparam componentStyle rectangle
+skinparam roundcorner 7
+skinparam nodesep 25
+skinparam ranksep 30
+skinparam packageStyle rectangle
+skinparam packageBackgroundColor #EAF4FB
+skinparam packageBorderColor #5485A4
+skinparam packageFontColor #244B7B
+skinparam componentBackgroundColor #D8ECFB
+skinparam componentBorderColor #326B91
+skinparam componentBackgroundColor<<AI>> #E0F5ED
+skinparam componentBorderColor<<AI>> #4E9F81
+skinparam databaseBackgroundColor #EADFF2
+skinparam databaseBorderColor #9262AD
+skinparam actorBackgroundColor #D9F3E6
+skinparam actorBorderColor #48A779
+skinparam noteBackgroundColor #FFF5C4
+skinparam noteBorderColor #D9AC25
+skinparam titleFontSize 24
+skinparam dpi 130
+hide stereotype
+title Techpack SSO V2 — OAuth token exchange and internal JWT architecture
+top to bottom direction
+actor "Employee" as employee
+package "V2 client / Microsoft identity" {
+ component "V2 client\nMicrosoft OAuth token for initial exchange\nInternal JWT for subsequent API calls" as client
+ component "Microsoft identity\nOAuth access token" as identity
+ client --> identity : Microsoft sign-in
+ identity --> client : Microsoft access token
+}
+package "Flask V2 token exchange" {
+ component "POST /v2/authorize\nAuthzService\nauthenticate_with_microsoft_token" as auth
+ component "Internal JWT issuance\nHS256 signature / issuer / expiry\nIdentity, roles, permissions, resources, root" as issue
+ auth --> issue : application user and resource scope
+ issue --> client : internal_access_token\ntoken_type + expires_in
+}
+package "Later V2 request authentication" {
+ component "@authorize — V2 request path\nAuthorization: Bearer internal JWT" as guard
+ component "AuthzService._verify_internal_token\nVerify HS256 signature, issuer and expiry" as verify
+ component "_build_current_user_session\nRebuild User + resource-filter context\nNo cookie session created" as context
+ guard --> verify : extract internal token
+ verify --> context : verified user data
+}
+package "Microsoft profile / application data" {
+ component "Microsoft Graph\nProfile retrieved with Microsoft access token" as graph
+ component "Application-user lookup\nTechpackUserController\nAccount origin / roles / customer mappings" as lookup
+ database "PostgreSQL\nAccounts / access mappings / customer records" as db
+ lookup --> db : read application account and scope
+}
+package "Business routes / authorization" {
+ component "Business API\ninfo + techpack_filtration_attrs" as api
+ component "Action permissions\nTechPackSecurity.has_permission\nConfigured policy exceptions" as action
+ component "Record retrieval\nCustomer + record-age SQL conditions" as records
+ api --> action : action check where used
+ api --> records : scoped record query
+ records --> db : parameterized SQL
+}
+
+employee --> client
+client --> auth : initial Microsoft OAuth bearer token
+client --> guard : subsequent internal JWT bearer token
+auth --> graph : get_userinfo
+auth --> lookup : resolve application account and scope
+context --> api : user context reconstructed from JWT
+@enduml

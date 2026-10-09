@@ -1,0 +1,72 @@
+@startuml
+skinparam backgroundColor #F1F5FC
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 14
+skinparam defaultFontColor #182B47
+skinparam ArrowColor #2D678C
+skinparam ArrowFontSize 12
+skinparam ArrowThickness 1.5
+skinparam activityBackgroundColor #D8ECFB
+skinparam activityBorderColor #326B91
+skinparam activityStartColor #48A779
+skinparam activityEndColor #48A779
+skinparam activityDiamondBackgroundColor #FFF5C4
+skinparam activityDiamondBorderColor #D9AC25
+skinparam swimlaneBorderColor #9CB2C8
+skinparam swimlaneTitleFontColor #214D75
+skinparam swimlaneTitleFontSize 15
+skinparam swimlaneWidth 300
+skinparam activityPadding 8
+skinparam titleFontSize 20
+skinparam dpi 145
+<style>
+activityDiagram {
+ activity {
+  MaximumWidth 220
+ }
+ swimlane {
+  LineColor #9CB2C8
+  FontColor #214D75
+  FontSize 15
+ }
+}
+</style>
+title Product synchronization — Business swimlane workflow
+
+|#E8F5EE|team| Product / ERP team
+|#EAF3FC|source| Catalog / ERP
+|#EAF3FC|intake| Synchronization intake
+|#EAF3FC|sync| Product synchronization
+|#F1EAF6|inventory| Inventory records
+|#E8F5EE|ops| Inventory applications / users
+|team|
+start
+:Create or revise\nproduct information;
+|source|
+:Save source product\nand reference information;
+if (Change from Catalog?) then (yes)
+ :Publish product / reference event;
+ |intake|
+ :Receive Catalog event;
+else (ERP request)
+ |source|
+ :Submit inventory API request;
+ |intake|
+ :Receive product update request;
+endif
+|sync|
+:Map identifiers and references\nApply product update rules;
+if (Update cannot be applied?) then (yes)
+ |team|
+ :Review source data or\nintegration failure;
+ stop
+else (no)
+endif
+|inventory|
+:Save product and\nrelated associations; <<#EADFF2>>
+|ops|
+:Read synchronized product data\nthrough inventory APIs;
+:Use product information\nin inventory operations;
+stop
+@enduml

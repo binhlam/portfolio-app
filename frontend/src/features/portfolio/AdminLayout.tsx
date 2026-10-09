@@ -1,0 +1,163 @@
+import { useEffect, useState } from 'react';
+import { Layout, Menu, Row, Col, Card, Statistic, Skeleton } from 'antd';
+import { ProjectOutlined, DashboardOutlined, UserOutlined, ApartmentOutlined } from '@ant-design/icons';
+import { useNavigate, useLocation, Outlet } from 'react-router-dom';
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, Legend, ResponsiveContainer, BarChart, Bar } from 'recharts';
+
+const { Sider, Content } = Layout;
+
+export function AdminLayout() {
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  // If we are exactly on /admin, default to project management selection
+  const selectedKey = location.pathname;
+
+  return (
+    <Layout style={{ minHeight: '80vh', background: 'transparent' }}>
+      <Sider width={250} theme="light" style={{ borderRight: '1px solid #f0f0f0', borderRadius: '8px 0 0 8px' }}>
+        <div style={{ padding: '24px', fontSize: '18px', fontWeight: 'bold' }}>Admin Menu</div>
+        <Menu
+          mode="inline"
+          selectedKeys={[selectedKey]}
+          onClick={({ key }) => key === '/diagrams/index.html' ? window.location.assign(key) : navigate(key)}
+          items={[
+            { key: '/admin/analytics', icon: <DashboardOutlined />, label: 'Dashboard' },
+            { key: '/admin/projects', icon: <ProjectOutlined />, label: 'Project Management' },
+            { key: '/diagrams/index.html', icon: <ApartmentOutlined />, label: 'Diagram Library' },
+            { key: '/admin/profile', icon: <UserOutlined />, label: 'Account Profile' },
+          ]}
+          style={{ borderRight: 'none' }}
+        />
+      </Sider>
+      <Layout style={{ background: 'transparent', minWidth: 0 }}>
+        <Content style={{ padding: '24px', background: '#fff', borderRadius: '0 8px 8px 0' }}>
+          <Outlet />
+        </Content>
+      </Layout>
+    </Layout>
+  );
+}
+
+export function AnalyticsDashboard() {
+  const [stats, setStats] = useState<any>(null);
+  
+  useEffect(() => {
+    fetch('/api/analytics/stats', {
+      headers: { 'Authorization': `Bearer ${localStorage.getItem('admin-token')}` }
+    })
+    .then(res => res.json())
+    .then(setStats)
+    .catch(() => alert('Unauthorized'));
+  }, []);
+  
+  if (!stats) return <Skeleton active paragraph={{ rows: 10 }} />;
+
+  // Enrich post_stats with short readable labels (truncate long slugs)
+  const postData = (stats.post_stats || []).map((p: any, i: number) => ({
+    ...p,
+    rank: i + 1,
+    short_label: p.label.replace(/-/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase()),
+  }));
+  
+  return (
+    <div>
+      <h2 style={{ marginBottom: 24 }}>Access Dashboard</h2>
+      
+      <Row gutter={16} style={{ marginBottom: '32px' }}>
+        <Col span={12}>
+          <Card><Statistic title="Total Page Views" value={stats.total_views} /></Card>
+        </Col>
+        <Col span={12}>
+          <Card><Statistic title="Unique Visitors (IPs)" value={stats.unique_visitors} /></Card>
+        </Col>
+      </Row>
+      
+      <div style={{ marginBottom: 48 }}>
+        <h3>User Access Trend (Daily Unique Visitors)</h3>
+        <div style={{ height: 300, width: '100%', marginTop: 16 }}>
+          <ResponsiveContainer>
+            <LineChart data={stats.daily_views} margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
+              <CartesianGrid strokeDasharray="3 3" />
+              <XAxis dataKey="date" />
+              <YAxis allowDecimals={false} />
+              <RechartsTooltip />
+              <Legend />
+              <Line type="monotone" dataKey="views" name="Unique Visitors" stroke="#1890ff" activeDot={{ r: 8 }} />
+            </LineChart>
+          </ResponsiveContainer>
+        </div>
+      </div>
+
+      <div style={{ marginBottom: 48 }}>
+        <h3>Most Viewed Posts</h3>
+        {postData.length === 0 ? (
+          <p style={{ color: '#999' }}>No post views recorded yet.</p>
+        ) : (
+          <>
+            <div style={{ height: Math.max(300, postData.length * 60), width: '100%', marginTop: 16 }}>
+              <ResponsiveContainer>
+                <BarChart
+                  data={postData}
+                  layout="vertical"
+                  margin={{ top: 5, right: 40, left: 20, bottom: 5 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis type="number" allowDecimals={false} />
+                  <YAxis
+                    type="category"
+                    dataKey="short_label"
+                    width={220}
+                    tick={{ fontSize: 12 }}
+                  />
+                  <RechartsTooltip
+                    labelFormatter={(label) => `Post: ${label}`}
+                  />
+                  <Legend />
+                  <Bar dataKey="total_views" name="Total Views" fill="#1890ff" />
+                  <Bar dataKey="unique_visitors" name="Unique Visitors" fill="#52c41a" />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+            <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: 24, fontSize: 14 }}>
+              <thead>
+                <tr style={{ background: '#fafafa', borderBottom: '2px solid #f0f0f0' }}>
+                  <th style={{ padding: '10px 12px', textAlign: 'left', width: 40 }}>#</th>
+                  <th style={{ padding: '10px 12px', textAlign: 'left' }}>Post</th>
+                  <th style={{ padding: '10px 12px', textAlign: 'right', width: 120 }}>Total Views</th>
+                  <th style={{ padding: '10px 12px', textAlign: 'right', width: 140 }}>Unique Visitors</th>
+                </tr>
+              </thead>
+              <tbody>
+                {postData.map((p: any) => (
+                  <tr key={p.path} style={{ borderBottom: '1px solid #f0f0f0' }}>
+                    <td style={{ padding: '10px 12px', color: '#999' }}>{p.rank}</td>
+                    <td style={{ padding: '10px 12px', fontWeight: 500 }}>{p.short_label}</td>
+                    <td style={{ padding: '10px 12px', textAlign: 'right' }}>{p.total_views}</td>
+                    <td style={{ padding: '10px 12px', textAlign: 'right', color: '#52c41a' }}>{p.unique_visitors}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </>
+        )}
+      </div>
+
+      <div>
+        <h3>Visitors by Country</h3>
+        <div style={{ height: 300, width: '100%', marginTop: 16 }}>
+          <ResponsiveContainer>
+            <BarChart data={stats.countries} margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
+              <CartesianGrid strokeDasharray="3 3" />
+              <XAxis dataKey="country" />
+              <YAxis allowDecimals={false} />
+              <RechartsTooltip />
+              <Legend />
+              <Bar dataKey="views" name="Unique Visitors" fill="#faad14" />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      </div>
+    </div>
+  );
+}

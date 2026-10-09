@@ -1,0 +1,73 @@
+@startuml
+skinparam backgroundColor #F1F5FC
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 14
+skinparam defaultFontColor #182B47
+skinparam ArrowColor #2D678C
+skinparam ArrowFontSize 12
+skinparam ArrowThickness 1.5
+skinparam activityBackgroundColor #D8ECFB
+skinparam activityBorderColor #326B91
+skinparam activityStartColor #48A779
+skinparam activityEndColor #48A779
+skinparam activityDiamondBackgroundColor #FFF5C4
+skinparam activityDiamondBorderColor #D9AC25
+skinparam swimlaneBorderColor #9CB2C8
+skinparam swimlaneTitleFontColor #214D75
+skinparam swimlaneTitleFontSize 15
+skinparam swimlaneWidth 300
+skinparam activityPadding 8
+skinparam titleFontSize 20
+skinparam dpi 145
+<style>
+activityDiagram {
+ activity {
+  MaximumWidth 220
+ }
+ swimlane {
+  LineColor #9CB2C8
+  FontColor #214D75
+  FontSize 15
+ }
+}
+</style>
+title Employee data retention — Business swimlane workflow
+
+|#E8F5EE|hr| HR / lifecycle request
+|#EAF3FC|retention| Retention service
+|#F1EAF6|snapshot| Retained snapshot / files
+|#EAF3FC|jobs| Background processing
+|#EAF3FC|portal| Retained-data portal
+|#E8F5EE|employee| Former employee
+|hr|
+start
+:Request a retained snapshot\nfor an employee;
+|retention|
+:Extract selected personal data\nand create retained snapshot;
+|snapshot|
+:Store snapshot separately\nfrom the original membership; <<#EADFF2>>
+|jobs|
+:Prepare retained documents\nand payslip data;
+:Finish pending file jobs\nApply member-deletion gate\nwhen that context is set;
+|portal|
+:Make retained documents available\nthrough scoped retrieval;
+|employee|
+:Sign in and request\nretained documents;
+|portal|
+:Resolve organisation / snapshot\nand provide expiring PDF access;
+|employee|
+:Read or download\nretained documents;
+|hr|
+if (Snapshot destruction requested?) then (yes)
+ |retention|
+ :Destroy retained snapshot\nand schedule file cleanup;
+ |jobs|
+ :Remove uploaded, cloned\nand payslip snapshot files;
+ |snapshot|
+ :Complete retained-file cleanup;
+else (keep retained data)
+endif
+stop
+
+@enduml

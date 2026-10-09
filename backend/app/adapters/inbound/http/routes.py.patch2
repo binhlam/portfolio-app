@@ -1,0 +1,43 @@
+--- backend/app/adapters/inbound/http/routes.py
++++ backend/app/adapters/inbound/http/routes.py
+@@ -95,22 +95,24 @@
+     async def save_project_endpoint(project_id: str, body: ProjectSaveRequest):
+         if project_id != body.id:
+             raise HTTPException(400, detail={"code": "id_mismatch", "message": "ID mismatch."})
++            
++        import re
++        body_html = body.body_html
++        if body_html:
++            body_html = re.sub(
++                r'<a[^>]*href="(https://drive\.google\.com/file/d/[a-zA-Z0-9_-]+/preview)"[^>]*>.*?</a>',
++                r'<br/><iframe class="ql-video" src="\1" style="width: 100%; height: 450px; border-radius: 8px; border: none;"></iframe><br/>',
++                body_html
++            )
++            body_html = re.sub(
++                r'<a[^>]*href="(https://www\.youtube\.com/embed/[a-zA-Z0-9_-]+)"[^>]*>.*?</a>',
++                r'<br/><iframe class="ql-video" src="\1" style="width: 100%; height: 450px; border-radius: 8px; border: none;"></iframe><br/>',
++                body_html
++            )
++            
+         project = Project(
+             id=body.id, title=body.title, summary=body.summary, year=body.year, context=body.context,
+             technologies=tuple(body.technologies), thumbnail=body.thumbnail, contributions=tuple(body.contributions),
+             sections=tuple(Section(item["heading"], tuple(item.get("paragraphs", []))) for item in body.sections),
+             evidence=tuple(Evidence(**item) for item in body.evidence),
+-            limitations=tuple(body.limitations), status=body.status, body_html=body.body_html
++            limitations=tuple(body.limitations), status=body.status, body_html=body_html
+         )
+-        # Post-process body_html to ensure Google Drive and YouTube links are iframes
+-        if project.body_html:
+-            import re
+-            project.body_html = re.sub(
+-                r'<a[^>]*href="(https://drive\.google\.com/file/d/[a-zA-Z0-9_-]+/preview)"[^>]*>.*?</a>',
+-                r'<br/><iframe class="ql-video" src="\1" style="width: 100%; height: 450px; border-radius: 8px; border: none;"></iframe><br/>',
+-                project.body_html
+-            )
+-            project.body_html = re.sub(
+-                r'<a[^>]*href="(https://www\.youtube\.com/embed/[a-zA-Z0-9_-]+)"[^>]*>.*?</a>',
+-                r'<br/><iframe class="ql-video" src="\1" style="width: 100%; height: 450px; border-radius: 8px; border: none;"></iframe><br/>',
+-                project.body_html
+-            )
+         return (await save_project.execute(project)).to_dict()

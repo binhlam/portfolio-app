@@ -1,0 +1,68 @@
+@startuml
+skinparam backgroundColor #F1F5FC
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 15
+skinparam defaultFontColor #182B47
+skinparam ArrowColor #2D678C
+skinparam ArrowFontSize 13
+skinparam ArrowThickness 1.5
+skinparam componentStyle rectangle
+skinparam roundcorner 7
+skinparam nodesep 25
+skinparam ranksep 30
+skinparam packageStyle rectangle
+skinparam packageBackgroundColor #EAF4FB
+skinparam packageBorderColor #5485A4
+skinparam packageFontColor #244B7B
+skinparam componentBackgroundColor #D8ECFB
+skinparam componentBorderColor #326B91
+skinparam componentBackgroundColor<<AI>> #E0F5ED
+skinparam componentBorderColor<<AI>> #4E9F81
+skinparam databaseBackgroundColor #EADFF2
+skinparam databaseBorderColor #9262AD
+skinparam actorBackgroundColor #D9F3E6
+skinparam actorBorderColor #48A779
+skinparam noteBackgroundColor #FFF5C4
+skinparam noteBorderColor #D9AC25
+skinparam titleFontSize 24
+skinparam dpi 130
+hide stereotype
+title Support-user authorization — High-level architecture
+
+top to bottom direction
+actor "Internal administrator" as admin
+actor "Authenticated support user" as user
+package "Admin role management" {
+ component "System Admin Portal\nMember-edit views" as portal
+ component "Admin::MembersController\nAdmin::MemberPolicy" as adminctrl
+ component "SystemMembers::RoleAssignment\nsystem_role_ids on create / update" as assign
+}
+database "Role records + membership\nExisting associations" as db
+package "Service authorization" {
+ component "Existing authentication\nCurrent user / organisation" as auth
+ component "Service controllers\nauthorize_system_member! hook" as ctrl
+ component "Authorization context\nAssigned roles / implementation state\nRequest path + HTTP method" as ctx
+ component "Shared authorization gem\nEh::Authorization::ControllerHelpers\nConfigured permission evaluator" as gem
+ component "Endpoint boundary\nForbidden under rollout policy\nor continue to handler" as endpoint
+}
+admin --> portal
+portal --> adminctrl
+adminctrl --> assign
+assign --> db
+user --> auth
+auth --> ctrl
+ctrl --> ctx
+ctx --> db
+ctx --> gem
+gem --> endpoint : permission result
+note bottom of assign
+Role administration connects the role-edit interface,
+controller policies and assignment service.
+end note
+note bottom of gem
+Shared evaluator checks service request boundaries.
+Write-method rules cover POST / PUT / PATCH / DELETE.
+end note
+
+@enduml

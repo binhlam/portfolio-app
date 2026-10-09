@@ -1,0 +1,76 @@
+@startuml
+skinparam backgroundColor #F1F5FC
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 15
+skinparam defaultFontColor #182B47
+skinparam ArrowColor #2D678C
+skinparam ArrowFontSize 13
+skinparam ArrowThickness 1.5
+skinparam componentStyle rectangle
+skinparam roundcorner 7
+skinparam nodesep 25
+skinparam ranksep 30
+skinparam packageStyle rectangle
+skinparam packageBackgroundColor #EAF4FB
+skinparam packageBorderColor #5485A4
+skinparam packageFontColor #244B7B
+skinparam componentBackgroundColor #D8ECFB
+skinparam componentBorderColor #326B91
+skinparam componentBackgroundColor<<AI>> #E0F5ED
+skinparam componentBorderColor<<AI>> #4E9F81
+skinparam databaseBackgroundColor #EADFF2
+skinparam databaseBorderColor #9262AD
+skinparam actorBackgroundColor #D9F3E6
+skinparam actorBorderColor #48A779
+skinparam noteBackgroundColor #FFF5C4
+skinparam noteBorderColor #D9AC25
+skinparam titleFontSize 24
+skinparam dpi 130
+hide stereotype
+title Employee data retention — High-level architecture
+
+top to bottom direction
+package "Generation / completion" {
+ component "Existing lifecycle callers" as caller
+ component "GenerateTerminatedEmploymentSnapshotsWorker\nGenerator orchestration" as gen
+ component "Personal-data extractor\nExtractEmployeeFilePersonalDetails" as personal
+ component "Async payslip extraction\nExtractEmployeePayslips\nExisting ExtractPayslipsCallback" as payslip
+ component "Existing completion gate\nPending file jobs / deletion context" as gate
+}
+database "TerminatedEmploymentSnapshot\nRetained data + file references" as snapshot
+package "Retrieval application" {
+ component "Existing portal authentication\nUser / organisation snapshot lookup" as auth
+ component "Retrieval APIs\nEmployeePayslips / Contracts" as api
+ component "Snapshot services\nGetEmployeePayslips\nGetEmployeePayslipURL" as read
+}
+package "Snapshot destruction / file cleanup" {
+ component "Snapshot destroy callbacks\nUploaded / cloned / payslip files" as destroy
+ component "Dedicated deletion workers\nDeleteUploadedDocumentFilesWorker\nDeleteClonedFilesWorker\nDeleteSnapshotPdfFilesWorker" as workers
+ component "Existing storage clients\nFiles RPC / Filestack / attachments" as clients
+}
+cloud "Existing document / PDF storage" as storage
+caller --> gen
+gen --> personal
+gen --> payslip
+personal --> snapshot
+payslip --> snapshot
+payslip --> gate : async completion
+auth --> api
+api --> read
+read --> snapshot
+read --> storage : expiring PDF URL
+snapshot --> destroy : destruction callbacks
+destroy --> workers
+workers --> clients
+clients --> storage : remove files
+note bottom of gen
+Generation workers coordinate personal-data extraction
+and payslip integration through the completion gate.
+end note
+note bottom of workers
+Retrieval APIs read retained data.
+Batched cleanup workers call storage clients to remove files.
+end note
+
+@enduml

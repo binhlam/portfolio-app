@@ -1,0 +1,69 @@
+@startuml
+skinparam backgroundColor #F1F5FC
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 15
+skinparam defaultFontColor #182B47
+skinparam ArrowColor #2D678C
+skinparam ArrowFontSize 13
+skinparam ArrowThickness 1.5
+skinparam componentStyle rectangle
+skinparam roundcorner 7
+skinparam nodesep 25
+skinparam ranksep 30
+skinparam packageStyle rectangle
+skinparam packageBackgroundColor #EAF4FB
+skinparam packageBorderColor #5485A4
+skinparam packageFontColor #244B7B
+skinparam componentBackgroundColor #D8ECFB
+skinparam componentBorderColor #326B91
+skinparam componentBackgroundColor<<AI>> #E0F5ED
+skinparam componentBorderColor<<AI>> #4E9F81
+skinparam databaseBackgroundColor #EADFF2
+skinparam databaseBorderColor #9262AD
+skinparam actorBackgroundColor #D9F3E6
+skinparam actorBorderColor #48A779
+skinparam noteBackgroundColor #FFF5C4
+skinparam noteBorderColor #D9AC25
+skinparam titleFontSize 24
+skinparam dpi 130
+hide stereotype
+title Odoo 7 returns — High-level reference architecture
+
+top to bottom direction
+actor "Warehouse / after-sales operator" as user
+package "Confirmed integration boundary" {
+ component "Warehouse / after-sales applications" as apps
+ component "My Python integration features\nAPIs + Kafka integrations" as integration
+ queue "API / Kafka channels\nExact topics and timing unverified" as channels #D8ECFB
+}
+package "Upstream Odoo 7 stock reference" {
+ component "stock.return.picking\ncreate_returns\nOriginal picking + selected quantities" as wizard
+ component "Stock models / workflow\nNew return picking initially draft\nReverse stock-move locations\nConfirm + assign" as stock
+ component "Physical return processing\nOperator confirms returned goods\nMoves / picking become done" as receipt
+ component "Odoo ORM" as orm
+}
+database "PostgreSQL stock records\nstock.picking / stock.move\nOriginal and return-move history" as db
+user --> apps
+apps --> integration
+integration --> channels
+channels ..> wizard : conceptual boundary
+wizard --> db : original shipment / prior returns
+wizard --> stock : non-zero return quantity
+stock --> orm
+user --> receipt
+receipt --> orm
+orm --> db : persist movements
+note bottom of wizard
+Upstream reference implementation;
+I do not claim authorship of the return wizard.
+Creating / assigning a return is distinct
+from physically receiving returned goods.
+end note
+note bottom of channels
+Not an exact Tiki production deployment map.
+Custom endpoints, transaction timing, retry and
+message-delivery guarantees are not established.
+end note
+
+@enduml

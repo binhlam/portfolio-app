@@ -1,0 +1,77 @@
+@startuml
+skinparam backgroundColor #F1F5FC
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 14
+skinparam defaultFontColor #182B47
+skinparam ArrowColor #2D678C
+skinparam ArrowFontSize 12
+skinparam ArrowThickness 1.5
+skinparam activityBackgroundColor #D8ECFB
+skinparam activityBorderColor #326B91
+skinparam activityStartColor #48A779
+skinparam activityEndColor #48A779
+skinparam activityDiamondBackgroundColor #FFF5C4
+skinparam activityDiamondBorderColor #D9AC25
+skinparam swimlaneBorderColor #9CB2C8
+skinparam swimlaneTitleFontColor #214D75
+skinparam swimlaneTitleFontSize 15
+skinparam swimlaneWidth 300
+skinparam activityPadding 8
+skinparam titleFontSize 20
+skinparam dpi 145
+<style>
+activityDiagram {
+ activity {
+  MaximumWidth 220
+ }
+ swimlane {
+  LineColor #9CB2C8
+  FontColor #214D75
+  FontSize 15
+ }
+}
+</style>
+title Pre-replenishment — Business swimlane workflow
+
+|#E8F5EE|planner| Inventory planning
+|#F1EAF6|data| Planning datasets
+|#EAF3FC|engine| Replenishment calculation
+|#EAF3FC|qualification| Supplier / route qualification
+|#E8F5EE|buyer| Purchasing team
+|#E8F5EE|stock| Stock operations
+|planner|
+start
+:Plan stock needs\nfor the coming weeks;
+|data|
+:Provide forecast, stock,\nlead time and supplier terms;
+|engine|
+:Calculate product shortfall\nand pack-adjusted quantities;
+|qualification|
+:Check supplier minimum\nquantity / value constraints;
+if (Qualified for ordering?) then (yes)
+ :Prepare purchase suggestions;
+else (not yet)
+ :Merge feasible distribution routes\nand recalculate need;
+ if (Qualified after merge?) then (yes)
+  :Prepare merged\npurchase suggestions;
+ else (remaining candidates)
+  :Separate ordering candidates\nfrom rebalancing output;
+ endif
+endif
+|qualification|
+if (Recommendation type?) then (ordering)
+ |buyer|
+ :Review purchase suggestions\nand ordering candidates;
+ if (Purchase accepted?) then (yes)
+  :Proceed with supplier ordering\nin the downstream process;
+ else (revise / reject)
+  :Revise or decline\npurchase suggestion;
+ endif
+else (rebalancing)
+ |stock|
+ :Review rebalancing output\nfor internal stock movement;
+endif
+stop
+
+@enduml

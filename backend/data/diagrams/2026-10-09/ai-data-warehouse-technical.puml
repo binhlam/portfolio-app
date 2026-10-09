@@ -1,0 +1,78 @@
+@startuml
+skinparam backgroundColor #F1F5FC
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 15
+skinparam defaultFontColor #182B47
+skinparam ArrowColor #2D678C
+skinparam ArrowFontSize 13
+skinparam ArrowThickness 1.5
+skinparam componentStyle rectangle
+skinparam roundcorner 7
+skinparam nodesep 25
+skinparam ranksep 30
+skinparam packageStyle rectangle
+skinparam packageBackgroundColor #EAF4FB
+skinparam packageBorderColor #5485A4
+skinparam packageFontColor #244B7B
+skinparam componentBackgroundColor #D8ECFB
+skinparam componentBorderColor #326B91
+skinparam componentBackgroundColor<<AI>> #E0F5ED
+skinparam componentBorderColor<<AI>> #4E9F81
+skinparam databaseBackgroundColor #EADFF2
+skinparam databaseBorderColor #9262AD
+skinparam actorBackgroundColor #D9F3E6
+skinparam actorBorderColor #48A779
+skinparam noteBackgroundColor #FFF5C4
+skinparam noteBorderColor #D9AC25
+skinparam titleFontSize 24
+skinparam dpi 130
+hide stereotype
+title AI Data Warehouse — Prototype SQL execution boundaries
+top to bottom direction
+actor "Team / analyst" as user
+package "n8n workflow runtime — submitted exports" {
+ package "Modeling and population" {
+  component "Excel / staging metadata\nWorksheet names + columns" as metadata
+  component "Modeling agents + output parser\nGenerate schema / population SQL" as modeling <<AI>>
+  component "Python statement formatting\nPostgreSQL execution nodes\nStar creation -> population -> snowflake" as build
+  metadata --> modeling : schema context
+  modeling --> build : generated SQL
+ }
+ package "Chatbot analysis" {
+  component "Chat trigger + schema metadata\nQuestion + snowflake table context" as chat
+  component "Query agent + output parser\nGenerate raw_query" as query <<AI>>
+  component "Transform to executable query\nSplit / trim / newline formatting" as transform
+  component "Fetch biz insights\nPostgreSQL executeQuery\nUses the generated raw_query" as execute
+  component "Build AI context + reply agent\nRetrieved rows -> written answer" as reply <<AI>>
+  chat --> query : question + schema
+  query --> transform : generated SQL
+  transform --> execute : formatted SQL
+  execute --> reply : retrieved rows
+ }
+}
+cloud "OpenRouter\nChat-model API" as model #E0F5ED
+package "Warehouse persistence" {
+ database "PostgreSQL\nStaging / star / snowflake tables" as db
+}
+user --> metadata : modeling inputs
+user --> chat : business question
+modeling ..> model : model calls
+query ..> model : model call
+reply ..> model : model call
+build --> db : schema and population statements
+chat --> db : fixed schema-metadata query
+execute --> db : execute generated query
+reply --> user : answer for review
+note right of execute
+Current export: formatting feeds execution directly.
+No connected SQL validation / approval gate is shown.
+Formatting does not restrict allowed SQL operations.
+end note
+note bottom of db
+Chatbot execution and snowflake / population nodes
+share a credential reference in the exports.
+Database grants were not available for verification;
+separate read-only access is not established here.
+end note
+@enduml

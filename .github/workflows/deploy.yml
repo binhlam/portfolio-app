@@ -1,0 +1,103 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches:
+      - production
+  pull_request:
+    branches:
+      - production
+
+jobs:
+  test-and-build-frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Run Tests
+        run: npm run test
+
+      - name: Build Frontend
+        run: npm run build
+
+      - name: Upload Build Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dist
+          path: frontend/dist/
+          retention-days: 1
+
+  test-backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      - name: Run Tests
+        # Skip tests requiring a live database or API keys unless configured
+        run: pytest -m "not postgres and not live"
+
+  deploy-to-aws:
+    needs: [test-and-build-frontend, test-backend]
+    if: github.ref == 'refs/heads/production' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Download Frontend Build
+        uses: actions/download-artifact@v4
+        with:
+          name: frontend-dist
+          path: frontend/dist/
+
+      # - name: Configure AWS Credentials
+      #   uses: aws-actions/configure-aws-credentials@v4
+      #   with:
+      #     aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      #     aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+      #     aws-region: ${{ secrets.AWS_REGION }}
+
+      - name: Deploy Frontend to S3 (Placeholder)
+        run: |
+          echo "Deploying frontend to S3..."
+          echo "Uncomment the AWS credentials step above and configure secrets."
+          echo "Command: aws s3 sync frontend/dist s3://YOUR_BUCKET_NAME --delete"
+          echo "Command: aws cloudfront create-invalidation --distribution-id YOUR_DIST_ID --paths '/*'"
+
+      - name: Deploy Backend to AWS (Placeholder)
+        run: |
+          echo "Deploying backend to AWS..."
+          echo "Depending on your setup (Elastic Beanstalk, ECS, EC2), you would build a Docker image or sync files here."
+          echo "Example Docker build & push:"
+          echo "  aws ecr get-login-password | docker login --username AWS --password-stdin YOUR_ACCOUNT.dkr.ecr.REGION.amazonaws.com"
+          echo "  docker build -t portfolio-backend backend/"
+          echo "  docker push YOUR_ACCOUNT.dkr.ecr.REGION.amazonaws.com/portfolio-backend:latest"

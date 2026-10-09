@@ -1,0 +1,58 @@
+"""Create only this app's local database and roles; never change existing credentials.
+
+Run explicitly with a PostgreSQL admin account available through local authentication.
+All generated secrets are written only to the ignored backend/.env file, mode 0600.
+"""
+import os
+import secrets
+from pathlib import Path
+
+import psycopg
+from psycopg import sql
+
+ROOT = Path(__file__).resolve().parents[1]
+ENV_FILE = ROOT / ".env"
+
+
+def main():
+    if ENV_FILE.exists():
+        raise SystemExit("backend/.env already exists; keeping it unchanged. See README for manual setup.")
+    owner_password = secrets.token_urlsafe(32)
+    app_password = secrets.token_urlsafe(32)
+    with psycopg.connect("host=localhost port=5432 dbname=postgres", autocommit=True) as admin:
+        existing_db = admin.execute("SELECT 1 FROM pg_database WHERE datname = 'portfolio'").fetchone()
+        existing_roles = admin.execute(
+            "SELECT rolname FROM pg_roles WHERE rolname IN ('portfolio_owner', 'portfolio_app')"
+        ).fetchall()
+        if existing_db or existing_roles:
+            raise SystemExit("Portfolio database or roles already exist; nothing changed. See README.")
+        # Exclusive creation prevents accidental overwrite; retain credentials for recovery on failure.
+        fd = os.open(ENV_FILE, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "w") as file:
+            file.write(
+                f"DATABASE_URL=postgresql+psycopg://portfolio_app:{app_password}@localhost:5432/portfolio\n"
+                f"MIGRATION_DATABASE_URL=postgresql+psycopg://portfolio_owner:{owner_password}@localhost:5432/portfolio\n"
+                "GEMINI_API_KEY=\nGEMINI_MODEL=gemini-3.1-flash-lite\nMODEL_TIMEOUT_SECONDS=30\n"
+            )
+        for name, password in (("portfolio_owner", owner_password), ("portfolio_app", app_password)):
+            admin.execute(sql.SQL(
+                "CREATE ROLE {} LOGIN PASSWORD {} NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT"
+            ).format(sql.Identifier(name), sql.Literal(password)))
+        admin.execute("CREATE DATABASE portfolio OWNER portfolio_owner")
+        admin.execute("REVOKE ALL ON DATABASE portfolio FROM PUBLIC")
+        admin.execute("GRANT CONNECT ON DATABASE portfolio TO portfolio_app")
+    with psycopg.connect("host=localhost port=5432 dbname=portfolio", autocommit=True) as admin:
+        admin.execute("REVOKE ALL ON SCHEMA public FROM PUBLIC")
+        admin.execute("ALTER SCHEMA public OWNER TO portfolio_owner")
+        admin.execute("GRANT USAGE ON SCHEMA public TO portfolio_app")
+        admin.execute(
+            "ALTER DEFAULT PRIVILEGES FOR ROLE portfolio_owner IN SCHEMA public "
+            "GRANT SELECT ON TABLES TO portfolio_app"
+        )
+    print("Created portfolio database, schema owner, read-only application role, and backend/.env.")
+    print("Next: run migrations, seed data, and add GEMINI_API_KEY to backend/.env.")
+
+
+if __name__ == "__main__":
+    main()
+

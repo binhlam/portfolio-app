@@ -1,0 +1,72 @@
+from unittest.mock import AsyncMock
+
+import pytest
+from fastapi import FastAPI
+from httpx import ASGITransport, AsyncClient
+
+from app.adapters.inbound.http.routes import create_router
+from app.application.use_cases.answer_project_question import ChatFailure
+from app.application.use_cases.projects import GetProject, ListProjects, SaveProject
+
+
+@pytest.fixture
+async def client(repository):
+    answer = AsyncMock()
+    answer.execute.side_effect = ChatFailure("missing_api_key", "Add the key", "test", [])
+    app = FastAPI()
+    app.include_router(create_router(GetProject(repository), ListProjects(repository), SaveProject(repository), answer))
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://testserver") as client:
+        yield client
+
+
+async def test_rest_list_and_detail(client, project):
+    response = await client.get("/api/projects")
+    assert response.status_code == 200
+    assert response.json()[0]["id"] == project.id
+    response = await client.get(f"/api/projects/{project.id}")
+    assert response.status_code == 200
+    assert response.json()["title"] == project.title
+
+
+async def test_unknown_project_returns_404_before_model(client):
+    assert (await client.get("/api/projects/missing")).status_code == 404
+    response = await client.post("/api/chat", json={"project_id": "missing", "question": "Explain"})
+    assert response.status_code == 404
+
+
+@pytest.mark.parametrize("question", ["", "   ", "x" * 2001])
+async def test_invalid_questions_rejected(client, project, question):
+    response = await client.post("/api/chat", json={"project_id": project.id, "question": question})
+    assert response.status_code == 422
+
+
+async def test_missing_key_has_structured_failure(client, project):
+    response = await client.post("/api/chat", json={"project_id": project.id, "question": "Explain"})
+    assert response.status_code == 503
+    assert response.json()["detail"]["code"] == "missing_api_key"
+
+
+
+async def test_archive_hides_list_without_deleting_content_and_can_be_restored(client, project):
+    payload = project.to_dict()
+    payload["archive"] = True
+    saved = await client.put(f"/api/projects/{project.id}", json=payload)
+    assert saved.status_code == 200
+    assert saved.json()["archive"] is True
+    assert (await client.get("/api/projects")).json() == []
+    retained = (await client.get(f"/api/projects/{project.id}")).json()
+    assert retained["title"] == project.title
+    assert retained["contributions"] == list(project.contributions)
+    assert retained["status"] == "published"
+    assert (await client.get("/api/projects?include_archived=true")).status_code == 401
+    payload["archive"] = False
+    assert (await client.put(f"/api/projects/{project.id}", json=payload)).status_code == 200
+    assert (await client.get("/api/projects")).json()[0]["id"] == project.id
+
+
+async def test_legacy_save_defaults_archive_to_false(client, project):
+    payload = project.to_dict()
+    payload.pop("archive")
+    response = await client.put(f"/api/projects/{project.id}", json=payload)
+    assert response.status_code == 200
+    assert response.json()["archive"] is False

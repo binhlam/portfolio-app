@@ -1,0 +1,77 @@
+@startuml
+skinparam backgroundColor #F1F5FC
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 14
+skinparam defaultFontColor #182B47
+skinparam ArrowColor #2D678C
+skinparam ArrowFontSize 12
+skinparam ArrowThickness 1.5
+skinparam activityBackgroundColor #D8ECFB
+skinparam activityBorderColor #326B91
+skinparam activityStartColor #48A779
+skinparam activityEndColor #48A779
+skinparam activityDiamondBackgroundColor #FFF5C4
+skinparam activityDiamondBorderColor #D9AC25
+skinparam swimlaneBorderColor #9CB2C8
+skinparam swimlaneTitleFontColor #214D75
+skinparam swimlaneTitleFontSize 15
+skinparam swimlaneWidth 300
+skinparam activityPadding 8
+skinparam titleFontSize 20
+skinparam dpi 145
+<style>
+activityDiagram {
+ activity {
+  MaximumWidth 220
+ }
+ swimlane {
+  LineColor #9CB2C8
+  FontColor #214D75
+  FontSize 15
+ }
+}
+</style>
+title Techpack SSO and access — Business swimlane workflow
+|#E8F5EE|employee| Employee
+|#EAF3FC|identity| Microsoft identity
+|#EAF3FC|app| Techpack application
+|#EAF3FC|policy| Application access rules
+|#EAF3FC|api| Application API
+|#F1EAF6|records| Customer records
+|employee|
+start
+:Open Techpack;
+|identity|
+:Sign in with\nMicrosoft account;
+|app|
+:Obtain profile and\nlook up application user;
+if (Identity or user lookup fails?) then (yes)
+ |employee|
+ :Review sign-in / account access;
+ stop
+else (found)
+endif
+|policy|
+:Resolve user origin, roles\nand customer mappings;
+|app|
+:Keep authenticated context\nV1 session / V2 token;
+|employee|
+:Request records or\nan application action;
+|api|
+if (Session / token invalid or expired?) then (yes)
+ |employee|
+ :Sign in again;
+ stop
+else (valid)
+endif
+|policy|
+:Apply route-specific policy\nAction permissions where used;
+|records|
+:Apply customer and record-age rules\nwith configured policy exceptions; <<#EADFF2>>
+|api|
+:Return scoped records\nor policy outcome;
+|employee|
+:Review available result;
+stop
+@enduml

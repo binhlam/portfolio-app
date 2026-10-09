@@ -1,0 +1,85 @@
+@startuml
+skinparam backgroundColor #F1F5FC
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 15
+skinparam defaultFontColor #182B47
+skinparam ArrowColor #2D678C
+skinparam ArrowFontSize 13
+skinparam ArrowThickness 1.5
+skinparam componentStyle rectangle
+skinparam roundcorner 7
+skinparam nodesep 25
+skinparam ranksep 30
+skinparam packageStyle rectangle
+skinparam packageBackgroundColor #EAF4FB
+skinparam packageBorderColor #5485A4
+skinparam packageFontColor #244B7B
+skinparam componentBackgroundColor #D8ECFB
+skinparam componentBorderColor #326B91
+skinparam componentBackgroundColor<<AI>> #E0F5ED
+skinparam componentBorderColor<<AI>> #4E9F81
+skinparam databaseBackgroundColor #EADFF2
+skinparam databaseBorderColor #9262AD
+skinparam actorBackgroundColor #D9F3E6
+skinparam actorBorderColor #48A779
+skinparam noteBackgroundColor #FFF5C4
+skinparam noteBorderColor #D9AC25
+skinparam titleFontSize 24
+skinparam dpi 130
+hide stereotype
+title Pre-replenishment — High-level calculation architecture
+
+top to bottom direction
+actor "Planning operator / caller" as user
+package "Entry / orchestration" {
+ component "CLI / Flask endpoints\nStep.factory + mapper" as api
+ component "Step orchestration\nSTEP1 ... STEP10\nLocal date / version snapshot" as steps
+}
+package "Input + concurrent processing" {
+ component "Cloud Storage adapter\nPull CSV dataset to local input" as storage
+ component "CSVProcessor\nNumPy loads complete CSV\nThread pool: max(2 × CPUs, 8)\nsubmit / as_completed" as pool
+}
+package "Calculation services" {
+ component "Demand / stock calculation\nLead time + stock position\nPositive demand to grouped lines" as need
+ component "Pack-size adjustment\nSP / QB\nFraction threshold .40" as pack
+ component "Supplier qualification\nMOV / MOQ\nDistribution merge + recomputation" as qualify
+ component "Fallback / increase rules\nOrdering vs rebalancing\nEligible profile-A QB increase" as fallback
+}
+package "File-based state / output" {
+ component "Grouped CSV writer\nWarehouse / supplier / category\nfailed / merged / success suffixes" as writer
+ component "Final suggestion builder\nKeep SP > 0\nExclude failed / rebalancing files" as final
+ folder "Local CSV artifacts\nSnapshot + candidate lineage" as csv #EADFF2
+ component "Optional output helpers\nGCS / BigQuery" as export
+}
+cloud "Cloud Storage\nSupplied CSV forecast / input" as cloud
+user --> api
+api --> steps
+steps --> storage
+storage --> cloud : download
+storage --> csv : snapshot
+steps --> pool
+pool --> csv : read dataset
+pool --> need : concurrent batches
+need --> pack
+pack --> writer
+writer --> csv
+steps --> qualify : subsequent stages
+qualify --> csv : read / write lineage
+qualify --> fallback
+fallback --> csv
+steps --> final : STEP10
+final --> csv : ordering suggestion CSV
+final ..> export : optional
+note bottom of steps
+STEP labels are stages; suffixes are candidate decisions.
+API done/failed follows mapper truthiness,
+not a durable job state or verified valid output.
+end note
+note bottom of fallback
+STEP8 rule-path aggregation needs validation.
+STEP9 does not guarantee all candidates qualify.
+No automatic PO submission is shown.
+end note
+
+@enduml

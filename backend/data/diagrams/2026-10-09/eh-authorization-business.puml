@@ -1,0 +1,65 @@
+@startuml
+skinparam backgroundColor #F1F5FC
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 14
+skinparam defaultFontColor #182B47
+skinparam ArrowColor #2D678C
+skinparam ArrowFontSize 12
+skinparam ArrowThickness 1.5
+skinparam activityBackgroundColor #D8ECFB
+skinparam activityBorderColor #326B91
+skinparam activityStartColor #48A779
+skinparam activityEndColor #48A779
+skinparam activityDiamondBackgroundColor #FFF5C4
+skinparam activityDiamondBorderColor #D9AC25
+skinparam swimlaneBorderColor #9CB2C8
+skinparam swimlaneTitleFontColor #214D75
+skinparam swimlaneTitleFontSize 15
+skinparam swimlaneWidth 300
+skinparam activityPadding 8
+skinparam titleFontSize 20
+skinparam dpi 145
+<style>
+activityDiagram {
+ activity {
+  MaximumWidth 220
+ }
+ swimlane {
+  LineColor #9CB2C8
+  FontColor #214D75
+  FontSize 15
+ }
+}
+</style>
+title Support-user authorization — Business swimlane workflow
+
+|#E8F5EE|admin| Internal administrator
+|#F1EAF6|roles| Membership / role management
+|#E8F5EE|support| Support user
+|#EAF3FC|security| Authorization checks
+|#EAF3FC|service| Organisation service
+|#E8F5EE|outcome| User outcome
+|admin|
+start
+:Assign support membership\nand permitted role;
+|roles|
+:Save roles for\nthe organisation context; <<#EADFF2>>
+|support|
+:Sign in and request\nan organisation operation;
+|security|
+:Resolve user, roles and\norganisation context;
+:Evaluate requested operation\nand effective access policy;
+if (Access allowed?) then (yes)
+ |service|
+ :Execute permitted\norganisation operation;
+ |outcome|
+ :Receive operation result;
+else (denied)
+ |outcome|
+ :Receive access-denied response;
+ :Request authorised access\nif the operation is needed;
+endif
+stop
+
+@enduml

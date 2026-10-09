@@ -1,0 +1,81 @@
+@startuml
+skinparam backgroundColor #F1F5FC
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 14
+skinparam defaultFontColor #182B47
+skinparam ArrowColor #2D678C
+skinparam ArrowFontSize 12
+skinparam ArrowThickness 1.5
+skinparam activityBackgroundColor #D8ECFB
+skinparam activityBorderColor #326B91
+skinparam activityStartColor #48A779
+skinparam activityEndColor #48A779
+skinparam activityDiamondBackgroundColor #FFF5C4
+skinparam activityDiamondBorderColor #D9AC25
+skinparam swimlaneBorderColor #9CB2C8
+skinparam swimlaneTitleFontColor #214D75
+skinparam swimlaneTitleFontSize 15
+skinparam swimlaneWidth 300
+skinparam activityPadding 8
+skinparam titleFontSize 20
+skinparam dpi 145
+<style>
+activityDiagram {
+ activity {
+  MaximumWidth 220
+ }
+ swimlane {
+  LineColor #9CB2C8
+  FontColor #214D75
+  FontSize 15
+ }
+}
+</style>
+title Warehouse operations — Business swimlane workflow
+
+|#E8F5EE|customer| Customer
+|#E8F5EE|sales| Sales / customer service
+|#EAF3FC|erp| ERP / inventory control
+|#E8F5EE|supply| Supply / receiving team
+|#E8F5EE|warehouse| Warehouse operations
+|#E8F5EE|fulfillment| Dispatch / after-sales team
+|customer|
+start
+:Place an order;
+|sales|
+:Confirm order and\nfulfillment requirements;
+|erp|
+:Create shipment requirement\nand check stock availability;
+if (More stock needed?) then (yes)
+ |supply|
+ :Receive supplier goods or\narrange internal stock transfer;
+ |erp|
+ :Record incoming / internal moves\nand reassess availability;
+else (available)
+endif
+|erp|
+:Reserve available stock\nfor the shipment;
+|warehouse|
+:Pick and pack goods\nConfirm processed quantities;
+|fulfillment|
+:Dispatch shipment\nand update fulfillment progress;
+|customer|
+if (Return requested?) then (yes)
+ |sales|
+ :Review return request\nand original shipment;
+ |erp|
+ :Create reverse stock movement\nfor accepted items / quantities;
+ |warehouse|
+ :Receive returned goods\nRecord quantities and condition;
+ |erp|
+ :Update inventory movement;
+ |fulfillment|
+ :Resolve after-sales case\nunder the applicable policy;
+else (no return)
+ |fulfillment|
+ :Close fulfillment journey;
+endif
+stop
+
+@enduml

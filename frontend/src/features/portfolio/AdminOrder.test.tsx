@@ -1,0 +1,56 @@
+import { render, screen, waitFor, within, fireEvent } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { AdminProjects } from './AdminProjects';
+import type { Project } from '../../shared/api/client';
+const { navigate } = vi.hoisted(() => ({ navigate: vi.fn() }));
+vi.mock('react-router-dom', async () => ({ ...await vi.importActual('react-router-dom'), useNavigate: () => navigate }));
+const p = (id: string, type = 'Academic project', order = 0) => ({ id, title: id, summary: 'Summary', year: '2025', context: 'Context', project_type: type, display_order: order, technologies: [], contributions: [], sections: [], evidence: [], limitations: [], thumbnail: '', archive: false, status: 'published' } as Project);
+const all = [p('Academic one'), p('Academic two', 'Academic project', 1), p('Professional one', 'Professional project'), p('Professional two', 'Professional project', 1)];
+beforeEach(() => { vi.resetAllMocks(); global.fetch = vi.fn().mockResolvedValueOnce({ok:true, json:async()=>all}); });
+const order = (type = 'Academic project') => within(screen.getByRole('region', {name:`${type} management`})).getAllByTestId(/project-row/).map(el=>el.getAttribute('data-testid'));
+it('groups categories, saves arrow order separately and restores state on failure', async () => {
+ const saved = vi.fn();
+ render(<AdminProjects onProjectsReordered={saved}/>);
+ await screen.findByText('Academic one');
+ expect(order()).toEqual(['project-row-Academic one','project-row-Academic two']);
+ (fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ok:true,json:async()=>[p('Academic two'),p('Academic one','Academic project',1)]});
+ await userEvent.click(screen.getByRole('button',{name:'Move Academic two up'}));
+ await waitFor(()=>expect(saved).toHaveBeenCalledOnce());
+ expect(JSON.parse((fetch as ReturnType<typeof vi.fn>).mock.calls[1][1].body)).toEqual({project_type:'Academic project',project_ids:['Academic two','Academic one']});
+ expect(order()).toEqual(['project-row-Academic two','project-row-Academic one']);
+ expect(order('Professional project')).toEqual(['project-row-Professional one','project-row-Professional two']);
+ expect(navigate).not.toHaveBeenCalled();
+ (fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ok:false,status:500});
+ await userEvent.click(screen.getByRole('button',{name:'Move Academic one up'}));
+ await waitFor(()=>expect(order()).toEqual(['project-row-Academic two','project-row-Academic one']));
+ expect(saved).toHaveBeenCalledOnce();
+});
+it('saves drag and drop within a category and ignores cross-category drops', async () => {
+ render(<AdminProjects/>); await screen.findByText('Academic one');
+ const dataTransfer = {setData:vi.fn(),effectAllowed:'',dropEffect:''};
+ fireEvent.dragStart(screen.getByRole('button',{name:'Drag Academic two'}),{dataTransfer});
+ fireEvent.dragOver(screen.getByTestId('project-row-Professional one'),{dataTransfer});
+ fireEvent.drop(screen.getByTestId('project-row-Professional one'),{dataTransfer});
+ expect(fetch).toHaveBeenCalledTimes(1);
+ (fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ok:true,json:async()=>[p('Academic two'),p('Academic one','Academic project',1)]});
+ fireEvent.dragStart(screen.getByRole('button',{name:'Drag Academic two'}),{dataTransfer});
+ fireEvent.dragOver(screen.getByTestId('project-row-Academic one'),{dataTransfer});
+ fireEvent.drop(screen.getByTestId('project-row-Academic one'),{dataTransfer});
+ await waitFor(()=>expect(fetch).toHaveBeenCalledTimes(2));
+ expect(order()).toEqual(['project-row-Academic two','project-row-Academic one']);
+});
+
+it('supports handle dragging by pointer and cancels release outside the table', async () => {
+ render(<AdminProjects/>); await screen.findByText('Academic one');
+ fireEvent(screen.getByRole('button',{name:'Drag Academic two'}),new MouseEvent('pointerdown',{bubbles:true,button:0}));
+ fireEvent(window,new MouseEvent('pointerup',{bubbles:true,button:0}));
+ fireEvent(screen.getByTestId('project-row-Academic one'),new MouseEvent('pointerup',{bubbles:true,button:0}));
+ expect(fetch).toHaveBeenCalledTimes(1);
+ (fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ok:true,json:async()=>[p('Academic two'),p('Academic one','Academic project',1)]});
+ fireEvent(screen.getByRole('button',{name:'Drag Academic two'}),new MouseEvent('pointerdown',{bubbles:true,button:0}));
+ fireEvent(screen.getByTestId('project-row-Academic one'),new MouseEvent('pointerup',{bubbles:true,button:0}));
+ await waitFor(()=>expect(fetch).toHaveBeenCalledTimes(2));
+ expect(order()).toEqual(['project-row-Academic two','project-row-Academic one']);
+ expect(navigate).not.toHaveBeenCalled();
+});

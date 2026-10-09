@@ -1,0 +1,275 @@
+[
+  {
+    "id": "li-fung-plm-ai-workflow",
+    "title": "SharePoint & PLM AI Data Pipeline",
+    "summary": "Automated workflows and Python backend services for PLM data processing, featuring AI-driven similarity search for documents and images.",
+    "year": "2024",
+    "context": "Li & Fung Limited · Professional Work Experience",
+    "technologies": ["Python", "Power Automate", "Azure Logic Apps", "PostgreSQL", "DINOv2", "OpenAI"],
+    "thumbnail": "/images/plm_ai_workflow.jpg",
+    "contributions": [
+      "Automated a SharePoint file workflow with Power Automate and Azure Logic Apps, converting Excel uploads to PDFs, sending them to an extraction service, and notifying users.",
+      "Developed Python backend services to retrieve PLM data through REST APIs and store it in PostgreSQL.",
+      "Built endpoint decorators to monitor selected APIs and log events asynchronously in a central database for troubleshooting.",
+      "Implemented similarity search for images and documents using DINOv2, OpenAI embeddings, and cosine similarity in PostgreSQL."
+    ],
+    "sections": [
+      {
+        "heading": "Workflow Automation & Data Extraction",
+        "paragraphs": [
+          "In the Applied AI team, I focused on automating manual data pipelines to improve efficiency and reduce errors. I developed an automated SharePoint file workflow utilizing Power Automate and Azure Logic Apps that listens for Excel file uploads, converts them to PDFs, processes them via an extraction service, and immediately notifies end-users of updates."
+        ]
+      },
+      {
+        "heading": "AI Similarity Search & API Integrations",
+        "paragraphs": [
+          "A major feature was implementing an intelligent search capability. I utilized DINOv2 and OpenAI embeddings alongside cosine similarity functions in PostgreSQL to enable similarity search across images and documents.",
+          "I also built robust Python backend services to interface with REST APIs for PLM data ingestion and designed asynchronous endpoint decorators to monitor performance and log events centrally."
+        ]
+      }
+    ],
+    "evidence": [
+      {
+        "label": "Current CV · Work Experience",
+        "detail": "Software Engineer (Applied AI team) at Li & Fung Limited (08/2024 - 03/2026)."
+      }
+    ],
+    "limitations": [
+      "Proprietary corporate systems and codebases are confidential and not shared publicly.",
+      "No verified performance, accuracy, cost, or time-saving measurements are included."
+    ]
+  },
+  {
+    "id": "employment-hero-security-services",
+    "title": "Security & Role-Based Authorization Services",
+    "summary": "Core security features including role-based access control, employee data-retention snapshot generation, and account-recovery APIs.",
+    "year": "2023",
+    "context": "Employment Hero · Professional Work Experience",
+    "technologies": ["Ruby", "Security", "RBAC", "APIs"],
+    "thumbnail": "/images/security_rbac_services.jpg",
+    "contributions": [
+      "Implemented role assignment in an admin portal and integrated role-based authorization controls across backend services, supporting read-only and read-write permissions.",
+      "Implemented components of an employee data-retention service, including snapshot generation, personal and payroll data extraction, data retrieval APIs, and automated cleanup workflows.",
+      "Implemented backend APIs for an account-recovery workflow, including request review, file cleanup, and user notifications."
+    ],
+    "sections": [
+      {
+        "heading": "Implementing Role-Based Access Control",
+        "paragraphs": [
+          "Working within the Security team, I addressed complex authorization requirements by implementing a role assignment system in the admin portal. This involved integrating role-based authorization controls across multiple backend services to securely enforce read-only and read-write permissions."
+        ]
+      },
+      {
+        "heading": "Data Retention & Account Recovery",
+        "paragraphs": [
+          "I developed crucial components for an employee data-retention service. This included engineering snapshot generation processes, extracting sensitive personal and payroll data, exposing secure data retrieval APIs, and building automated cleanup workflows to comply with data privacy policies.",
+          "Additionally, I implemented backend APIs to facilitate a secure account-recovery workflow, complete with request review mechanisms, file cleanup, and automated user notifications."
+        ]
+      }
+    ],
+    "evidence": [
+      {
+        "label": "Current CV · Work Experience",
+        "detail": "Software Engineer (Security team) at Employment Hero (07/2023 - 07/2024)."
+      }
+    ],
+    "limitations": [
+      "Proprietary corporate systems and codebases are confidential and not shared publicly.",
+      "No verified performance, accuracy, cost, or time-saving measurements are included."
+    ]
+  },
+  {
+    "id": "tiki-inventory-smart-logistic",
+    "title": "Inventory & Smart Logistic Systems",
+    "summary": "Event-driven microservices for high-volume warehouse operations, product data synchronization, and automated inventory replenishment.",
+    "year": "2018",
+    "context": "Tiki Corporation · Professional Work Experience",
+    "technologies": ["Python", "Go", "Kafka", "Event-driven Architecture"],
+    "thumbnail": "/images/smart_logistic_inventory.jpg",
+    "contributions": [
+      "Implemented Python backend features for warehouse receiving, stock transfers, and returns, including API and Kafka integrations with warehouse and after-sales systems.",
+      "Developed an event-driven Go service for high-volume product data synchronization across ERP, catalog, and inventory systems.",
+      "Designed and developed a Python inventory-replenishment service that generated purchase suggestions from large CSV datasets, covering replenishment calculations and supplier ordering constraints."
+    ],
+    "sections": [
+      {
+        "heading": "Warehouse Operations & Data Synchronization",
+        "paragraphs": [
+          "As part of the Inventory Smart Logistic team at Vietnam's leading e-commerce platform, I implemented Python backend features to handle core warehouse operations such as receiving, stock transfers, and returns. This required building robust API and Kafka integrations linking the warehouse with after-sales systems.",
+          "To handle high-volume product data updates, I developed an event-driven Go service that reliably synchronized data across the ERP, product catalog, and inventory systems."
+        ]
+      },
+      {
+        "heading": "Automated Inventory Replenishment",
+        "paragraphs": [
+          "I designed and developed a specialized Python inventory-replenishment service. It processed large CSV datasets to automatically generate purchase suggestions by applying complex replenishment calculations and enforcing supplier ordering constraints, directly supporting supply chain efficiency."
+        ]
+      }
+    ],
+    "evidence": [
+      {
+        "label": "Current CV · Work Experience",
+        "detail": "Senior Software Engineer (Inventory Smart Logistic team) at Tiki Corporation (08/2018 - 11/2022)."
+      }
+    ],
+    "limitations": [
+      "Proprietary corporate systems and codebases are confidential and not shared publicly.",
+      "No verified performance, accuracy, cost, or time-saving measurements are included."
+    ]
+  },
+  {
+    "id": "nyc-airbnb-interactive-dashboard",
+    "title": "Interactive NYC Airbnb Dashboard",
+    "summary": "An interactive Tableau dashboard designed to analyze and compare NYC Airbnb listings using key performance metrics like price, revenue, and occupancy.",
+    "year": "2025",
+    "context": "Data Warehouse and Business Intelligence course · Academic Individual Project",
+    "technologies": ["Tableau Desktop", "Tableau Public", "Data Visualization"],
+    "thumbnail": "/images/nyc_airbnb_dashboard.jpg",
+    "contributions": [
+      "Built an interactive Tableau dashboard to compare NYC Airbnb listings across boroughs using price, revenue, and occupancy metrics.",
+      "Defined total revenue and occupancy rate metrics and added cross-filtering, custom tooltips, and data hierarchies to the dashboard."
+    ],
+    "sections": [
+      {
+        "heading": "Visualizing Urban Hospitality Data",
+        "paragraphs": [
+          "This academic project focused on data visualization and analytics using Tableau. I built an interactive dashboard to explore and compare Airbnb listings across different boroughs of New York City.",
+          "By defining precise metrics for total revenue, price, and occupancy rates, the dashboard provides a clear comparative analysis. I enhanced the user experience by implementing advanced features like cross-filtering, custom tooltips, and multi-level data hierarchies."
+        ]
+      }
+    ],
+    "evidence": [
+      {
+        "label": "Current CV · Selected Academic Projects",
+        "detail": "Data Visualization & Analytics - Interactive NYC Airbnb Dashboard (2025)."
+      }
+    ],
+    "limitations": [
+      "Academic project based on public or simulated datasets.",
+      "No verified performance, accuracy, cost, or time-saving measurements are included."
+    ]
+  },
+  {
+    "id": "github-actions-ci-migration",
+    "title": "CI Validation & Database Migration Workflow",
+    "summary": "A DevOps lab workflow utilizing GitHub Actions and Docker to automatically test PostgreSQL database migrations and run integration tests on pull requests.",
+    "year": "2024",
+    "context": "Side Project · DevOps Labs",
+    "technologies": ["GitHub Actions", "Docker", "PostgreSQL", "Alembic", "pytest"],
+    "thumbnail": "/images/github_actions_ci_migration.jpg",
+    "contributions": [
+      "Set up a GitHub Actions lab workflow with a PostgreSQL container to check database migrations on incoming pull requests.",
+      "Ran integration tests automatically after migrations to check for regressions."
+    ],
+    "sections": [
+      {
+        "heading": "Automating Migration Testing",
+        "paragraphs": [
+          "In this DevOps side project, I constructed a reliable Continuous Integration (CI) pipeline using GitHub Actions to safeguard database integrity. The workflow spins up an isolated PostgreSQL service container directly within the runner environment.",
+          "For every pull request to the main branch, the pipeline automatically applies Alembic database migrations and executes the pytest suite, ensuring that structural changes do not cause regressions before code is merged."
+        ]
+      }
+    ],
+    "evidence": [
+      {
+        "label": "Current CV · Side Projects",
+        "detail": "CI Validation & Migration | GitHub Actions, Docker, PostgreSQL, Alembic, pytest."
+      },
+      {
+        "label": "GitHub Repository",
+        "detail": "binhlam/todo CI workflow."
+      }
+    ],
+    "limitations": [
+      "Lab environment side project for demonstration and learning.",
+      "Not deployed to a production environment."
+    ]
+  },
+  {
+    "id": "azure-devops-security-scan",
+    "title": "Azure DevOps Pipeline Security Scan",
+    "summary": "A security scanning integration using Trivy within an Azure DevOps pipeline to automatically detect and block high or critical vulnerabilities during builds.",
+    "year": "2024",
+    "context": "Side Project · DevOps Labs",
+    "technologies": ["Azure DevOps Pipelines", "Trivy", "Security Scanning"],
+    "thumbnail": "/images/azure_devops_security_scan.jpg",
+    "contributions": [
+      "Integrated Trivy into an Azure DevOps lab pipeline to scan project dependencies during pull-request builds.",
+      "Configured the security scan job to fail when Trivy detected HIGH or CRITICAL vulnerabilities."
+    ],
+    "sections": [
+      {
+        "heading": "Shift-Left Security Implementation",
+        "paragraphs": [
+          "This DevOps lab demonstrates a shift-left security approach by embedding vulnerability scanning directly into the CI/CD pipeline. Using Azure DevOps Pipelines, I integrated the Trivy scanner to automatically analyze project dependencies during pull requests.",
+          "To enforce security standards, the pipeline is strictly configured to fail the build if any HIGH or CRITICAL vulnerabilities are detected, preventing insecure code from progressing."
+        ]
+      }
+    ],
+    "evidence": [
+      {
+        "label": "Current CV · Side Projects",
+        "detail": "Azure DevOps Security Scan | Azure DevOps Pipelines, Trivy."
+      },
+      {
+        "label": "GitHub Repository",
+        "detail": "binhlam/log4j-shell-poc-azure PR pipeline."
+      }
+    ],
+    "limitations": [
+      "Lab environment side project for demonstration and learning.",
+      "Not deployed to a production environment."
+    ]
+  },
+  {
+    "id": "ai-data-dimensional-modeling",
+    "title": "AI Workflow for Data Dimensional Modeling on AWS",
+    "summary": "An n8n workflow for AI-assisted dimensional modeling, with a chatbot that lets non-technical users ask business questions of a data warehouse.",
+    "year": "2025",
+    "context": "Data Warehouse and Business Intelligence course · Academic Team Project",
+    "technologies": ["n8n", "SQL", "AWS", "Dimensional modeling", "AI Chatbot"],
+    "thumbnail": "/images/ai_dimensional_modeling.jpg",
+    "contributions": [
+      "Designed an n8n workflow for AI-assisted schema discovery, data ingestion, dimensional modeling, and data mart integration.",
+      "Built an AI chatbot so non-technical users could query the data warehouse and ask business questions in natural language."
+    ],
+    "sections": [
+      {
+        "heading": "Connecting data preparation with business questions",
+        "paragraphs": [
+          "This team project was part of the Data Warehouse and Business Intelligence course. It brought together an AI-assisted data workflow and a conversational way to query a data warehouse.",
+          "My work covered the n8n workflow for schema discovery, data ingestion, dimensional modeling, and data mart integration. I also built a chatbot so non-technical users could ask business questions in natural language."
+        ]
+      },
+      {
+        "heading": "Where the workflow needed review",
+        "paragraphs": [
+          "The project also considered scaling constraints and the need to review AI-generated SQL and transformation logic. Generating a query is one step; checking whether its logic matches the intended question remains necessary."
+        ]
+      },
+      {
+        "heading": "What this case study establishes",
+        "paragraphs": [
+          "This is an academic team project. The record documents my workflow and chatbot contributions, but it does not establish sole ownership of the complete system or production deployment.",
+          "Specific AWS services, measured performance gains, and a complete division of work are not documented in this case study."
+        ]
+      }
+    ],
+    "evidence": [
+      {
+        "label": "Current CV · Selected Academic Project",
+        "detail": "Working Student CV, September 2026, page 2: workflow design and natural-language warehouse chatbot."
+      },
+      {
+        "label": "Project summary · Supporting context",
+        "detail": "The supported project summary records the team/course context, scaling constraints, and review of generated SQL and transformation logic."
+      }
+    ],
+    "limitations": [
+      "Academic team project; do not imply sole ownership or professional production operation.",
+      "No verified performance, accuracy, cost, or time-saving measurements are included.",
+      "The title identifies AWS, but specific AWS services are not established by this record.",
+      "The record does not establish MCP use in the original academic project. MCP is used in this portfolio application."
+    ]
+  }
+]

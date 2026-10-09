@@ -1,0 +1,26 @@
+<h2>Automated Data Dimensional Modeling with n8n and AI</h2>
+<p>The core innovation of this project is the automation of complex data warehouse modeling processes using <strong>n8n</strong>—a powerful node-based workflow automation platform—integrated directly with Large Language Models (LLMs) via OpenRouter. By combining traditional ETL orchestration with AI agents, the system autonomously translates raw, flat data into optimized analytical schemas.</p>
+
+<h3>1. Main Flow: Generating the Star Schema</h3>
+<p>The primary workflow acts as the foundational data ingestion and modeling pipeline:</p>
+<ul>
+  <li><strong>Metadata Extraction:</strong> The workflow begins by fetching worksheet names and column headers from the raw data source (e.g., an Excel file) and transforming them into a standard database format (camelCase for PostgreSQL).</li>
+  <li><strong>AI-Driven Schema Generation:</strong> This context is passed into a dedicated <strong>AI Agent</strong>. Equipped with Chat Memory and a Structured Output Parser, the model dynamically generates the precise SQL queries needed to construct a Star Schema.</li>
+  <li><strong>Fault Tolerance & Execution:</strong> The raw SQL is passed through a sanitization node. If the query execution fails, a robust <strong>Retry Loop</strong> is triggered to prompt the AI to correct its syntax, ensuring reliability before patching the data into the new schema.</li>
+</ul>
+
+<h3>2. Normalization: Building the Snowflake Schema</h3>
+<p>Once the Star Schema is established, the pipeline automatically triggers a secondary workflow to build a more normalized <strong>Snowflake Schema</strong>:</p>
+<ul>
+  <li><strong>Metadata Retrieval:</strong> The workflow fetches the newly created Star schema's table names and structural metadata to build context for the AI.</li>
+  <li><strong>Snowflake Schema Analyzer:</strong> A specialized AI agent analyzes the Star structure and identifies opportunities for further normalization (e.g., breaking down broad dimension tables into sub-dimensions).</li>
+  <li><strong>Automated Execution:</strong> Similar to the main flow, the AI generates, sanitizes, and transforms executable SQL queries to finalize the Snowflake architecture, utilizing the same error-handling and retry mechanics.</li>
+</ul>
+
+<h3>3. AI-Assisted Business Intelligence & Reporting</h3>
+<p>The final phase bridges the gap between data engineering and end-user business intelligence, enabling non-technical users to extract value from the warehouse:</p>
+<ul>
+  <li><strong>AI DB Agent:</strong> This agent translates high-level business questions into executable SQL queries, pulling live operational insights directly from the finalized Snowflake schema.</li>
+  <li><strong>AI BA (Business Analyst) Agent:</strong> The raw data insights are then passed to a secondary agent acting as a Business Analyst. It interprets the metrics and synthesizes them into a readable format.</li>
+  <li><strong>Automated Publishing:</strong> The BA Agent transforms the insights into a professional email template and automatically drafts a BI report, streamlining the entire data-to-decision lifecycle.</li>
+</ul>

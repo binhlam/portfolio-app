@@ -1,0 +1,77 @@
+@startuml
+skinparam backgroundColor #F1F5FC
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 14
+skinparam defaultFontColor #182B47
+skinparam ArrowColor #2D678C
+skinparam ArrowFontSize 12
+skinparam ArrowThickness 1.5
+skinparam activityBackgroundColor #D8ECFB
+skinparam activityBorderColor #326B91
+skinparam activityStartColor #48A779
+skinparam activityEndColor #48A779
+skinparam activityDiamondBackgroundColor #FFF5C4
+skinparam activityDiamondBorderColor #D9AC25
+skinparam swimlaneBorderColor #9CB2C8
+skinparam swimlaneTitleFontColor #214D75
+skinparam swimlaneTitleFontSize 15
+skinparam swimlaneWidth 300
+skinparam activityPadding 8
+skinparam titleFontSize 20
+skinparam dpi 145
+<style>
+activityDiagram {
+ activity {
+  MaximumWidth 220
+ }
+ swimlane {
+  LineColor #9CB2C8
+  FontColor #214D75
+  FontSize 15
+ }
+}
+</style>
+title SAML SSO configuration — Business swimlane workflow
+
+|#E8F5EE|admin| Organisation administrator
+|#EAF3FC|app| Application / SSO setup
+|#E8F5EE|user| Organisation user
+|#EAF3FC|idp| Identity provider
+|#EAF3FC|security| SAML / account policy
+|#EAF3FC|access| Application access
+|admin|
+start
+:Prepare provider settings\nand certificate;
+|app|
+:Save and verify\nSSO configuration;
+|admin|
+:Complete approved SSO setup;
+|user|
+:Choose SSO sign-in;
+|app|
+:Redirect to the configured\nidentity provider;
+|idp|
+:Authenticate the user\nand return SAML response;
+|security|
+:Validate identity response;
+if (Sign-in rejected?) then (yes)
+ |user|
+ :Review sign-in failure\nand retry or request assistance;
+ stop
+else (accepted)
+endif
+|access|
+:Continue to application access;
+|user|
+:Use permitted account features;
+|security|
+if (Company-email change requested?) then (yes)
+ :Apply SSO organisation\nprofile-update policy;
+ |access|
+ :Allow or reject email change\nunder the effective policy;
+else (no change)
+endif
+stop
+
+@enduml
