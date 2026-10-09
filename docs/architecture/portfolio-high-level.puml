@@ -1,0 +1,84 @@
+@startuml
+' Current implementation, reviewed 2026-10-09. No credentials are included.
+skinparam backgroundColor #F1F5FC
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 15
+skinparam defaultFontColor #182B47
+skinparam ArrowColor #2D678C
+skinparam ArrowFontSize 12
+skinparam ArrowThickness 1.3
+skinparam componentStyle rectangle
+skinparam roundcorner 7
+skinparam nodesep 25
+skinparam ranksep 35
+skinparam packageStyle rectangle
+skinparam packageBackgroundColor #EAF4FB
+skinparam packageBorderColor #5485A4
+skinparam packageFontColor #244B7B
+skinparam componentBackgroundColor #D8ECFB
+skinparam componentBorderColor #326B91
+skinparam databaseBackgroundColor #EADFF2
+skinparam databaseBorderColor #9262AD
+skinparam actorBackgroundColor #D9F3E6
+skinparam actorBorderColor #48A779
+skinparam noteBackgroundColor #FFF5C4
+skinparam noteBorderColor #D9AC25
+skinparam titleFontSize 24
+skinparam dpi 130
+hide stereotype
+title Portfolio — High-level architecture\n<size:14>Current Docker setup · logical application components</size>
+top to bottom direction
+
+actor "Visitor / admin" as user
+actor "External MCP client\n(optional)" as external
+package "Browser · one React / TypeScript SPA" {
+  component "Public: projects / articles / About\nChat: answers / sources / execution trace\nAdmin: content / ordering / profile / analytics" as ui
+}
+node "Frontend container · Nginx :80" as edge {
+  component "Serve SPA + public images\nProxy /api/ · /mcp/ · /diagrams/" as proxy
+}
+package "Backend container · FastAPI :8000 · Gunicorn / Uvicorn" {
+  component "HTTP routes\nREST: content / admin / analytics\nGoogle login + private diagram routes" as rest
+  together {
+    component "Google identity + admin session\nVerify ID token / audience / email\nCheck database admin role\nHttpOnly cookie · per-worker memory · 8h" as auth
+    component "Project / profile use cases\nRead · save · archive · reorder\nApplication ports + domain entities" as core
+    component "Chat orchestration + adapters\nGemini: select tool -> validate call\nMCP client: retrieve evidence\nGemini: answer + sources" as chat #E0F5ED
+  }
+  component "SQLAlchemy persistence\nRepositories + profile / analytics queries" as sql
+  component "FastMCP server + portfolio tools\nPublished, non-archived projects\nProfile / skills / interview evidence" as mcp
+  folder "Private library files\nbackend/data/diagrams" as files #EADFF2
+}
+cloud "Google Identity Services\nBrowser sign-in + ID token\nPublic keys for verification" as google #E0F5ED
+cloud "Google Gemini API\nConfigured model(s)" as gemini #E0F5ED
+database "PostgreSQL · outside Compose\nprojects · about_profile\npage_views · users (admin role)\nAlembic schema migrations" as db
+
+user -down-> ui
+ui -down-> proxy : REST / chat / admin requests
+ui -left-> google : Google sign-in
+external -down-> proxy : HTTP /mcp/
+proxy -down-> rest : /api/ and /diagrams/
+proxy -right-> mcp : HTTP /mcp/
+rest -down-> core : content operations
+rest -left-> auth : login / selected session checks
+rest -right-> chat : POST /api/chat
+rest --> sql : profile / analytics
+core -down-> sql : repository ports
+chat -down-> mcp : in-process tool discovery / call
+mcp -[norank]-> core : public retrieval
+chat -right-> gemini : model API: selection + answer
+rest -[norank,dashed]-> gemini : optional admin CV parsing
+auth -left-> google : ID token verification
+auth --> sql : admin-role lookup
+sql -down-> db : async read / write
+auth -down-> files : authorize diagram file access
+
+legend bottom left
+Blue: application components    Green: AI / external identity
+Purple: database / files    Yellow: implementation notes
+Arrows: calls / data access; responses return along the same path.
+Analytics also uses external IP lookup APIs.
+SSO session guards: ordering + private diagrams. Other admin API checks are mixed / incomplete.
+Admin sessions are per-worker memory; the browser route guard is not server authorization.
+endlegend
+@enduml
