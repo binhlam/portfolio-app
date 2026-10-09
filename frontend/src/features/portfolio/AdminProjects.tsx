@@ -39,9 +39,20 @@ export function AdminProjects({ onProjectSaved, onProjectsReordered }: Props) {
   }, [navigate]);
 
   useEffect(() => {
-    const releasePointer = () => { dragging.current = null; setDropTarget(null); };
-    window.addEventListener('pointerup', releasePointer);
-    return () => window.removeEventListener('pointerup', releasePointer);
+    let mounted = true;
+    const releasePointer = () => {
+      dragging.current = null;
+      if (mounted) setDropTarget(null);
+    };
+    if (typeof window !== 'undefined') {
+      window.addEventListener('pointerup', releasePointer);
+    }
+    return () => {
+      mounted = false;
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('pointerup', releasePointer);
+      }
+    };
   }, []);
 
   const setArchive = async (record: Project) => {

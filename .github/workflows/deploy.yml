@@ -95,6 +95,9 @@ jobs:
           # 'alembic check' returns non-zero if migrations are missing (available in Alembic >= 1.9)
           alembic check
 
+          # Seed test database records
+          python scripts/seed.py
+
       - name: Run Tests
         # Skip tests requiring live API keys unless configured
         run: pytest -m "not live"
