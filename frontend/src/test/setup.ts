@@ -70,5 +70,11 @@ afterEach(async () => {
   cleanup();
   vi.restoreAllMocks();
   // Drain React 18 Scheduler immediate tasks before JSDOM environment is torn down
-  await new Promise(resolve => setImmediate(resolve));
+  await new Promise(resolve => {
+    if (typeof (globalThis as any).setImmediate === 'function') {
+      (globalThis as any).setImmediate(resolve);
+    } else {
+      setTimeout(resolve, 0);
+    }
+  });
 });

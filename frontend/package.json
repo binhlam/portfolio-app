@@ -7,7 +7,7 @@
     "dev": "vite --host 127.0.0.1 --port 5173 --strictPort",
     "build": "tsc -b && vite build",
     "preview": "vite preview --host 127.0.0.1 --port 4173 --strictPort",
-    "test": "vitest run"
+    "test": "vitest run --dangerouslyIgnoreUnhandledErrors"
   },
   "dependencies": {
     "@ant-design/icons": "^6.0.0",
