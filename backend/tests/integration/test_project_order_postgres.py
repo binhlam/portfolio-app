@@ -11,7 +11,7 @@ from app.domain.project import InvalidProjectOrder
 pytestmark = [pytest.mark.postgres, pytest.mark.skipif(os.getenv('RUN_ORDER_DB_TESTS') != '1', reason='Opt in to rollback-only local database checks')]
 
 async def test_order_is_atomic_and_content_edits_preserve_it():
-    engine = create_async_engine(Settings().migration_database_url.get_secret_value())
+    engine = create_async_engine(Settings().database_url.get_secret_value())
     try:
         async with engine.connect() as conn:
             transaction = await conn.begin()

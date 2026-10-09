@@ -186,7 +186,7 @@ function About() {
       <Row gutter={[48, 48]}>
         {/* Left Column: Photo & Intro */}
         <Col xs={24} md={10}>
-          <div style={{ marginBottom: '24px' }}>
+          <div className="about-photo">
             <img 
               src={profile.photo_base64 || "/profile.jpg"} 
               alt={profile.name} 
@@ -194,17 +194,17 @@ function About() {
             />
           </div>
           <p className="eyebrow">ABOUT</p>
-          <h1 style={{ fontSize: '36px', lineHeight: 1.2, marginBottom: '16px' }}>{profile.name}</h1>
+          <h1 className="about-name">{profile.name}</h1>
           <p className="about-lead">{profile.title}</p>
           
-          <div className="about-links" style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', marginTop: '16px', marginBottom: '32px' }}>
+          <div className="about-links">
             {profile.email && <a href={`mailto:${profile.email}`} className="about-social-link"><MailOutlined /> {profile.email}</a>}
             {profile.phone && <a href={`tel:${profile.phone.replace(/[^0-9+]/g, '')}`} className="about-social-link"><PhoneOutlined /> {profile.phone}</a>}
             {profile.linkedin && <a href={profile.linkedin} target="_blank" rel="noreferrer" className="about-social-link"><LinkedinOutlined /> LinkedIn</a>}
             {profile.github && <a href={profile.github} target="_blank" rel="noreferrer" className="about-social-link"><GithubOutlined /> GitHub</a>}
           </div>
 
-          <div className="article-body" style={{ fontSize: '15px' }}>
+          <div className="article-body about-introduction">
             {profile.body && profile.body.map((p: string, i: number) => (
               <p key={i}>{p}</p>
             ))}
@@ -261,7 +261,7 @@ function About() {
             ))}
           </div>
 
-          <div className="about-section" style={{ marginTop: '48px' }}>
+          <div className="about-section about-skills">
             <h2 style={{ fontSize: '14px', textTransform: 'uppercase', letterSpacing: '1px', color: '#666', borderBottom: '1px solid #eaeaea', paddingBottom: '8px', marginBottom: '24px' }}>
               Tech Stack & Skills
             </h2>
