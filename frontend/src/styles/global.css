@@ -1147,3 +1147,14 @@ html, body {
 }
 .case-study-footer p { margin: 6px 0 0; font-size: 14px; font-weight: 500; }
 .case-study-footer > a { color: var(--green); font-size: 14px; font-weight: 500; }
+
+/* Compact spacing for the About profile. */
+.about-page .about-photo { margin-bottom: 16px; }
+.about-page .eyebrow { margin: 0 0 8px; }
+.about-page .about-name { font-size: 36px; line-height: 1.2; margin: 0 0 8px; }
+.about-page .about-lead { margin: 0 0 12px; line-height: 1.5; }
+.about-page .about-links { gap: 8px 12px; margin: 0 0 20px; padding: 0; }
+.about-page .about-introduction p { margin: 0 0 14px; }
+.about-page .about-introduction p:last-child { margin-bottom: 0; }
+.about-page .timeline-item { margin-bottom: 20px; }
+.about-page .about-skills { margin-top: 28px; }

@@ -49,16 +49,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 await engine.dispose()
 
     app = FastAPI(title="Portfolio", version="0.1.0", lifespan=lifespan)
-    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"])
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["*"])
 
     @app.middleware("http")
     async def local_origins(request: Request, call_next):
         origin = request.headers.get("origin")
-        if request.method == "POST" and origin and origin not in {
+        allowed_origins = {
             "http://127.0.0.1:5173", "http://localhost:5173",
             "http://127.0.0.1:8000", "http://localhost:8000",
-        }:
-            return JSONResponse({"detail": {"code": "origin_rejected", "message": "Origin not allowed."}}, status_code=403)
+            "http://127.0.0.1", "http://localhost",
+            "http://0.0.0.0", "http://0.0.0.0:80",
+            "http://127.0.0.1:80", "http://localhost:80",
+        }
+        if request.method == "POST" and origin and origin not in allowed_origins:
+            request_origin = f"{request.url.scheme}://{request.url.netloc}"
+            if origin != request_origin:
+                return JSONResponse({"detail": {"code": "origin_rejected", "message": "Origin not allowed."}}, status_code=403)
         response = await call_next(request)
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Cache-Control"] = "no-store"

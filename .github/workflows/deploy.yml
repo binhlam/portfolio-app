@@ -46,6 +46,23 @@ jobs:
     defaults:
       run:
         working-directory: backend
+    
+    # Add a PostgreSQL service container
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: portfolio_user
+          POSTGRES_PASSWORD: portfolio_password
+          POSTGRES_DB: portfolio_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -61,9 +78,23 @@ jobs:
           python -m pip install --upgrade pip
           pip install -e ".[dev]"
 
+      - name: Check Database Migrations (Alembic)
+        env:
+          DATABASE_URL: postgresql+psycopg://portfolio_user:portfolio_password@localhost:5432/portfolio_db
+        run: |
+          # Run all migrations to make sure they apply successfully
+          alembic upgrade head
+          
+          # Check if there are any missing migrations (models out of sync with DB)
+          # 'alembic check' returns non-zero if migrations are missing (available in Alembic >= 1.9)
+          alembic check
+
       - name: Run Tests
-        # Skip tests requiring a live database or API keys unless configured
-        run: pytest -m "not postgres and not live"
+        env:
+          DATABASE_URL: postgresql+psycopg://portfolio_user:portfolio_password@localhost:5432/portfolio_db
+          RUN_POSTGRES_TESTS: "1"
+        # Skip tests requiring live API keys unless configured
+        run: pytest -m "not live"
 
   deploy-to-aws:
     needs: [test-and-build-frontend, test-backend]

@@ -10,7 +10,7 @@ from app.config import BACKEND_ROOT, Settings
 
 def main():
     settings = Settings()
-    engine = create_engine(settings.migration_database_url.get_secret_value())
+    engine = create_engine(settings.database_url.get_secret_value())
     projects = json.loads((BACKEND_ROOT / "data/projects.json").read_text())
     with engine.begin() as connection:
         for project in projects:

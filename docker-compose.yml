@@ -1,0 +1,23 @@
+services:
+  backend:
+    build:
+      context: ./backend
+    ports:
+      - "8000:8000"
+    environment:
+      # Sử dụng duy nhất một biến DATABASE_URL cho toàn bộ ứng dụng và migration
+      - DATABASE_URL=${DATABASE_URL:-postgresql+psycopg://portfolio_owner:REMOVED_DB_PASSWORD@host.docker.internal:5432/portfolio}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-REMOVED_API_KEY}
+      - GEMINI_MODELS=${GEMINI_MODELS:-gemini-3.6-flash,gemini-3.7-flash,gemini-3.8-flash,gemini-flash-lite-latest}
+      - MODEL_TIMEOUT_SECONDS=${MODEL_TIMEOUT_SECONDS:-60}
+      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-510355737200-n7stj4m3qc55fuvclkc961doshdp0v20.apps.googleusercontent.com}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  frontend:
+    build:
+      context: ./frontend
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
