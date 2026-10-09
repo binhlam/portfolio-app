@@ -41,8 +41,10 @@ export function AdminProjects({ onProjectSaved, onProjectsReordered }: Props) {
   useEffect(() => {
     let mounted = true;
     const releasePointer = () => {
-      dragging.current = null;
-      if (mounted) setDropTarget(null);
+      if (dragging.current !== null) {
+        dragging.current = null;
+        if (mounted) setDropTarget(null);
+      }
     };
     if (typeof window !== 'undefined') {
       window.addEventListener('pointerup', releasePointer);
