@@ -55,10 +55,10 @@ jobs:
       GEMINI_MODELS: gemini-3.6-flash,gemini-3.8-flash
       RUN_POSTGRES_TESTS: "1"
     
-    # Add a PostgreSQL service container
+    # Add a PostgreSQL service container (using AWS Public ECR mirror to bypass Docker Hub rate limits)
     services:
       postgres:
-        image: postgres:15
+        image: public.ecr.aws/docker/library/postgres:15
         env:
           POSTGRES_USER: portfolio_user
           POSTGRES_PASSWORD: portfolio_password
@@ -100,8 +100,10 @@ jobs:
         run: pytest -m "not live"
 
   deploy-to-aws:
+    name: deploy-to-aws
     needs: [frontend-ci, backend-ci]
-    if: github.ref == 'refs/heads/production' && github.event_name == 'push'
+    # Chỉ chạy khi commit được MERGE (hoặc push trực tiếp) vào main hoặc production
+    if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/production') && github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
