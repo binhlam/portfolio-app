@@ -70,3 +70,41 @@ async def test_legacy_save_defaults_archive_to_false(client, project):
     response = await client.put(f"/api/projects/{project.id}", json=payload)
     assert response.status_code == 200
     assert response.json()["archive"] is False
+
+
+async def test_admin_monitoring_and_s3_media_switch(repository, project):
+    from app.adapters.outbound.storage.media_storage import MediaStorageAdapter
+
+    answer = AsyncMock()
+    s3_storage = MediaStorageAdapter(
+        use_s3=True,
+        s3_bucket_name="portfolio-media-prod",
+        cdn_base_url="https://cdn.portfolio.dev",
+    )
+    app = FastAPI()
+    app.include_router(
+        create_router(
+            GetProject(repository),
+            ListProjects(repository),
+            SaveProject(repository),
+            answer,
+            media_storage=s3_storage,
+            grafana_public_url="https://grafana.portfolio.dev",
+        )
+    )
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://testserver") as s3_client:
+        mon = await s3_client.get("/api/admin/monitoring")
+        assert mon.status_code == 200
+        assert mon.json() == {
+            "grafana_url": "https://grafana.portfolio.dev",
+            "media_storage_mode": "s3",
+        }
+        payload = project.to_dict()
+        payload["thumbnail"] = "/images/sample-cover.png"
+        payload["body_html"] = '<p><img src="/images/inline.png"/></p>'
+        await s3_client.put(f"/api/projects/{project.id}", json=payload)
+
+        fetched = (await s3_client.get(f"/api/projects/{project.id}")).json()
+        assert fetched["thumbnail"] == "https://cdn.portfolio.dev/images/sample-cover.png"
+        assert fetched["body_html"] == '<p><img src="https://cdn.portfolio.dev/images/inline.png"/></p>'
+

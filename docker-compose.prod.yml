@@ -1,0 +1,104 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: portfolio-db
+    restart: always
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-portfolio}
+      POSTGRES_USER: ${POSTGRES_USER:-portfolio_owner}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    ports:
+      - "127.0.0.1:5432:5432"
+      - "10.0.2.20:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      - portfolio_internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-portfolio_owner} -d ${POSTGRES_DB:-portfolio}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: ${AWS_REGION:-eu-central-1}
+        awslogs-group: /portfolio/production
+        awslogs-stream: postgres-db
+        awslogs-create-group: "true"
+
+  postgres-exporter:
+    image: prometheuscommunity/postgres-exporter:v0.15.0
+    container_name: portfolio-pg-exporter
+    restart: always
+    environment:
+      DATA_SOURCE_NAME: "postgresql://${POSTGRES_USER:-portfolio_owner}:${DB_PASSWORD}@db:5432/${POSTGRES_DB:-portfolio}?sslmode=disable"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - portfolio_internal
+      - monitoring_net
+
+  backend:
+    build:
+      context: ./backend
+    container_name: portfolio-backend
+    restart: always
+    environment:
+      - DATABASE_URL=postgresql+psycopg://${POSTGRES_USER:-portfolio_owner}:${DB_PASSWORD}@db:5432/${POSTGRES_DB:-portfolio}
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - GEMINI_MODELS=${GEMINI_MODELS:-gemini-3.6-flash,gemini-3.8-flash}
+      - MODEL_TIMEOUT_SECONDS=${MODEL_TIMEOUT_SECONDS:-60}
+      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}
+      - MEDIA_STORAGE_MODE=${MEDIA_STORAGE_MODE:-repository}
+      - USE_S3_MEDIA=${USE_S3_MEDIA:-false}
+      - S3_BUCKET_NAME=${S3_BUCKET_NAME:-}
+      - AWS_REGION=${AWS_REGION:-eu-central-1}
+      - CDN_BASE_URL=${CDN_BASE_URL:-}
+      - GRAFANA_PUBLIC_URL=${GRAFANA_PUBLIC_URL:-https://grafana.yourdomain.dev}
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - portfolio_internal
+      - portfolio_web
+      - monitoring_net
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: ${AWS_REGION:-eu-central-1}
+        awslogs-group: /portfolio/production
+        awslogs-stream: fastapi-backend
+        awslogs-create-group: "true"
+
+  frontend:
+    build:
+      context: ./frontend
+    container_name: portfolio-frontend
+    restart: always
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+    networks:
+      - portfolio_web
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: ${AWS_REGION:-eu-central-1}
+        awslogs-group: /portfolio/production
+        awslogs-stream: nginx-frontend
+        awslogs-create-group: "true"
+
+volumes:
+  pgdata:
+
+networks:
+  portfolio_web:
+    driver: bridge
+  portfolio_internal:
+    driver: bridge
+    internal: true
+  monitoring_net:
+    external: true

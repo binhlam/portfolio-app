@@ -1,10 +1,21 @@
 import { useEffect, useState } from 'react';
-import { Layout, Menu, Row, Col, Card, Statistic, Skeleton } from 'antd';
-import { ProjectOutlined, DashboardOutlined, UserOutlined, ApartmentOutlined } from '@ant-design/icons';
+import { Layout, Menu, Row, Col, Card, Statistic, Skeleton, Button, Tag, Space } from 'antd';
+import { ProjectOutlined, DashboardOutlined, UserOutlined, ApartmentOutlined, LineChartOutlined } from '@ant-design/icons';
 import { useNavigate, useLocation, Outlet } from 'react-router-dom';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, Legend, ResponsiveContainer, BarChart, Bar } from 'recharts';
 
 const { Sider, Content } = Layout;
+
+async function openGrafanaPortal() {
+  try {
+    const res = await fetch('/api/admin/monitoring');
+    const data = await res.json();
+    const targetUrl = data.grafana_url || 'https://grafana.yourdomain.dev';
+    window.open(targetUrl, '_blank', 'noopener,noreferrer');
+  } catch {
+    window.open('https://grafana.yourdomain.dev', '_blank', 'noopener,noreferrer');
+  }
+}
 
 export function AdminLayout() {
   const navigate = useNavigate();
@@ -20,11 +31,20 @@ export function AdminLayout() {
         <Menu
           mode="inline"
           selectedKeys={[selectedKey]}
-          onClick={({ key }) => key === '/diagrams/index.html' ? window.location.assign(key) : navigate(key)}
+          onClick={({ key }) => {
+            if (key === '/diagrams/index.html') {
+              window.location.assign(key);
+            } else if (key === 'grafana-monitoring') {
+              void openGrafanaPortal();
+            } else {
+              navigate(key);
+            }
+          }}
           items={[
             { key: '/admin/analytics', icon: <DashboardOutlined />, label: 'Dashboard' },
             { key: '/admin/projects', icon: <ProjectOutlined />, label: 'Project Management' },
             { key: '/diagrams/index.html', icon: <ApartmentOutlined />, label: 'Diagram Library' },
+            { key: 'grafana-monitoring', icon: <LineChartOutlined />, label: 'System Monitoring (Grafana)' },
             { key: '/admin/profile', icon: <UserOutlined />, label: 'Account Profile' },
           ]}
           style={{ borderRight: 'none' }}
@@ -41,6 +61,7 @@ export function AdminLayout() {
 
 export function AnalyticsDashboard() {
   const [stats, setStats] = useState<any>(null);
+  const [monitoringConfig, setMonitoringConfig] = useState<{ grafana_url?: string; media_storage_mode?: string }>({});
   
   useEffect(() => {
     fetch('/api/analytics/stats', {
@@ -49,6 +70,11 @@ export function AnalyticsDashboard() {
     .then(res => res.json())
     .then(setStats)
     .catch(() => alert('Unauthorized'));
+
+    fetch('/api/admin/monitoring')
+      .then(res => res.json())
+      .then(setMonitoringConfig)
+      .catch(() => {});
   }, []);
   
   if (!stats) return <Skeleton active paragraph={{ rows: 10 }} />;
@@ -62,7 +88,17 @@ export function AnalyticsDashboard() {
   
   return (
     <div>
-      <h2 style={{ marginBottom: 24 }}>Access Dashboard</h2>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
+        <h2 style={{ margin: 0 }}>Access Dashboard</h2>
+        <Space>
+          <Tag color={monitoringConfig.media_storage_mode === 's3' ? 'blue' : 'green'}>
+            Media Storage: {monitoringConfig.media_storage_mode === 's3' ? 'AWS S3 / CDN' : 'Local Repository'}
+          </Tag>
+          <Button type="primary" icon={<LineChartOutlined />} onClick={() => void openGrafanaPortal()}>
+            Open Grafana Portal
+          </Button>
+        </Space>
+      </div>
       
       <Row gutter={16} style={{ marginBottom: '32px' }}>
         <Col span={12}>

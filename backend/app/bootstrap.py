@@ -2,6 +2,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from prometheus_fastapi_instrumentator import Instrumentator
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
@@ -11,10 +12,19 @@ from app.adapters.inbound.http.routes import create_router
 from app.adapters.inbound.mcp.server import create_mcp_server
 from app.adapters.outbound.ai.gemini import GeminiLanguageModel
 from app.adapters.outbound.mcp.client import MCPToolGateway
-from app.adapters.outbound.persistence.repository import PostgresProjectRepository, PostgresProfileRepository
+from app.adapters.outbound.persistence.repository import (
+    PostgresProfileRepository,
+    PostgresProjectRepository,
+)
+from app.adapters.outbound.storage.media_storage import MediaStorageAdapter
 from app.application.use_cases.answer_project_question import AnswerProjectQuestion
 from app.application.use_cases.profile import GetProfile
-from app.application.use_cases.projects import GetProject, ListProjects, SaveProject, ReorderProjects
+from app.application.use_cases.projects import (
+    GetProject,
+    ListProjects,
+    ReorderProjects,
+    SaveProject,
+)
 from app.config import Settings
 
 
@@ -38,6 +48,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         settings.model_timeout_seconds,
     )
     answer = AnswerProjectQuestion(model, MCPToolGateway(mcp))
+    media_storage = MediaStorageAdapter(
+        use_s3=settings.is_s3_media_enabled,
+        s3_bucket_name=settings.s3_bucket_name,
+        aws_region=settings.aws_region,
+        cdn_base_url=settings.cdn_base_url,
+    )
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -50,6 +66,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(title="Portfolio", version="0.1.0", lifespan=lifespan)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["*"])
+    Instrumentator().instrument(app).expose(app, endpoint="/metrics", include_in_schema=False)
 
     @app.middleware("http")
     async def local_origins(request: Request, call_next):
@@ -91,17 +108,29 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "chat": "configured" if configured else "missing_api_key",
             "model": models_list[0] if models_list else "none",
             "mcp_transport": "in-process",
+            "media_storage": media_storage.storage_mode,
         }
 
     from app.adapters.inbound.http.analytics_routes import router as analytics_router
     app.state.sessions = async_sessionmaker(engine, expire_on_commit=False)
     app.state.admin_sessions = {}
     app.state.google_client_id = settings.google_client_id
+    app.state.media_storage = media_storage
+    app.state.grafana_public_url = settings.grafana_public_url
     from app.adapters.inbound.http.diagram_routes import create_diagram_router
     from app.config import BACKEND_ROOT
     app.include_router(create_diagram_router(BACKEND_ROOT / "data/diagrams"))
     app.include_router(analytics_router)
-    app.include_router(create_router(get_project, list_projects, save_project, answer, ReorderProjects(repository)))
+    app.include_router(
+        create_router(
+            get_project,
+            list_projects,
+            save_project,
+            answer,
+            ReorderProjects(repository),
+            media_storage=media_storage,
+            grafana_public_url=settings.grafana_public_url,
+        )
+    )
     app.mount("/mcp", mcp_http)
     return app
-

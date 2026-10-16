@@ -1,23 +1,66 @@
 services:
+  db:
+    image: postgres:16-alpine
+    container_name: portfolio-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-portfolio}
+      POSTGRES_USER: ${POSTGRES_USER:-portfolio_owner}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-portfolio_local_dev}
+    ports:
+      - "${DB_HOST_PORT:-5433}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      - portfolio_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-portfolio_owner} -d ${POSTGRES_DB:-portfolio}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
   backend:
     build:
       context: ./backend
+    container_name: portfolio-backend
+    restart: unless-stopped
     ports:
       - "8000:8000"
     environment:
-      # Sử dụng duy nhất một biến DATABASE_URL cho toàn bộ ứng dụng và migration
-      - DATABASE_URL=${DATABASE_URL:-postgresql+psycopg://portfolio_owner:REMOVED_DB_PASSWORD@host.docker.internal:5432/portfolio}
-      - GEMINI_API_KEY=${GEMINI_API_KEY:-REMOVED_API_KEY}
+      - DATABASE_URL=${DOCKER_DATABASE_URL:-postgresql+psycopg://${POSTGRES_USER:-portfolio_owner}:${DB_PASSWORD:-portfolio_local_dev}@db:5432/${POSTGRES_DB:-portfolio}}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
       - GEMINI_MODELS=${GEMINI_MODELS:-gemini-3.6-flash,gemini-3.7-flash,gemini-3.8-flash,gemini-flash-lite-latest}
       - MODEL_TIMEOUT_SECONDS=${MODEL_TIMEOUT_SECONDS:-60}
-      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-510355737200-n7stj4m3qc55fuvclkc961doshdp0v20.apps.googleusercontent.com}
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
+      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
+      - MEDIA_STORAGE_MODE=${MEDIA_STORAGE_MODE:-repository}
+      - USE_S3_MEDIA=${USE_S3_MEDIA:-false}
+      - S3_BUCKET_NAME=${S3_BUCKET_NAME:-}
+      - AWS_REGION=${AWS_REGION:-eu-central-1}
+      - CDN_BASE_URL=${CDN_BASE_URL:-}
+      - GRAFANA_PUBLIC_URL=${GRAFANA_PUBLIC_URL:-https://grafana.yourdomain.dev}
+    volumes:
+      - ./frontend/public/images:/app/data/uploads/images
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - portfolio_net
 
   frontend:
     build:
       context: ./frontend
+    container_name: portfolio-frontend
+    restart: unless-stopped
     ports:
       - "80:80"
     depends_on:
       - backend
+    networks:
+      - portfolio_net
+
+volumes:
+  pgdata:
+
+networks:
+  portfolio_net:
+    driver: bridge

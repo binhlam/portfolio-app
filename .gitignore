@@ -16,4 +16,5 @@ dist/
 coverage/
 test-results/
 .local/
+.scratch/
 

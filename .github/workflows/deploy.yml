@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - production
+      - dev
   pull_request:
     branches:
       - main
@@ -105,38 +106,45 @@ jobs:
   deploy-to-aws:
     name: deploy-to-aws
     needs: [frontend-ci, backend-ci]
-    # Chỉ chạy khi commit được MERGE (hoặc push trực tiếp) vào main hoặc production
     if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/production') && github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Download Frontend Build
-        uses: actions/download-artifact@v4
-        with:
-          name: frontend-dist
-          path: frontend/dist/
-
-      # - name: Configure AWS Credentials
-      #   uses: aws-actions/configure-aws-credentials@v4
-      #   with:
-      #     aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-      #     aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-      #     aws-region: ${{ secrets.AWS_REGION }}
-
-      - name: Deploy Frontend to S3 (Placeholder)
+      - name: Deploy to Private EC2 via Bastion ProxyJump
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          BASTION_HOST: ${{ secrets.BASTION_HOST }}
+          PRIVATE_HOST: ${{ secrets.PRIVATE_HOST }}
         run: |
-          echo "Deploying frontend to S3..."
-          echo "Uncomment the AWS credentials step above and configure secrets."
-          echo "Command: aws s3 sync frontend/dist s3://YOUR_BUCKET_NAME --delete"
-          echo "Command: aws cloudfront create-invalidation --distribution-id YOUR_DIST_ID --paths '/*'"
+          if [ -z "$BASTION_HOST" ] || [ -z "$PRIVATE_HOST" ] || [ -z "$SSH_PRIVATE_KEY" ]; then
+            echo "AWS Bastion/Private EC2 secrets are not configured yet. Skipping remote SSH deployment."
+            exit 0
+          fi
 
-      - name: Deploy Backend to AWS (Placeholder)
-        run: |
-          echo "Deploying backend to AWS..."
-          echo "Depending on your setup (Elastic Beanstalk, ECS, EC2), you would build a Docker image or sync files here."
-          echo "Example Docker build & push:"
-          echo "  aws ecr get-login-password | docker login --username AWS --password-stdin YOUR_ACCOUNT.dkr.ecr.REGION.amazonaws.com"
-          echo "  docker build -t portfolio-backend backend/"
-          echo "  docker push YOUR_ACCOUNT.dkr.ecr.REGION.amazonaws.com/portfolio-backend:latest"
+          mkdir -p ~/.ssh
+          echo "$SSH_PRIVATE_KEY" > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+
+          cat <<EOF > ~/.ssh/config
+          Host bastion
+              HostName $BASTION_HOST
+              User ubuntu
+              IdentityFile ~/.ssh/id_rsa
+              StrictHostKeyChecking no
+
+          Host private-target
+              HostName $PRIVATE_HOST
+              User ubuntu
+              IdentityFile ~/.ssh/id_rsa
+              ProxyJump bastion
+              StrictHostKeyChecking no
+          EOF
+          chmod 600 ~/.ssh/config
+
+          ssh private-target << 'ENDSSH'
+            set -e
+            cd ~/Portfolio
+            git pull origin main
+            docker compose -f docker-compose.prod.yml up -d --build
+            docker compose -f docker-compose.prod.yml exec -T backend alembic upgrade head
+            docker image prune -f
+          ENDSSH
