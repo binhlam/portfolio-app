@@ -91,23 +91,31 @@ jobs:
             exit 1
           fi
 
-      - name: "[Real AWS] Verify Cloud Secrets Exist"
+      - name: "[Real AWS] Determine Authentication Method"
+        id: auth-check
         if: github.event.inputs.mode == 'Deploy to Real AWS Cloud'
+        env:
+          ROLE_ARN: ${{ secrets.AWS_TERRAFORM_APPLY_ROLE_ARN }}
+          ACCESS_KEY: ${{ secrets.AWS_ACCESS_KEY_ID }}
         run: |
-          if [ -z "${{ secrets.AWS_TERRAFORM_APPLY_ROLE_ARN }}" ] && [ -z "${{ secrets.AWS_ACCESS_KEY_ID }}" ]; then
+          if [ -n "$ROLE_ARN" ]; then
+            echo "auth_mode=oidc" >> $GITHUB_OUTPUT
+          elif [ -n "$ACCESS_KEY" ]; then
+            echo "auth_mode=keys" >> $GITHUB_OUTPUT
+          else
             echo "::error::Cannot deploy to Real AWS: Neither AWS_TERRAFORM_APPLY_ROLE_ARN nor AWS_ACCESS_KEY_ID is configured in GitHub Settings > Secrets."
             exit 1
           fi
 
       - name: "[Real AWS] Authenticate via OIDC"
-        if: github.event.inputs.mode == 'Deploy to Real AWS Cloud' && secrets.AWS_TERRAFORM_APPLY_ROLE_ARN != ''
+        if: github.event.inputs.mode == 'Deploy to Real AWS Cloud' && steps.auth-check.outputs.auth_mode == 'oidc'
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ secrets.AWS_TERRAFORM_APPLY_ROLE_ARN }}
           aws-region: eu-central-1
 
       - name: "[Real AWS] Authenticate via Access Keys (Fallback)"
-        if: github.event.inputs.mode == 'Deploy to Real AWS Cloud' && secrets.AWS_TERRAFORM_APPLY_ROLE_ARN == '' && secrets.AWS_ACCESS_KEY_ID != ''
+        if: github.event.inputs.mode == 'Deploy to Real AWS Cloud' && steps.auth-check.outputs.auth_mode == 'keys'
         uses: aws-actions/configure-aws-credentials@v4
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
