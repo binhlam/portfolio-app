@@ -17,4 +17,10 @@ coverage/
 test-results/
 .local/
 .scratch/
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+*.tfvars
+!*.tfvars.example
 

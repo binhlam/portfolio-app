@@ -18,9 +18,11 @@ class Settings(BaseSettings):
     use_s3_media: bool = False
     s3_bucket_name: str = ""
     aws_region: str = "eu-central-1"
+    s3_endpoint_url: str = ""
     cdn_base_url: str = ""
     grafana_public_url: str = "https://grafana.yourdomain.dev"
 
     @property
     def is_s3_media_enabled(self) -> bool:
         return self.use_s3_media or self.media_storage_mode == "s3"
+

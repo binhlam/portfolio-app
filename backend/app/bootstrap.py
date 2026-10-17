@@ -52,8 +52,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         use_s3=settings.is_s3_media_enabled,
         s3_bucket_name=settings.s3_bucket_name,
         aws_region=settings.aws_region,
+        s3_endpoint_url=settings.s3_endpoint_url,
         cdn_base_url=settings.cdn_base_url,
     )
+
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -118,8 +120,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.media_storage = media_storage
     app.state.grafana_public_url = settings.grafana_public_url
     from app.adapters.inbound.http.diagram_routes import create_diagram_router
+    from app.adapters.inbound.http.localstack_ui_routes import create_localstack_ui_router
     from app.config import BACKEND_ROOT
     app.include_router(create_diagram_router(BACKEND_ROOT / "data/diagrams"))
+    app.include_router(create_localstack_ui_router())
     app.include_router(analytics_router)
     app.include_router(
         create_router(
@@ -133,4 +137,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
     )
     app.mount("/mcp", mcp_http)
+
     return app

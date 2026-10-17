@@ -17,6 +17,7 @@ class MediaStorageAdapter:
         use_s3: bool = False,
         s3_bucket_name: str = "",
         aws_region: str = "eu-central-1",
+        s3_endpoint_url: str = "",
         cdn_base_url: str = "",
         local_upload_dir: Path | None = None,
         s3_client: Any | None = None,
@@ -24,6 +25,7 @@ class MediaStorageAdapter:
         self.use_s3 = use_s3
         self.s3_bucket_name = s3_bucket_name.strip()
         self.aws_region = aws_region.strip() or "eu-central-1"
+        self.s3_endpoint_url = s3_endpoint_url.strip().rstrip("/")
         self.cdn_base_url = cdn_base_url.strip().rstrip("/")
         self._s3_client = s3_client
 
@@ -44,9 +46,26 @@ class MediaStorageAdapter:
     def remote_base_url(self) -> str:
         if self.cdn_base_url:
             return self.cdn_base_url
+        if self.s3_endpoint_url and self.s3_bucket_name:
+            return f"{self.s3_endpoint_url}/{self.s3_bucket_name}"
         if self.s3_bucket_name:
             return f"https://{self.s3_bucket_name}.s3.{self.aws_region}.amazonaws.com"
         return ""
+
+    def _build_s3_client(self) -> Any:
+        if self._s3_client is not None:
+            return self._s3_client
+        if self.s3_endpoint_url:
+            import os
+
+            return boto3.client(
+                "s3",
+                region_name=self.aws_region,
+                endpoint_url=self.s3_endpoint_url,
+                aws_access_key_id=os.getenv("AWS_ACCESS_KEY_ID", "test"),
+                aws_secret_access_key=os.getenv("AWS_SECRET_ACCESS_KEY", "test"),
+            )
+        return boto3.client("s3", region_name=self.aws_region)
 
     def store_media(self, filename: str, content_type: str, file_obj: BinaryIO) -> dict[str, str]:
         if not self.use_s3:
@@ -59,16 +78,20 @@ class MediaStorageAdapter:
         if not self.s3_bucket_name:
             raise RuntimeError("S3_BUCKET_NAME must be configured when S3 media storage is enabled.")
 
-        client = self._s3_client or boto3.client("s3", region_name=self.aws_region)
+        client = self._build_s3_client()
         s3_key = f"images/{filename}"
         client.upload_fileobj(
             file_obj,
             self.s3_bucket_name,
             s3_key,
-            ExtraArgs={"ContentType": content_type},
+            ExtraArgs={
+                "ContentType": content_type,
+                "CacheControl": "public, max-age=31536000, immutable",
+            },
         )
         base_url = self.remote_base_url
         return {"url": f"{base_url}/{s3_key}", "storage": "s3"}
+
 
     def resolve_media_url(self, url: str | None) -> str:
         if not url:

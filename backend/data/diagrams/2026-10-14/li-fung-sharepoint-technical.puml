@@ -1,0 +1,73 @@
+@startuml
+skinparam backgroundColor #F1F5FC
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 15
+skinparam defaultFontColor #182B47
+skinparam ArrowColor #2D678C
+skinparam ArrowFontSize 13
+skinparam ArrowThickness 1.5
+skinparam componentStyle rectangle
+skinparam roundcorner 7
+skinparam nodesep 25
+skinparam ranksep 30
+skinparam packageStyle rectangle
+skinparam packageBackgroundColor #EAF4FB
+skinparam packageBorderColor #5485A4
+skinparam packageFontColor #244B7B
+skinparam componentBackgroundColor #D8ECFB
+skinparam componentBorderColor #326B91
+skinparam componentBackgroundColor<<AI>> #E0F5ED
+skinparam componentBorderColor<<AI>> #4E9F81
+skinparam databaseBackgroundColor #EADFF2
+skinparam databaseBorderColor #9262AD
+skinparam actorBackgroundColor #D9F3E6
+skinparam actorBorderColor #48A779
+skinparam noteBackgroundColor #FFF5C4
+skinparam noteBorderColor #D9AC25
+skinparam titleFontSize 24
+skinparam dpi 130
+hide stereotype
+title AI-Assisted Techpack Intake — Parsing and AI enrichment architecture
+top to bottom direction
+actor "Product team" as user
+package "File intake / orchestration" {
+ component "SharePoint\nSource XLSX + published PDF" as sp
+ component "Azure Logic Apps\nXLSX gate -> Office Script -> get content\nStage paired files -> HTTP ingestion\nPublish PDF only when result = Success" as logic
+ component "OneDrive\nTemporary file -> PDF conversion\nBranch-dependent deletion" as drive
+ folder "Azure Blob Storage\nPaired XLSX / PDF + image artifacts" as blob #EADFF2
+}
+package "Python backend — deterministic processing + AI adapters" {
+ component "Ingestion controller\nValidate metadata / download pair\nSelect customer parser" as ctrl
+ component "Workbook parser\npandas + openpyxl\nProduct fields / BOM sections\nEmpty-value handling + style mapping" as parser
+ component "Version comparison\nLatest group PDF\nIdentical -> early return" as compare
+ component "PDF image processing\nExtract candidate images\nCover-selection service\nValidate chosen filename / fallback" as image
+ component "Persistence services\nStyle log + latest-group upsert\nImage / document references" as persist
+ component "Separate text preparation\nDescription / fabric from stored record\nReuse embedding of same content\nAPI embedding for nonempty cache miss" as embed <<AI>>
+}
+package "External model APIs" #E7F8F2 {
+ cloud "Gemini Vision\nSelect cover from several PDF images\nSingle image bypasses model call" as gemini #E0F5ED
+ cloud "Azure OpenAI\nText embedding generation" as openai #E0F5ED
+}
+database "PostgreSQL\nVersion history + latest style\nProduct / BOM + file references\nText vectors / content-embedding cache" as db
+user --> sp : upload workbook
+sp <--> logic : trigger / conditional PDF publication
+logic --> drive : create / convert / delete temporary copy
+logic --> blob : store workbook + converted PDF
+logic <--> ctrl : HTTP ingestion / application result
+ctrl --> blob : download XLSX + PDF
+ctrl --> parser : workbook
+parser --> compare : mapped style + group identity
+compare --> image : changed document
+image --> gemini : candidate images + selection prompt
+image --> blob : upload image artifacts
+image --> persist : cover + images + mapped style
+persist --> db : create version / update latest
+embed --> db : read text / cache; update stored vectors
+embed --> openai : embedding API on cache miss
+note bottom of embed
+Separate backend operation, not an action in this Logic Apps export.
+No automatic BOM-to-fabric embedding is established.
+Excel field extraction uses the parser; Gemini selects the cover image.
+end note
+@enduml

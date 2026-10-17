@@ -1,0 +1,28 @@
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+scrape_configs:
+  - job_name: 'central-prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+        labels:
+          service: 'monitoring-hub'
+          env: 'local'
+
+  - job_name: 'portfolio-backend'
+    metrics_path: '/metrics'
+    static_configs:
+      - targets: ['backend:8000']
+        labels:
+          service: 'portfolio'
+          component: 'fastapi'
+          env: 'local'
+
+  - job_name: 'portfolio-postgres'
+    static_configs:
+      - targets: ['postgres-exporter:9187']
+        labels:
+          service: 'portfolio'
+          component: 'postgres'
+          env: 'local'
