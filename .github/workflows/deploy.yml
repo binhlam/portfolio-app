@@ -103,9 +103,58 @@ jobs:
         # Skip tests requiring live API keys unless configured
         run: pytest -m "not live"
 
+  terraform-ci:
+    name: terraform-ci
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra/terraform
+
+    services:
+      localstack:
+        image: localstack/localstack:3.8
+        ports:
+          - 4566:4566
+        env:
+          SERVICES: ec2,iam,s3,sts,logs
+        options: >-
+          --health-cmd "curl -s http://localhost:4566/_localstack/health | grep -q '\"s3\": \"available\"'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.9.8
+
+      - name: Check Format & Validate
+        run: |
+          terraform fmt -check
+          terraform init -backend=false
+          terraform validate
+
+      - name: Run Native Unit Tests (Mock Provider)
+        run: terraform test -filter="tests/unit.tftest.hcl"
+
+      - name: Run LocalStack Integration Tests
+        env:
+          AWS_ACCESS_KEY_ID: test
+          AWS_SECRET_ACCESS_KEY: test
+          AWS_DEFAULT_REGION: eu-central-1
+        run: |
+          terraform test -filter="tests/infrastructure.tftest.hcl" \
+            -var="use_localstack=true" \
+            -var="localstack_endpoint=http://localhost:4566" \
+            -var="enable_cloudfront=false"
+
   deploy-to-aws:
     name: deploy-to-aws
-    needs: [frontend-ci, backend-ci]
+    needs: [frontend-ci, backend-ci, terraform-ci]
     if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/production') && github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
