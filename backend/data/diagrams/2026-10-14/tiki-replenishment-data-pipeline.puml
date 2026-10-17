@@ -1,0 +1,73 @@
+@startuml
+skinparam backgroundColor #F1F5FC
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 15
+skinparam defaultFontColor #182B47
+skinparam ArrowColor #2D678C
+skinparam ArrowFontSize 13
+skinparam ArrowThickness 1.5
+skinparam componentStyle rectangle
+skinparam roundcorner 7
+skinparam nodesep 25
+skinparam ranksep 30
+skinparam packageStyle rectangle
+skinparam packageBackgroundColor #EAF4FB
+skinparam packageBorderColor #5485A4
+skinparam packageFontColor #244B7B
+skinparam componentBackgroundColor #D8ECFB
+skinparam componentBorderColor #326B91
+skinparam componentBackgroundColor<<AI>> #E0F5ED
+skinparam componentBorderColor<<AI>> #4E9F81
+skinparam databaseBackgroundColor #EADFF2
+skinparam databaseBorderColor #9262AD
+skinparam actorBackgroundColor #D9F3E6
+skinparam actorBorderColor #48A779
+skinparam noteBackgroundColor #FFF5C4
+skinparam noteBorderColor #D9AC25
+skinparam titleFontSize 24
+skinparam dpi 130
+hide stereotype
+title Replenishment Data Pipeline — Batch processing architecture
+top to bottom direction
+actor "Planning operator / caller" as caller
+actor "Merchandiser\nPurchase decision" as planner
+component "CLI / Flask controller\nStep.factory -> selected stage" as entry
+package "Python data pipeline · mappers, services and writers" {
+ component "Stage mapping / dispatch\nSTEP1 input acquisition\nSTEP2 mapping / calculation\nSTEP3 ... STEP9 rule transforms\nSTEP10 output assembly" as runner
+ component "CSVProcessor / PurchaseOrderLine\nNumPy: load entire CSV\narray_split: max(2 x CPUs, 8) chunks\nThreadPoolExecutor -> as_completed" as transform
+ component "Inventory / purchase services\nSP calculation -> pack adjustment\nMOV / MOQ -> merge -> recompute\nRecheck / ordering / rebalancing" as rules
+ component "InventorySuggestionMapping\nMerge preceding candidate files\nSP > 0 / exclude failed + rebalancing\nWrite final planning CSV" as assemble
+ component "Observer\nOld / new SP + reason + run version\nAsynchronous Fluent sender" as observer
+}
+folder "Local CSV artifacts · lineage\nSupplied input + dated/versioned snapshot\nDate/version -> stage -> warehouse\nWarehouse / supplier / category filenames\nmerged_from + candidate-decision suffixes\nFinal suggestion CSV / separate rebalancing files" as files #EADFF2
+component "Optional publication helpers\nUploadGCP: CSV / intermediate ZIPs\nStreamBQ: load_table_from_file + job.result" as publish
+cloud "Google Cloud Storage\nSupplied demand / stock CSV\nSnapshots / published artifacts" as gcs #E0F5ED
+database "BigQuery\nBatch-loaded stage / final tables" as bq
+caller -down-> entry : selected command / version
+entry -down-> runner : one requested stage
+runner -down-> transform : STEP2
+runner --> rules : selected STEP3 ... STEP9
+runner --> assemble : STEP10
+transform -[hidden]right-> rules
+rules -[hidden]right-> assemble
+runner -left-> gcs : STEP1 adapter: download / snapshot upload
+runner --> files : STEP1 local input + snapshot
+transform <--> files : input read / STEP2 candidate write
+rules <--> files : previous-stage read / next-stage write
+assemble <--> files : read candidates / write final dataset
+rules ..> observer : quantity adjustments
+transform ..> observer : quantity changes
+files -down-> publish : optional selected artifacts
+publish --> gcs : upload files
+publish -right-> bq : CSV table load / await job
+files -right-> planner : final suggestion dataset for review
+legend bottom left
+Logical components and data dependencies; commands invoke stages individually.
+No automatic scheduler or durable job-state table is shown.
+Nine processing stages: STEP4_5 combines two labels.
+Chunk count is not simultaneous worker count; NumPy loads the full input first.
+API done/failed follows mapper returns; some inner failures do not propagate.
+Forecasts are supplied inputs. Purchase decisions remain downstream.
+endlegend
+@enduml

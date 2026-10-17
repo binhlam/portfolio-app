@@ -1,0 +1,89 @@
+@startuml
+skinparam backgroundColor #F1F5FC
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 15
+skinparam defaultFontColor #182B47
+skinparam ArrowColor #2D678C
+skinparam ArrowFontSize 13
+skinparam ArrowThickness 1.5
+skinparam componentStyle rectangle
+skinparam roundcorner 7
+skinparam nodesep 25
+skinparam ranksep 30
+skinparam packageStyle rectangle
+skinparam packageBackgroundColor #EAF4FB
+skinparam packageBorderColor #5485A4
+skinparam packageFontColor #244B7B
+skinparam componentBackgroundColor #D8ECFB
+skinparam componentBorderColor #326B91
+skinparam componentBackgroundColor<<AI>> #E0F5ED
+skinparam componentBorderColor<<AI>> #4E9F81
+skinparam databaseBackgroundColor #EADFF2
+skinparam databaseBorderColor #9262AD
+skinparam actorBackgroundColor #D9F3E6
+skinparam actorBorderColor #48A779
+skinparam noteBackgroundColor #FFF5C4
+skinparam noteBorderColor #D9AC25
+skinparam titleFontSize 24
+skinparam dpi 130
+hide stereotype
+title AI-Assisted Techpack Search — Model and retrieval architecture
+top to bottom direction
+actor "Product / sourcing team" as user
+package "Browser client" {
+ component "Advanced Search form\nPDF or direct input / image selection\nWeights + business filters" as ui
+}
+package "Python / Flask backend — logical code components" {
+ package "PDF request preparation" {
+  component "TechpackController\nupload_advanced_search_file\nValidate and save temporary PDF" as upload
+  component "TechpackManagementService\n1. Gemini document preparation\nExtract fields / classify images\nPrepare selectable image references" as prepare
+  upload --> prepare : optional PDF route
+ }
+ package "Search request and repository" {
+  component "TechpackController\nsearch_techpack_styles_base_v2\nDelegate search / format response" as ctrl
+  component "CustomerTeckpackStyleLatestRepository\nPrepare active query terms\nBuild filtered distance / ranking SQL\nAdd thumbnails; optional AI reordering" as repo
+  ctrl --> repo : authenticated scope + search parameters
+ }
+ package "Shared AI / storage adapters" {
+  component "OpenAIService\n2a. Fabric / description query embeddings\nStored-text embedding cache for ingestion" as textsvc <<AI>>
+  component "TechPackImageService\n2b. Local DINOv2 inference\nNormalized image vector(384)" as imagesvc <<AI>>
+  component "Azure Blob storage adapter\nExtracted PDF / image files" as storage
+ }
+}
+package "External model APIs" #E7F8F2 {
+ cloud "Gemini\nPDF fields / image classification\n4. Optional result reordering" as gemini #E0F5ED
+ cloud "Azure OpenAI\nText embedding vector(1536)" as openai #E0F5ED
+}
+package "Persistence — SQL stages execute in PostgreSQL" {
+ database "PostgreSQL + pgvector\n3. Filtered similarity retrieval\nLatest styles / uploaded + stored image vectors\nSeparate text and image representations\nBusiness / user-record filters\nCosine / configured L2 distances\nExact / legacy or conditional ANN candidates\nWeighted candidate gate -> field-priority order\nLIMIT 10" as db
+ folder "Azure Blob Storage\nPDF / image artifacts" as blob #EADFF2
+}
+component "Reference-data ingestion\nPLM / document preparation\nStored style fields + embeddings" as ingest
+user --> ui
+ui --> upload : PDF upload
+prepare --> gemini : extract / classify
+prepare --> imagesvc : generate image vectors
+prepare --> db : persist uploaded-image vector + ID
+prepare --> storage : save files
+storage --> blob : file storage
+upload --> ui : fields / image IDs / default weights
+ui --> ctrl : POST /api/v2/techpack-styles/search
+repo --> textsvc : active text query terms
+textsvc --> openai : embedding API call
+repo --> imagesvc : additional image input
+repo --> db : selected-image vector lookup + built SQL
+repo ..> gemini : optional reordering after DB results
+ctrl --> ui : formatted styles / thumbnails / files
+imagesvc ..> gemini : image classification where used
+ingest --> textsvc : stored reference-text embeddings
+ingest --> db : reference fields and vectors
+note bottom of db
+Green components run AI inference or call model APIs.
+PostgreSQL performs distance calculations; it does not call the models.
+Exact, legacy and ANN are SQL query paths.
+Weights affect candidate gating; final SQL order uses field priority.
+OpenAI text vectors and DINOv2 image vectors are compared separately.
+No active vector input: ordinary filtered-search path.
+end note
+@enduml

@@ -1,0 +1,86 @@
+name: Terraform Production Deploy
+
+on:
+  # Triggered manually by you from the GitHub Actions UI tab
+  workflow_dispatch:
+    inputs:
+      confirm_deploy:
+        description: 'Type "DEPLOY" to confirm applying to AWS production'
+        required: true
+        default: 'DEPLOY'
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  terraform-apply:
+    name: Apply to AWS Production
+    runs-on: ubuntu-latest
+    # -----------------------------------------------------------------
+    # MANUAL APPROVAL GATEWAY:
+    # Requires an authorized reviewer in GitHub UI (Settings > Environments > production)
+    # to click "Approve and deploy" before any live AWS changes occur.
+    # -----------------------------------------------------------------
+    environment: production
+    defaults:
+      run:
+        working-directory: infra/terraform
+
+    steps:
+      - name: Verify Manual Input Confirmation
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          if [ "${{ github.event.inputs.confirm_deploy }}" != "DEPLOY" ]; then
+            echo "Deployment aborted: Confirmation keyword does not match 'DEPLOY'."
+            exit 1
+          fi
+
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.9.8
+
+      - name: Authenticate to AWS via OIDC
+        if: secrets.AWS_TERRAFORM_APPLY_ROLE_ARN != ''
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_TERRAFORM_APPLY_ROLE_ARN }}
+          aws-region: eu-central-1
+
+      - name: Authenticate to AWS via Access Keys (Fallback)
+        if: secrets.AWS_TERRAFORM_APPLY_ROLE_ARN == '' && secrets.AWS_ACCESS_KEY_ID != ''
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: eu-central-1
+
+      - name: Check AWS Authentication Readiness
+        run: |
+          if [ -z "${{ secrets.AWS_TERRAFORM_APPLY_ROLE_ARN }}" ] && [ -z "${{ secrets.AWS_ACCESS_KEY_ID }}" ]; then
+            echo "Error: Neither AWS_TERRAFORM_APPLY_ROLE_ARN nor AWS_ACCESS_KEY_ID is configured in GitHub Secrets."
+            echo "Please configure AWS secrets or OIDC role before running live apply."
+            exit 1
+          fi
+
+      - name: Terraform Init
+        run: terraform init
+
+      - name: Generate Fresh Apply Plan
+        run: |
+          terraform plan -input=false -out=tfplan \
+            -var="ssh_public_key=${{ secrets.AWS_EC2_SSH_PUBLIC_KEY }}"
+
+      - name: Terraform Apply (Production AWS)
+        run: terraform apply -input=false -auto-approve tfplan
+
+      - name: Output Infrastructure Endpoints
+        run: |
+          echo "### 🚀 Terraform Production Deployment Successful!" >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          terraform output >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY

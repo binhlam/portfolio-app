@@ -78,3 +78,12 @@ def test_media_storage_adapter_repository_vs_s3(tmp_path):
     resolved = s3_adapter.resolve_project_dict(sample_project)
     assert resolved["thumbnail"] == "https://cdn.example.dev/images/thumb.png"
     assert resolved["body_html"] == '<p><img src="https://cdn.example.dev/images/diagram.png" alt="diag"/></p>'
+
+    localstack_adapter = MediaStorageAdapter(
+        use_s3=True,
+        s3_bucket_name="portfolio-media-prod",
+        s3_endpoint_url="http://localhost:4566",
+        s3_client=mock_s3,
+    )
+    assert localstack_adapter.remote_base_url == "http://localhost:4566/portfolio-media-prod"
+
