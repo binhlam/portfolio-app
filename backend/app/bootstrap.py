@@ -81,8 +81,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "http://127.0.0.1:80", "http://localhost:80",
         }
         if request.method == "POST" and origin and origin not in allowed_origins:
-            request_origin = f"{request.url.scheme}://{request.url.netloc}"
-            if origin != request_origin:
+            valid_request_origins = {
+                f"{request.url.scheme}://{request.url.netloc}",
+                f"https://{request.url.netloc}",
+                f"http://{request.url.netloc}",
+            }
+            if origin not in valid_request_origins:
                 return JSONResponse({"detail": {"code": "origin_rejected", "message": "Origin not allowed."}}, status_code=403)
         response = await call_next(request)
         response.headers["X-Content-Type-Options"] = "nosniff"
@@ -120,10 +124,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.media_storage = media_storage
     app.state.grafana_public_url = settings.grafana_public_url
     from app.adapters.inbound.http.diagram_routes import create_diagram_router
-    from app.adapters.inbound.http.localstack_ui_routes import create_localstack_ui_router
     from app.config import BACKEND_ROOT
     app.include_router(create_diagram_router(BACKEND_ROOT / "data/diagrams"))
-    app.include_router(create_localstack_ui_router())
     app.include_router(analytics_router)
     app.include_router(
         create_router(

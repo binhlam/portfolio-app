@@ -55,7 +55,7 @@ def create_router(
     answer: AnswerProjectQuestion,
     reorder_projects: ReorderProjects | None = None,
     media_storage: MediaStorageAdapter | None = None,
-    grafana_public_url: str = "https://grafana.yourdomain.dev",
+    grafana_public_url: str = "https://grafana.lbapps.dev",
 ) -> APIRouter:
     router = APIRouter(prefix="/api")
     chat_slots = asyncio.Semaphore(2)

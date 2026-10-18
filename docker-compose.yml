@@ -32,15 +32,13 @@ services:
       - GEMINI_MODELS=${GEMINI_MODELS:-gemini-3.6-flash,gemini-3.7-flash,gemini-3.8-flash,gemini-flash-lite-latest}
       - MODEL_TIMEOUT_SECONDS=${MODEL_TIMEOUT_SECONDS:-60}
       - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
-      - MEDIA_STORAGE_MODE=${MEDIA_STORAGE_MODE:-repository}
-      - USE_S3_MEDIA=${USE_S3_MEDIA:-false}
-      - S3_BUCKET_NAME=${S3_BUCKET_NAME:-}
+      - MEDIA_STORAGE_MODE=${MEDIA_STORAGE_MODE:-s3}
+      - USE_S3_MEDIA=${USE_S3_MEDIA:-true}
+      - S3_BUCKET_NAME=${S3_BUCKET_NAME:-portfolio-media-123456789012}
       - AWS_REGION=${AWS_REGION:-eu-central-1}
       - S3_ENDPOINT_URL=${S3_ENDPOINT_URL:-}
-      - CDN_BASE_URL=${CDN_BASE_URL:-}
+      - CDN_BASE_URL=${CDN_BASE_URL:-https://cdn.lbapps.dev}
       - GRAFANA_PUBLIC_URL=${GRAFANA_PUBLIC_URL:-http://localhost:3000/d/portfolio-central-hub/portfolio-and-postgresql-central-monitoring}
-    volumes:
-      - ./frontend/public/images:/app/data/uploads/images
     depends_on:
       db:
         condition: service_healthy
@@ -50,6 +48,8 @@ services:
   frontend:
     build:
       context: ./frontend
+      args:
+        - VITE_GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
     container_name: portfolio-frontend
     restart: unless-stopped
     ports:
@@ -59,21 +59,6 @@ services:
     networks:
       - portfolio_net
 
-  localstack:
-    image: localstack/localstack:3.8
-    container_name: portfolio-localstack
-    restart: unless-stopped
-    ports:
-      - "4566:4566"
-    environment:
-      - SERVICES=s3,ec2,iam,logs,sts
-      - DEFAULT_REGION=${AWS_REGION:-eu-central-1}
-      - LOCALSTACK_AUTH_TOKEN=${LOCALSTACK_AUTH_TOKEN:-}
-      - EXTRA_CORS_ALLOWED_ORIGINS=http://localhost,http://127.0.0.1,https://app.localstack.cloud
-    volumes:
-      - localstack_data:/var/lib/localstack
-    networks:
-      - portfolio_net
 
   postgres-exporter:
     image: prometheuscommunity/postgres-exporter:v0.15.0
@@ -124,7 +109,6 @@ services:
 
 volumes:
   pgdata:
-  localstack_data:
   prometheus_data:
   grafana_data:
 

@@ -23,4 +23,8 @@ test-results/
 crash.log
 *.tfvars
 !*.tfvars.example
+frontend/public/images/
+skills/
+patch.py
+docs/content-revisions/
 

@@ -176,24 +176,26 @@ jobs:
           cat <<EOF > ~/.ssh/config
           Host bastion
               HostName $BASTION_HOST
-              User ubuntu
+              User ec2-user
               IdentityFile ~/.ssh/id_rsa
               StrictHostKeyChecking no
 
           Host private-target
               HostName $PRIVATE_HOST
-              User ubuntu
+              User ec2-user
               IdentityFile ~/.ssh/id_rsa
               ProxyJump bastion
               StrictHostKeyChecking no
           EOF
           chmod 600 ~/.ssh/config
 
-          ssh private-target << 'ENDSSH'
+          ssh private-target << ENDSSH
             set -e
-            cd ~/Portfolio
-            git pull origin main
+            cd /opt/Portfolio
+            git fetch origin ${GITHUB_REF_NAME}
+            git reset --hard origin/${GITHUB_REF_NAME}
             docker compose -f docker-compose.prod.yml up -d --build
             docker compose -f docker-compose.prod.yml exec -T backend alembic upgrade head
+            docker compose -f docker-compose.prod.yml exec -T backend python seed_user.py
             docker image prune -f
           ENDSSH

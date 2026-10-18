@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     aws_region: str = "eu-central-1"
     s3_endpoint_url: str = ""
     cdn_base_url: str = ""
-    grafana_public_url: str = "https://grafana.yourdomain.dev"
+    grafana_public_url: str = "https://grafana.lbapps.dev"
 
     @property
     def is_s3_media_enabled(self) -> bool:
