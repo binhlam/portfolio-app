@@ -112,7 +112,7 @@ class MediaStorageAdapter:
         if not base_url:
             return html_content
         return re.sub(
-            r'(<(?:img|video|source)\b[^>]*?\bsrc=["\'])(/images/[^"\']+)(["\'])',
+            r'(<(?:img|video|source|a)\b[^>]*?\b(?:src|href)=["\'])(/images/[^"\']+)(["\'])',
             rf"\1{base_url}\2\3",
             html_content,
             flags=re.IGNORECASE,
