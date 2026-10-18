@@ -12,6 +12,7 @@ from app.application.ports.admin_agent import (
     AdminAgentStep,
     AgentMetricsPort,
 )
+from app.application.ports.document_parser import ParsedDocument
 
 logger = logging.getLogger("admin.agent")
 
@@ -43,7 +44,12 @@ class AdminAgentUseCase:
         self.metrics = metrics
         self.max_iterations = max_iterations
 
-    async def execute(self, user_command: str, user_email: str = "admin@portfolio") -> AdminAgentResult:
+    async def execute(
+        self,
+        user_command: str,
+        user_email: str = "admin@portfolio",
+        attached_document: ParsedDocument | None = None,
+    ) -> AdminAgentResult:
         trace_id = f"agent-trace-{uuid4().hex[:8]}"
         start_time = time.perf_counter()
         iterations: list[AdminAgentStep] = []
@@ -53,10 +59,25 @@ class AdminAgentUseCase:
         total_completion_tokens = 0
         final_answer = ""
         current_step_num = 0
+        draft_preview: dict[str, Any] | None = None
+
+        effective_command = user_command
+        if attached_document is not None and getattr(attached_document, "text_content", None):
+            effective_command = (
+                f"{user_command}\n\n"
+                f"--- Attached Document: {attached_document.filename} ({getattr(attached_document, 'mime_type', 'unknown')}) ---\n"
+                f"{attached_document.text_content}\n"
+                f"--- End of Attached Document ---\n"
+                f"Instructions: Analyze this attached document and execute the requested administrative action. "
+                f"If drafting or updating a portfolio project based on this content, strictly structure the post with: "
+                f"Title, Category ('Academic project' or 'Professional project'), 1-2 sentence Summary, Technologies list, "
+                f"and structured sections: 'What I worked on', 'Project challenges', 'How I addressed them' (with diagram placeholder or embedded CDN image), "
+                f"and 'What we produced' (summary table). Reflect limitations and context accurately."
+            )
 
         try:
             for iteration in range(1, self.max_iterations + 1):
-                turn = await self.model.react_step(user_command, history, self.available_tools)
+                turn = await self.model.react_step(effective_command, history, self.available_tools)
                 total_prompt_tokens += turn.prompt_tokens
                 total_completion_tokens += turn.completion_tokens
 
@@ -93,6 +114,9 @@ class AdminAgentUseCase:
                         iterations.append(step)
                         if self.metrics:
                             self.metrics.record_tool_call(call.name, "success")
+                        if isinstance(tool_result, dict) and (tool_result.get("is_draft") or tool_result.get("status") == "created"):
+                            draft_preview = tool_result
+
                         history.append(
                             {
                                 "role": "tool",
@@ -147,6 +171,7 @@ class AdminAgentUseCase:
                 prompt_tokens=total_prompt_tokens,
                 completion_tokens=total_completion_tokens,
                 status="success",
+                draft_preview=draft_preview,
             )
 
         except Exception as exc:

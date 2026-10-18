@@ -78,6 +78,9 @@ def create_admin_agent_tools(
             "project_id": saved.id,
             "title": saved.title,
             "project_type": saved.project_type,
+            "summary": saved.summary,
+            "body_html": saved.body_html,
+            "technologies": list(saved.technologies),
             "is_draft": True,
         }
 

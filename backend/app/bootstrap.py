@@ -232,7 +232,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             grafana_public_url=settings.grafana_public_url,
         )
     )
-    app.include_router(create_admin_agent_router(admin_agent_use_case))
+    from app.adapters.outbound.parsers.unified_document_parser import UnifiedDocumentParser
+    app.include_router(
+        create_admin_agent_router(
+            admin_agent_use_case,
+            document_parser=UnifiedDocumentParser(),
+            get_project=get_project,
+            save_project=save_project,
+        )
+    )
     app.mount("/mcp", mcp_http)
 
     return app

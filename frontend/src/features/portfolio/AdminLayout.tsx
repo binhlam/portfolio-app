@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Layout, Menu, Row, Col, Card, Statistic, Skeleton, Button, Tag, Space } from 'antd';
+import { Layout, Menu, Row, Col, Card, Statistic, Skeleton, Button, Tag, Space, message } from 'antd';
 import { ProjectOutlined, DashboardOutlined, UserOutlined, ApartmentOutlined, LineChartOutlined, RobotOutlined } from '@ant-design/icons';
 import { useNavigate, useLocation, Outlet } from 'react-router-dom';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, Legend, ResponsiveContainer, BarChart, Bar } from 'recharts';
-import { AdminAgentDrawer } from './AdminAgentDrawer';
+import { AdminCopilotPane } from './AdminCopilotPane';
+import { AdminProjectWizard, type ProjectDraftPreview } from './AdminProjectWizard';
 
 const { Sider, Content } = Layout;
 
@@ -22,12 +23,46 @@ export function AdminLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const [agentOpen, setAgentOpen] = useState(false);
+  const [draftPreview, setDraftPreview] = useState<ProjectDraftPreview | null>(null);
+  const [isApproving, setIsApproving] = useState(false);
 
   // If we are exactly on /admin, default to project management selection
   const selectedKey = location.pathname;
 
+  const handleApproveDraft = async (projectId: string) => {
+    setIsApproving(true);
+    try {
+      const token = localStorage.getItem('admin-token');
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+      };
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+
+      const res = await fetch('/api/admin/agent/approve-draft', {
+        method: 'POST',
+        headers,
+        credentials: 'include',
+        body: JSON.stringify({ project_id: projectId }),
+      });
+
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data?.detail?.message || 'Failed to approve draft');
+      }
+
+      message.success(`Project "${projectId}" approved and published!`);
+      setDraftPreview(null);
+      window.dispatchEvent(new CustomEvent('portfolio:projects-updated'));
+      navigate('/admin/projects');
+    } catch (err: any) {
+      message.error(err.message || 'Failed to publish draft');
+    } finally {
+      setIsApproving(false);
+    }
+  };
+
   return (
-    <Layout style={{ minHeight: '80vh', background: 'transparent' }}>
+    <Layout style={{ minHeight: '85vh', background: 'transparent' }}>
       <Sider width={250} theme="light" style={{ borderRight: '1px solid #f0f0f0', borderRadius: '8px 0 0 8px' }}>
         <div style={{ padding: '24px', fontSize: '18px', fontWeight: 'bold' }}>Admin Menu</div>
         <Menu
@@ -39,7 +74,7 @@ export function AdminLayout() {
             } else if (key === 'grafana-monitoring') {
               void openGrafanaPortal();
             } else if (key === 'admin-agent-action') {
-              setAgentOpen(true);
+              setAgentOpen((prev) => !prev);
             } else {
               navigate(key);
             }
@@ -55,28 +90,59 @@ export function AdminLayout() {
           style={{ borderRight: 'none' }}
         />
       </Sider>
-      <Layout style={{ background: 'transparent', minWidth: 0 }}>
-        <Content style={{ padding: '24px', background: '#fff', borderRadius: '0 8px 8px 0', position: 'relative' }}>
-          <Outlet />
+      <Layout style={{ background: 'transparent', minWidth: 0, display: 'flex', flexDirection: 'row', position: 'relative' }}>
+        <Content
+          style={{
+            padding: '24px',
+            background: '#fff',
+            borderRadius: agentOpen ? 0 : '0 8px 8px 0',
+            position: 'relative',
+            flex: 1,
+            minWidth: 0,
+            overflowY: 'auto',
+          }}
+        >
+          {draftPreview ? (
+            <AdminProjectWizard
+              draft={draftPreview}
+              onApprove={handleApproveDraft}
+              onReject={() => setDraftPreview(null)}
+              saving={isApproving}
+            />
+          ) : (
+            <Outlet />
+          )}
         </Content>
+
+        {agentOpen && (
+          <div style={{ height: '100%', position: 'relative' }}>
+            <AdminCopilotPane
+              onClose={() => setAgentOpen(false)}
+              onDraftPreview={(draft) => setDraftPreview(draft)}
+              activeDraftId={draftPreview?.project_id}
+            />
+          </div>
+        )}
       </Layout>
-      <Button
-        type="primary"
-        shape="round"
-        icon={<RobotOutlined />}
-        size="large"
-        onClick={() => setAgentOpen(true)}
-        style={{
-          position: 'fixed',
-          bottom: 24,
-          right: 24,
-          zIndex: 1000,
-          boxShadow: '0 4px 12px rgba(22, 119, 255, 0.4)',
-        }}
-      >
-        Admin Agent
-      </Button>
-      <AdminAgentDrawer open={agentOpen} onClose={() => setAgentOpen(false)} />
+
+      {!agentOpen && (
+        <Button
+          type="primary"
+          shape="round"
+          icon={<RobotOutlined />}
+          size="large"
+          onClick={() => setAgentOpen(true)}
+          style={{
+            position: 'fixed',
+            bottom: 24,
+            right: 24,
+            zIndex: 1000,
+            boxShadow: '0 4px 12px rgba(22, 119, 255, 0.4)',
+          }}
+        >
+          Admin Agent
+        </Button>
+      )}
     </Layout>
   );
 }

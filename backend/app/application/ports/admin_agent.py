@@ -30,6 +30,7 @@ class AdminAgentResult:
     prompt_tokens: int
     completion_tokens: int
     status: str  # "success" | "error"
+    draft_preview: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True)
