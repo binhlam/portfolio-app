@@ -317,3 +317,111 @@ All tools are defined in `backend/app/adapters/inbound/mcp/admin_agent_tools.py`
 4. **CloudWatch Tracing Verified**: JSON trace entry conforming to OpenTelemetry GenAI schema queryable in CloudWatch Logs Insights.
 5. **Incident Triage Verified**: Triggering an intentional error (e.g. invalid slug) displays `Reference Code: agent-trace-xxxx [Copy]` on the frontend and matches the CloudWatch log trace within 1 second.
 6. **Grafana Dashboards Active**: Metrics for commands, tool calls, tokens, and latency render live on `https://grafana.lbapps.dev`.
+
+---
+
+## 8. Next-Gen Copilot UX Architecture: Split-Screen Canvas & Review Wizard
+
+To deliver an enterprise-grade AI Copilot experience matching modern platforms (such as Employment Hero and Notion AI), the user interaction model transitions from a transient modal drawer into a **Split-Screen Workspace**:
+
+```
++----------------------------------------------------------------------------------------------------+
+|  PORTFOLIO ADMIN HUB                                                                               |
++-------------------+---------------------------------------------------+----------------------------+
+|  Navigation       |  Main Interactive Canvas / Review Wizard          |  Admin Copilot Pane (380px)|
+|                   |                                                   |                            |
+|  • Dashboard      |  ┌──────────────────────────────────────────────┐ |  Hello, Thai Binh Lam      |
+|  • Projects (CMS) |  │ [Drafting] FastMCP Agent Architecture    [✓] │ |                            |
+|  • Diagrams       |  │ Status: Inactive Draft        [Save] [Cancel]│ |  👤 User:                  |
+|  • Profile        |  ├──────────────────────────────────────────────┤ |  Analyze this document and |
+|  • Monitoring     |  │ Visual Preview | Metadata | Raw HTML         │ |  draft a portfolio post    |
+|                   |  │                                              │ |  📎 techpack-pipeline.docx |
+|                   |  │ # AI-Assisted Techpack Intake Pipeline       │ |                            |
+|                   |  │ Category: Professional Project               │ |  🤖 Agent:                 |
+|                   |  │                                              │ |  Analyzing Word document...|
+|                   |  │ [What I worked on]                           │ |  Extracted 4 sections &    |
+|                   |  │ Designed multi-stage ingestion pipeline...   │ |  1 architecture diagram.   |
+|                   |  │                                              │ |  Draft opened in wizard!   |
+|                   |  │ [Architecture Diagram Preview]               │ |                            |
+|                   |  │ ┌──────────────────────────────────────────┐ │ |  [Thought & Tool Trace]    |
+|                   |  │ │ https://cdn.lbapps.dev/images/pipeline.png│ │ |                            |
+|                   |  │ └──────────────────────────────────────────┘ │ |  👤 User:                  |
+|                   |  │                                              │ |  Make the summary shorter  |
+|                   |  │ [What we produced]                           │ |                            |
+|                   |  │ • 14 automated workflows                     │ |  [Ask me anything...     ] |
+|                   |  └──────────────────────────────────────────────┘ |  [📎 Attach File]   [Send ➔]|
++-------------------+---------------------------------------------------+----------------------------+
+```
+
+### 8.1. Interaction Flow & State Machine
+
+1. **Triggering the Copilot**:
+   - Clicking **"Admin AI Agent"** in the sidebar or top bar transforms the layout into a 2-column split workspace: the main view (Project Management or Dashboard) on the left, and the persistent Copilot panel on the right.
+2. **Drafting / Editing via Prompt or File Upload**:
+   - The user asks: *"Draft a project for the Li & Fung PLM AI Pipeline using this attached Word doc"*.
+   - The Agent extracts document structure, synthesizes a case study following the canonical portfolio format, and emits a `draft_wizard_open` event.
+3. **Interactive Project Review Wizard**:
+   - The left canvas smoothly mounts the **Project Review Wizard**:
+     - **Live Article Preview**: Formatted exactly like the public portfolio view (headings, typography, callouts, CDN images).
+     - **Metadata Controls**: Title, Slug, Category (`Academic project` vs `Professional project`), Tech Stack tags.
+     - **Action Header**: Status badge (`Draft / Inactive`), `Approve & Publish` button, `Cancel / Reject` button.
+4. **Conversational Refinement (Bi-Directional Sync)**:
+   - The user can review the live preview on the left and converse with the Agent on the right:
+     - *"Change category to Professional project and add Kafka to the technologies."*
+     - *"Shorten the challenges section to two paragraphs."*
+   - The Agent responds and updates the Wizard preview in real time without refreshing the page.
+5. **Approval / Commitment**:
+   - Once satisfied, clicking **Approve & Publish** (or telling the agent *"Approved, save it"*) commits the project to PostgreSQL and broadcasts an updated project list.
+
+---
+
+## 9. Multimodal Document Ingestion Pipeline
+
+To allow drafting case studies directly from existing documentation, the Copilot chatbox accepts raw file attachments across common enterprise formats:
+
+### 9.1. Supported Document Formats
+| Format | Extension | Primary Parsing Strategy | Extracted Content |
+| :--- | :--- | :--- | :--- |
+| **Microsoft Word** | `.docx`, `.doc` | `python-docx` | Structured text, headings, bullet points, embedded tables. |
+| **PDF Documents** | `.pdf` | Native Gemini Multimodal Document Parts (`application/pdf`) + `pypdf` fallback | Full layout-aware text, structural hierarchy, captions. |
+| **Excel Spreadsheets**| `.xlsx`, `.xls` | `openpyxl` / `pandas` | Sheet names, tabular summaries, metric data. |
+| **CSV Data** | `.csv` | Python `csv` parser / `pandas` | Tabular metrics, benchmark results, production logs. |
+
+### 9.2. Clean Architecture Design for Document Processing
+
+Following Clean Architecture principles:
+- **Port (`application/ports/document_parser.py`)**:
+  ```python
+  class ParsedDocument(BaseModel):
+      filename: str
+      content_type: str
+      extracted_text: str
+      tables: list[list[str]] = []
+      metadata: dict[str, Any] = {}
+
+  class DocumentParserPort(Protocol):
+      async def parse_document(self, file_bytes: bytes, filename: str, mime_type: str) -> ParsedDocument: ...
+  ```
+- **Adapter (`adapters/outbound/parsers/unified_document_parser.py`)**:
+  - Handles parsing without leaking external libraries into the core domain.
+- **Prompt Grounding with Portfolio Standards**:
+  - The extracted document text is combined with the portfolio standard schema (`docs/content-provenance.md`):
+    - **Header**: Title, slug, category.
+    - **Sections**:
+      1. *What I worked on*
+      2. *Project challenges*
+      3. *How I addressed them* (with architecture diagram callout)
+      4. *What we produced* (summary metrics table)
+      5. *Key learnings & limitations*
+
+---
+
+## 10. Phase 2 Implementation Roadmap & Estimation
+
+| Milestone | Deliverables | Estimated Time |
+| :--- | :--- | :--- |
+| **Milestone 1: Multimodal Document Ingestion** | • Add file upload endpoint `POST /api/admin/agent/upload-document`<br>• Implement `DocumentParserPort` and `UnifiedDocumentParser` for `.docx`, `.pdf`, `.xlsx`, `.csv`<br>• Update `AdminAgentUseCase` to ground reasoning with parsed document content. | **1.5 Hours** |
+| **Milestone 2: Persistent Split-Screen Copilot** | • Refactor `AdminLayout.tsx` from overlay Drawer to flex/grid Split-Screen Copilot Sidebar.<br>• Implement drag-and-drop file attachment input in `AdminAgentDrawer.tsx`.<br>• Add Thinking animation indicator matching the design. | **1.5 Hours** |
+| **Milestone 3: Interactive Project Review Wizard** | • Build `AdminProjectWizard.tsx` mounted in the main canvas.<br>• Support live article preview, metadata editor, and Approve/Reject action bar.<br>• Connect bi-directional WebSocket / SSE or event emitter between Copilot and Wizard. | **2.0 Hours** |
+| **Milestone 4: End-to-End Integration & Polish** | • Test complete workflow: Upload `.docx` $\rightarrow$ Agent drafts post $\rightarrow$ Wizard displays preview $\rightarrow$ User refines via chat $\rightarrow$ Approve commits to PostgreSQL.<br>• Automated integration tests and regression verification. | **1.0 Hour** |
+| **Total Phase 2 Estimate** | **Full Enterprise Copilot Experience** | **6.0 Hours** |
