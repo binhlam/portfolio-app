@@ -207,25 +207,25 @@ export function AdminCopilotPane({
   return (
     <div
       style={{
-        width: 420,
-        minWidth: 420,
+        width: '100%',
         height: '100%',
-        background: '#fff',
-        borderLeft: '1px solid #e5e7eb',
+        background: '#f8fafc',
         display: 'flex',
         flexDirection: 'column',
-        boxShadow: '-4px 0 16px rgba(0, 0, 0, 0.04)',
+        overflow: 'hidden',
       }}
     >
       {/* Copilot Header (Matching Image 1 & 2) */}
       <div
         style={{
           padding: '16px 20px',
-          borderBottom: '1px solid #f0f0f0',
+          height: 72,
+          borderBottom: '1.5px solid #e2e8f0',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          background: '#fafafa',
+          background: '#ffffff',
+          flexShrink: 0,
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -294,8 +294,9 @@ export function AdminCopilotPane({
                     height: 'auto',
                     padding: '6px 12px',
                     whiteSpace: 'normal',
-                    background: '#f8fafc',
-                    borderColor: '#e2e8f0',
+                    background: '#ffffff',
+                    borderColor: '#cbd5e1',
+                    boxShadow: '0 1px 2px rgba(0, 0, 0, 0.04)',
                   }}
                 >
                   ⚡ {prompt}
@@ -319,15 +320,15 @@ export function AdminCopilotPane({
             >
               <div
                 style={{
-                  background: isUser ? '#18181b' : '#f8fafc',
-                  color: isUser ? '#fafafa' : '#18181b',
+                  background: isUser ? '#18181b' : '#ffffff',
+                  color: isUser ? '#fafafa' : '#0f172a',
                   border: isUser ? 'none' : '1px solid #e2e8f0',
                   borderRadius: isUser ? '16px 16px 2px 16px' : '16px 16px 16px 2px',
                   padding: '12px 16px',
                   fontSize: 14,
                   lineHeight: 1.6,
                   wordBreak: 'break-word',
-                  boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
+                  boxShadow: isUser ? '0 2px 6px rgba(0,0,0,0.15)' : '0 1px 4px rgba(0,0,0,0.05)',
                   maxWidth: '92%',
                 }}
               >
@@ -495,9 +496,11 @@ export function AdminCopilotPane({
       {/* Input Box with Context & Drag-and-Drop File Upload */}
       <div
         style={{
-          padding: '12px 16px 16px',
-          borderTop: '1px solid #f0f0f0',
-          background: '#fff',
+          padding: '14px 16px 16px',
+          borderTop: '1.5px solid #e2e8f0',
+          background: '#ffffff',
+          boxShadow: '0 -4px 16px rgba(0, 0, 0, 0.04)',
+          flexShrink: 0,
         }}
         onDragOver={(e) => {
           e.preventDefault();
@@ -567,10 +570,11 @@ export function AdminCopilotPane({
         {/* Input Textarea & Actions Container */}
         <div
           style={{
-            border: isDragOver ? '2px dashed #2563eb' : '1px solid #d1d5db',
+            border: isDragOver ? '2px dashed #2563eb' : '1.5px solid #cbd5e1',
             borderRadius: 12,
             padding: '8px 12px',
-            background: isDragOver ? '#eff6ff' : '#fff',
+            background: isDragOver ? '#eff6ff' : '#ffffff',
+            boxShadow: '0 1px 3px rgba(0, 0, 0, 0.04)',
             display: 'flex',
             flexDirection: 'column',
             gap: 8,
@@ -591,7 +595,7 @@ export function AdminCopilotPane({
                 : 'Ask me anything or drop documents here...'
             }
             autoSize={{ minRows: 2, maxRows: 5 }}
-            bordered={false}
+            variant="borderless"
             disabled={loading}
             style={{ padding: 0, resize: 'none', fontSize: 14 }}
           />

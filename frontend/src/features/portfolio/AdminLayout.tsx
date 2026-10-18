@@ -90,16 +90,24 @@ export function AdminLayout() {
           style={{ borderRight: 'none' }}
         />
       </Sider>
-      <Layout style={{ background: 'transparent', minWidth: 0, display: 'flex', flexDirection: 'row', position: 'relative' }}>
+      <Layout
+        style={{
+          background: 'transparent',
+          minWidth: 0,
+          marginRight: agentOpen ? 420 : 0,
+          transition: 'margin-right 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
+          display: 'flex',
+          flexDirection: 'column',
+          position: 'relative',
+        }}
+      >
         <Content
           style={{
             padding: '24px',
             background: '#fff',
             borderRadius: agentOpen ? 0 : '0 8px 8px 0',
             position: 'relative',
-            flex: 1,
             minWidth: 0,
-            overflowY: 'auto',
           }}
         >
           {draftPreview ? (
@@ -113,17 +121,33 @@ export function AdminLayout() {
             <Outlet />
           )}
         </Content>
-
-        {agentOpen && (
-          <div style={{ height: '100%', position: 'relative' }}>
-            <AdminCopilotPane
-              onClose={() => setAgentOpen(false)}
-              onDraftPreview={(draft) => setDraftPreview(draft)}
-              activeDraftId={draftPreview?.project_id}
-            />
-          </div>
-        )}
       </Layout>
+
+      {agentOpen && (
+        <aside
+          aria-label="Admin AI Copilot"
+          style={{
+            position: 'fixed',
+            top: 0,
+            right: 0,
+            bottom: 0,
+            width: 420,
+            zIndex: 1050,
+            background: '#ffffff',
+            borderLeft: '2px solid #cbd5e1',
+            boxShadow: '-8px 0 28px rgba(0, 0, 0, 0.12), -2px 0 6px rgba(0, 0, 0, 0.05)',
+            display: 'flex',
+            flexDirection: 'column',
+            overflow: 'hidden',
+          }}
+        >
+          <AdminCopilotPane
+            onClose={() => setAgentOpen(false)}
+            onDraftPreview={(draft) => setDraftPreview(draft)}
+            activeDraftId={draftPreview?.project_id}
+          />
+        </aside>
+      )}
 
       {!agentOpen && (
         <Button
