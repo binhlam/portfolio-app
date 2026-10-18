@@ -194,11 +194,11 @@ jobs:
             cd /opt/Portfolio
             git fetch origin ${GITHUB_REF_NAME}
             git reset --hard origin/${GITHUB_REF_NAME}
-            docker compose -f docker-compose.prod.yml up -d --build
-            docker compose -f docker-compose.prod.yml exec -T backend alembic upgrade head
-            docker compose -f docker-compose.prod.yml exec -T backend python seed_user.py
-            docker image prune -f
+            docker compose -f docker-compose.prod.yml up -d --build < /dev/null
+            docker compose -f docker-compose.prod.yml exec -T backend alembic upgrade head < /dev/null
+            docker image prune -f < /dev/null
 
+            echo "Publishing deployment notification to AWS SNS..."
             aws sns publish \
               --region eu-central-1 \
               --topic-arn "arn:aws:sns:eu-central-1:123456789012:portfolio-deploy-alerts" \
@@ -210,6 +210,6 @@ jobs:
           Commit: ${GITHUB_SHA}
           Triggered by: ${GITHUB_ACTOR}
           Live URL: https://portfolio.lbapps.dev
-          Workflow Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
+          Workflow Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" < /dev/null \
               || echo "SNS notification skipped (ensure portfolio-deploy-alerts topic and IAM role permissions exist)."
           ENDSSH
