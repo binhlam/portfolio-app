@@ -216,4 +216,6 @@ class AdminAgentUseCase:
         if error_message:
             payload["error"] = error_message
 
-        logger.info(json.dumps(payload))
+        line = json.dumps(payload)
+        print(line, flush=True)
+        logger.info(line)

@@ -185,6 +185,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return response
 
     import logging
+    import sys
+    logging.basicConfig(level=logging.INFO, stream=sys.stdout)
+    logging.getLogger("admin.agent").setLevel(logging.INFO)
     logger = logging.getLogger("portfolio")
     
     @app.exception_handler(SQLAlchemyError)
