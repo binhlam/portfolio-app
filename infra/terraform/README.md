@@ -9,14 +9,15 @@ This directory contains the complete **Infrastructure as Code (IaC)** definition
    - Public Route Table (`0.0.0.0/0 -> Internet Gateway`).
    - Private Route Table (`0.0.0.0/0 -> Public Edge Linux NAT ENI`), saving `~$32.85/month` compared to a Managed AWS NAT Gateway.
 2. **Security Groups (`security.tf`)**:
-   - `public-sg`: Allows HTTP (`80`), HTTPS (`443`), SSH (`22`), and NAT traffic from the Private Subnet (`10.0.2.0/24`).
+   - `public-sg`: Allows HTTP (`80`), HTTPS (`443`), SSH (`22`), Prometheus `node_exporter` scraping (`9100`) from the Private Subnet, and NAT traffic from the VPC (`10.0.0.0/16`).
    - `private-sg`: Strictly allows ports `80` (Frontend), `8000` (Backend), `3000` (Central Grafana Hub), and `22` (SSH ProxyJump / DBeaver Tunnel) **only** from `public-sg`.
-3. **IAM & CloudWatch (`iam.tf`)**:
-   - Least-privilege EC2 Instance Profile granting `s3:GetObject`, `s3:PutObject`, `s3:DeleteObject`, `s3:ListBucket` on the media bucket and `CloudWatchAgentServerPolicy`.
-   - CloudWatch Log Groups (`/portfolio/prod/backend` and `/portfolio/prod/postgresql`, 14-day retention).
+3. **IAM, CloudWatch & AWS SNS (`iam.tf`)**:
+   - Least-privilege EC2 Instance Profile granting `s3:GetObject`, `s3:PutObject`, `s3:DeleteObject`, `s3:ListBucket` on the media bucket, `sns:Publish` on the deployment alerts topic, and `CloudWatchAgentServerPolicy`.
+   - AWS SNS Topic (`portfolio-deploy-alerts`) + optional Email subscription (`var.alert_email`) for CI/CD release notifications.
+   - CloudWatch Log Group (`/portfolio/production`, 14-day retention).
 4. **Compute (`compute.tf`)**:
-   - **Public Edge Node (`t4g.nano`, Ubuntu 24.04 ARM64)**: Attached Elastic IP, `source_dest_check = false`, automated `user_data` configuring IPv4 forwarding, `iptables MASQUERADE`, Nginx, and Certbot.
-   - **Private Core Node (`t3.small`, Ubuntu 24.04 x86_64, 20 GB `gp3`)**: Automated `user_data` configuring a 2 GB `/swapfile` and installing Docker Engine + Docker Compose plugin over the NAT route.
+   - **Public Edge Node (`t4g.nano`, Amazon Linux 2023 ARM64)**: Attached Elastic IP, `source_dest_check = false`, automated `user_data` configuring IPv4 forwarding, `iptables-services` NAT Masquerade, Nginx, Certbot, and Prometheus `node_exporter` (`:9100`).
+   - **Private Core Node (`t3.small`, Amazon Linux 2023 x86_64, 25 GB `gp3`)**: Automated `user_data` configuring a 2 GB `/swapfile` (via `dd`), installing Docker Engine + Docker Compose v2 & Buildx CLI plugins, preparing `/opt/Portfolio` and `/opt/monitoring`, and creating the shared `monitoring_net` Docker network.
 5. **Media Storage & Global CDN (`storage_cdn.tf`)**:
    - Private S3 Bucket (`PublicAccessBlock` enabled).
    - CloudFront Distribution (`PriceClass_All` covering Europe, North America, and Asia-Pacific Edge POPs) with Origin Access Control (`SigV4`) and `CachingOptimized` policy.
@@ -33,18 +34,17 @@ aws configure
 ```
 
 ### Step 2: Prepare Your SSH Key & `terraform.tfvars`
-Generate a dedicated SSH key pair (if you don't already have one for deployment) and copy the example variables file:
 ```bash
-ssh-keygen -t ed25519 -C "portfolio-aws-prod" -f ~/.ssh/portfolio_aws_ed25519 -N ""
 cd infra/terraform
 cp terraform.tfvars.example terraform.tfvars
 ```
-Edit `terraform.tfvars` (which is gitignored) and paste the contents of `cat ~/.ssh/portfolio_aws_ed25519.pub` into `ssh_public_key`, along with your actual `.dev` domain name.
+Edit `terraform.tfvars` (gitignored) and provide your SSH public key, custom domain (`lbapps.dev`), and optional `alert_email`.
 
-### Step 3: Initialize, Validate, and Preview the Plan
+### Step 3: Initialize, Validate, and Run Tests
 ```bash
 terraform init
 terraform validate
+terraform test -filter="tests/unit.tftest.hcl"
 terraform plan
 ```
 
@@ -52,23 +52,25 @@ terraform plan
 ```bash
 terraform apply
 ```
-Type `yes` when prompted. Within ~2–3 minutes, Terraform will output:
-- `cdn_base_url` (e.g., `https://d12345abcdef.cloudfront.net`)
+Terraform will output:
+- `cdn_base_url`
 - `dbeaver_ssh_tunnel_summary`
-- `private_core_internal_ip` (e.g., `10.0.2.15`)
-- `public_edge_elastic_ip` (e.g., `3.120.x.x`)
-- `s3_media_bucket_name` (e.g., `portfolio-media-prod-123456789012`)
+- `private_core_internal_ip`
+- `public_edge_elastic_ip`
+- `s3_media_bucket_name`
+- `sns_deploy_alerts_topic_arn`
 - `ssh_proxyjump_command`
 
-### Step 5: Wire Terraform Outputs into DNS, `.env`, and GitHub Actions
-1. **Custom `.dev` DNS**: Point `A` records (`@`, `www`, `grafana`) to `public_edge_elastic_ip`, then run `sudo certbot --nginx -d yourdomain.dev -d www.yourdomain.dev -d grafana.yourdomain.dev` on the Public Edge EC2.
-2. **Private Core `.env`**: SSH into the Private Core EC2 (`terraform output -raw ssh_proxyjump_command`), clone the repo, and set in `.env`:
-   ```env
+### Step 5: Wire Terraform Outputs into DNS, `/opt/Portfolio/.env`, and GitHub Actions
+1. **Custom `.dev` DNS (`lbapps.dev`)**: Point `A` records (`@`, `*`) to `public_edge_elastic_ip` and `CNAME` (`cdn`) to `cloudfront_cdn_domain`, then run `sudo certbot --nginx -d portfolio.lbapps.dev -d lbapps.dev -d www.lbapps.dev -d grafana.lbapps.dev` on the Public Edge EC2.
+2. **Private Core `/opt/Portfolio/.env`**: SSH into the Private Core EC2 (`terraform output -raw ssh_proxyjump_command`), clone the repo into `/opt/Portfolio`, and set in `/opt/Portfolio/.env`:
+   ```dotenv
    MEDIA_STORAGE_MODE=s3
    USE_S3_MEDIA=true
    S3_BUCKET_NAME=<s3_media_bucket_name>
    AWS_REGION=eu-central-1
-   CDN_BASE_URL=<cdn_base_url>
-   GRAFANA_PUBLIC_URL=https://grafana.yourdomain.dev
+   S3_ENDPOINT_URL=
+   CDN_BASE_URL=https://cdn.lbapps.dev
+   GRAFANA_PUBLIC_URL=https://grafana.lbapps.dev
    ```
-3. **GitHub Actions Secrets**: Add `BASTION_HOST` (`public_edge_elastic_ip`), `PRIVATE_HOST` (`private_core_internal_ip`), and `SSH_PRIVATE_KEY` (`cat ~/.ssh/portfolio_aws_ed25519`) to your GitHub repository secrets.
+3. **GitHub Actions Secrets**: Add `BASTION_HOST` (`public_edge_elastic_ip`), `PRIVATE_HOST` (`private_core_internal_ip`), and `SSH_PRIVATE_KEY` to your GitHub repository **Secrets** tab.

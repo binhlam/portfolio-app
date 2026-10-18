@@ -116,7 +116,7 @@ jobs:
         ports:
           - 4566:4566
         env:
-          SERVICES: ec2,iam,s3,sts,logs
+          SERVICES: ec2,iam,s3,sns,sts,logs
         options: >-
           --health-cmd "curl -s http://localhost:4566/_localstack/health | grep -q '\"s3\": \"available\"'"
           --health-interval 10s

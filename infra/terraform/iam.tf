@@ -20,6 +20,21 @@ resource "aws_iam_role_policy_attachment" "cloudwatch_agent" {
   policy_arn = "arn:aws:iam::aws:policy/CloudWatchAgentServerPolicy"
 }
 
+resource "aws_sns_topic" "deploy_alerts" {
+  name = "${var.project_name}-deploy-alerts"
+
+  tags = {
+    Name = "${var.project_name}-deploy-alerts-${var.environment}"
+  }
+}
+
+resource "aws_sns_topic_subscription" "deploy_email" {
+  count     = var.alert_email != "" ? 1 : 0
+  topic_arn = aws_sns_topic.deploy_alerts.arn
+  protocol  = "email"
+  endpoint  = var.alert_email
+}
+
 resource "aws_iam_role_policy" "s3_media_access" {
   name = "${var.project_name}-s3-media-rw-${var.environment}"
   role = aws_iam_role.private_ec2_role.id
@@ -46,6 +61,14 @@ resource "aws_iam_role_policy" "s3_media_access" {
         Resource = [
           "${aws_s3_bucket.media.arn}/*"
         ]
+      },
+      {
+        Sid    = "AllowPublishDeployAlerts"
+        Effect = "Allow"
+        Action = ["sns:Publish"]
+        Resource = [
+          aws_sns_topic.deploy_alerts.arn
+        ]
       }
     ]
   })
@@ -56,12 +79,7 @@ resource "aws_iam_instance_profile" "private_ec2_profile" {
   role = aws_iam_role.private_ec2_role.name
 }
 
-resource "aws_cloudwatch_log_group" "portfolio_backend" {
-  name              = "/${var.project_name}/${var.environment}/backend"
-  retention_in_days = 14
-}
-
-resource "aws_cloudwatch_log_group" "portfolio_db" {
-  name              = "/${var.project_name}/${var.environment}/postgresql"
+resource "aws_cloudwatch_log_group" "portfolio_production" {
+  name              = "/${var.project_name}/production"
   retention_in_days = 14
 }
