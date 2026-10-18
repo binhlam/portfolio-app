@@ -100,11 +100,18 @@ export function AdminAgentDrawer({ open, onClose }: AdminAgentDrawerProps) {
     setLoading(true);
 
     try {
+      const token = localStorage.getItem('admin-token');
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+      };
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
+
       const response = await fetch('/api/admin/agent/chat', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers,
+        credentials: 'include',
         body: JSON.stringify({ command }),
       });
 

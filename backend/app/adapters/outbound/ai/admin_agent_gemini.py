@@ -105,6 +105,15 @@ class AdminAgentGeminiAdapter(AdminAgentModelPort):
         for entry in history:
             role = entry.get("role")
             if role == "model":
+                raw_state = entry.get("raw_state")
+                if raw_state is not None:
+                    if hasattr(raw_state, "candidates") and raw_state.candidates and raw_state.candidates[0].content:
+                        contents.append(raw_state.candidates[0].content)
+                        continue
+                    elif isinstance(raw_state, types.Content):
+                        contents.append(raw_state)
+                        continue
+
                 parts = []
                 if entry.get("thought"):
                     parts.append(types.Part.from_text(text=entry["thought"]))

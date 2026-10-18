@@ -65,6 +65,18 @@ class AdminAgentUseCase:
                     final_answer = turn.text or turn.thought or "Execution completed successfully."
                     break
 
+                history.append(
+                    {
+                        "role": "model",
+                        "thought": turn.thought,
+                        "calls": [
+                            {"id": c.id, "name": c.name, "arguments": c.arguments}
+                            for c in turn.calls
+                        ],
+                        "raw_state": turn.raw_state,
+                    }
+                )
+
                 for call in turn.calls:
                     current_step_num += 1
                     t0 = time.perf_counter()
@@ -81,16 +93,6 @@ class AdminAgentUseCase:
                         iterations.append(step)
                         if self.metrics:
                             self.metrics.record_tool_call(call.name, "success")
-
-                        history.append(
-                            {
-                                "role": "model",
-                                "thought": turn.thought,
-                                "calls": [
-                                    {"id": call.id, "name": call.name, "arguments": call.arguments}
-                                ],
-                            }
-                        )
                         history.append(
                             {
                                 "role": "tool",
