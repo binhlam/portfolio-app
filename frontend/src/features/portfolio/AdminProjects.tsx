@@ -23,19 +23,32 @@ export function AdminProjects({ onProjectSaved, onProjectsReordered }: Props) {
 
   useEffect(() => {
     let alive = true;
-    fetch('/api/projects?status=&include_archived=true', {
-      headers: { Authorization: `Bearer ${localStorage.getItem('admin-token')}` }
-    }).then(res => {
-      if (!res.ok) {
-        if (res.status === 401) navigate('/admin/login');
-        throw new Error('Could not load projects');
-      }
-      return res.json();
-    }).then(data => {
-      if (alive && Array.isArray(data)) setProjects(data);
-    }).catch(() => { if (alive) message.error('Could not load projects. Please refresh.'); })
-      .finally(() => { if (alive) setLoading(false); });
-    return () => { alive = false; };
+    const loadProjects = () => {
+      fetch('/api/projects?status=&include_archived=true', {
+        headers: { Authorization: `Bearer ${localStorage.getItem('admin-token')}` }
+      }).then(res => {
+        if (!res.ok) {
+          if (res.status === 401) navigate('/admin/login');
+          throw new Error('Could not load projects');
+        }
+        return res.json();
+      }).then(data => {
+        if (alive && Array.isArray(data)) setProjects(data);
+      }).catch(() => { if (alive) message.error('Could not load projects. Please refresh.'); })
+        .finally(() => { if (alive) setLoading(false); });
+    };
+
+    loadProjects();
+
+    const handleUpdate = () => {
+      if (alive) loadProjects();
+    };
+    window.addEventListener('portfolio:projects-updated', handleUpdate);
+
+    return () => {
+      alive = false;
+      window.removeEventListener('portfolio:projects-updated', handleUpdate);
+    };
   }, [navigate]);
 
   useEffect(() => {

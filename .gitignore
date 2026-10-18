@@ -24,6 +24,8 @@ crash.log
 *.tfvars
 !*.tfvars.example
 frontend/public/images/
+backend/data/uploads/
+data/uploads/
 skills/
 patch.py
 docs/content-revisions/

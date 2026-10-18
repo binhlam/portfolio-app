@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     s3_endpoint_url: str = ""
     cdn_base_url: str = ""
     grafana_public_url: str = "https://grafana.lbapps.dev"
+    sns_topic_arn: str = ""
 
     @property
     def is_s3_media_enabled(self) -> bool:

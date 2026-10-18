@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Layout, Menu, Row, Col, Card, Statistic, Skeleton, Button, Tag, Space } from 'antd';
-import { ProjectOutlined, DashboardOutlined, UserOutlined, ApartmentOutlined, LineChartOutlined } from '@ant-design/icons';
+import { ProjectOutlined, DashboardOutlined, UserOutlined, ApartmentOutlined, LineChartOutlined, RobotOutlined } from '@ant-design/icons';
 import { useNavigate, useLocation, Outlet } from 'react-router-dom';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, Legend, ResponsiveContainer, BarChart, Bar } from 'recharts';
+import { AdminAgentDrawer } from './AdminAgentDrawer';
 
 const { Sider, Content } = Layout;
 
@@ -20,6 +21,7 @@ async function openGrafanaPortal() {
 export function AdminLayout() {
   const navigate = useNavigate();
   const location = useLocation();
+  const [agentOpen, setAgentOpen] = useState(false);
 
   // If we are exactly on /admin, default to project management selection
   const selectedKey = location.pathname;
@@ -36,6 +38,8 @@ export function AdminLayout() {
               window.location.assign(key);
             } else if (key === 'grafana-monitoring') {
               void openGrafanaPortal();
+            } else if (key === 'admin-agent-action') {
+              setAgentOpen(true);
             } else {
               navigate(key);
             }
@@ -43,6 +47,7 @@ export function AdminLayout() {
           items={[
             { key: '/admin/analytics', icon: <DashboardOutlined />, label: 'Dashboard' },
             { key: '/admin/projects', icon: <ProjectOutlined />, label: 'Project Management' },
+            { key: 'admin-agent-action', icon: <RobotOutlined style={{ color: '#1677ff' }} />, label: 'Admin AI Agent' },
             { key: '/diagrams/index.html', icon: <ApartmentOutlined />, label: 'Diagram Library' },
             { key: 'grafana-monitoring', icon: <LineChartOutlined />, label: 'System Monitoring (Grafana)' },
             { key: '/admin/profile', icon: <UserOutlined />, label: 'Account Profile' },
@@ -51,10 +56,27 @@ export function AdminLayout() {
         />
       </Sider>
       <Layout style={{ background: 'transparent', minWidth: 0 }}>
-        <Content style={{ padding: '24px', background: '#fff', borderRadius: '0 8px 8px 0' }}>
+        <Content style={{ padding: '24px', background: '#fff', borderRadius: '0 8px 8px 0', position: 'relative' }}>
           <Outlet />
         </Content>
       </Layout>
+      <Button
+        type="primary"
+        shape="round"
+        icon={<RobotOutlined />}
+        size="large"
+        onClick={() => setAgentOpen(true)}
+        style={{
+          position: 'fixed',
+          bottom: 24,
+          right: 24,
+          zIndex: 1000,
+          boxShadow: '0 4px 12px rgba(22, 119, 255, 0.4)',
+        }}
+      >
+        Admin Agent
+      </Button>
+      <AdminAgentDrawer open={agentOpen} onClose={() => setAgentOpen(false)} />
     </Layout>
   );
 }

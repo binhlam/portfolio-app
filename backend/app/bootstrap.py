@@ -56,6 +56,96 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         cdn_base_url=settings.cdn_base_url,
     )
 
+    from app.adapters.inbound.http.admin_agent_routes import create_admin_agent_router
+    from app.adapters.inbound.mcp.admin_agent_tools import create_admin_agent_tools
+    from app.adapters.outbound.ai.admin_agent_gemini import AdminAgentGeminiAdapter
+    from app.adapters.outbound.alert.sns_alert import SnsAlertAdapter
+    from app.adapters.outbound.metrics.admin_agent_metrics import PrometheusAgentMetricsRecorder
+    from app.application.use_cases.admin_agent import AdminAgentUseCase
+
+    sns_alert_adapter = SnsAlertAdapter(
+        topic_arn=settings.sns_topic_arn,
+        aws_region=settings.aws_region,
+    )
+    _, admin_tools_map = create_admin_agent_tools(
+        get_project=get_project,
+        save_project=save_project,
+        media_storage=media_storage,
+        alert_adapter=sns_alert_adapter,
+    )
+    admin_tool_definitions = [
+        {
+            "name": "create_draft_project",
+            "description": "Create a new project draft in the CMS with draft status and archive=false.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "id": {"type": "string", "description": "Slug identifier for the project"},
+                    "title": {"type": "string", "description": "Human-readable project title"},
+                    "category": {"type": "string", "enum": ["Academic project", "Professional project"]},
+                    "summary": {"type": "string", "description": "Brief 1-2 sentence overview"},
+                    "body_html": {"type": "string", "description": "Full HTML article content with embedded image tags"},
+                    "technologies": {"type": "array", "items": {"type": "string"}, "description": "List of technologies"},
+                },
+                "required": ["id", "title", "category", "summary", "body_html", "technologies"],
+            },
+        },
+        {
+            "name": "toggle_archive_project",
+            "description": "Archive or restore an existing project in the CMS.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "project_id": {"type": "string", "description": "Slug ID of the project"},
+                    "is_archived": {"type": "boolean", "description": "True to archive, False to restore"},
+                },
+                "required": ["project_id", "is_archived"],
+            },
+        },
+        {
+            "name": "upload_media_to_s3",
+            "description": "Download an image from a URL or data URI, upload to AWS S3 / CloudFront CDN, and return edge URL.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "source_url": {"type": "string", "description": "Image URL or data URI"},
+                    "filename": {"type": "string", "description": "Target filename (e.g. 'diagram.png')"},
+                },
+                "required": ["source_url", "filename"],
+            },
+        },
+        {
+            "name": "send_admin_alert",
+            "description": "Publish an operational alert notification to the site administrator via AWS SNS.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "subject": {"type": "string", "description": "Alert email subject line"},
+                    "message": {"type": "string", "description": "Markdown or plain text alert summary"},
+                },
+                "required": ["subject", "message"],
+            },
+        },
+    ]
+
+    async def run_admin_tool(name: str, arguments: dict):
+        if name not in admin_tools_map:
+            raise ValueError(f"Unknown tool: {name}")
+        return await admin_tools_map[name](**arguments)
+
+    admin_agent_model = AdminAgentGeminiAdapter(
+        api_key=settings.gemini_api_key.get_secret_value(),
+        models=models_list,
+        timeout_seconds=settings.model_timeout_seconds,
+    )
+    agent_metrics = PrometheusAgentMetricsRecorder()
+    admin_agent_use_case = AdminAgentUseCase(
+        model=admin_agent_model,
+        tool_runner=run_admin_tool,
+        available_tools=admin_tool_definitions,
+        metrics=agent_metrics,
+        max_iterations=5,
+    )
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -63,6 +153,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             try:
                 yield
             finally:
+                await admin_agent_model.close()
                 await model.close()
                 await engine.dispose()
 
@@ -138,6 +229,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             grafana_public_url=settings.grafana_public_url,
         )
     )
+    app.include_router(create_admin_agent_router(admin_agent_use_case))
     app.mount("/mcp", mcp_http)
 
     return app

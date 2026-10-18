@@ -92,6 +92,43 @@ class MediaStorageAdapter:
         base_url = self.remote_base_url
         return {"url": f"{base_url}/{s3_key}", "storage": "s3"}
 
+    def upload_from_url(self, source_url: str, filename: str) -> dict[str, Any]:
+        """Download remote image/SVG or decode data URI, store via store_media, and return cdn_url."""
+        import base64
+        import io
+        import mimetypes
+        import urllib.parse
+        import urllib.request
+
+        content_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"
+
+        if source_url.startswith("data:"):
+            header, data = source_url.split(",", 1)
+            if ";base64" in header:
+                media_bytes = base64.b64decode(data)
+            else:
+                media_bytes = urllib.parse.unquote_to_bytes(data)
+            if ":" in header and ";" in header:
+                content_type = header.split(":")[1].split(";")[0] or content_type
+        else:
+            req = urllib.request.Request(
+                source_url,
+                headers={"User-Agent": "PortfolioAdminAgent/1.0"},
+            )
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                content_type = resp.headers.get_content_type() or content_type
+                media_bytes = resp.read()
+
+        buf = io.BytesIO(media_bytes)
+        result = self.store_media(filename, content_type, buf)
+        cdn_url = self.resolve_media_url(result["url"])
+        return {
+            "status": "uploaded",
+            "cdn_url": cdn_url,
+            "filename": filename,
+            "storage": result["storage"],
+        }
+
 
     def resolve_media_url(self, url: str | None) -> str:
         if not url:
