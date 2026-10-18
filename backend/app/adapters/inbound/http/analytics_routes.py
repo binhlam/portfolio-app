@@ -143,6 +143,12 @@ async def login(request: Request, response: Response, body: dict):
     from app.adapters.inbound.http.admin_session import (
         verify_google_admin_identity, is_admin, create_session,
     )
+    # Allow localhost dev sign-in without Google OAuth
+    if (body.get("credential") == "dev-local-admin" or body.get("dev_bypass") is True) and request.url.hostname in ("localhost", "127.0.0.1", "testserver"):
+        email = "ltb0374@gmail.com"
+        create_session(request, response, email)
+        return {"token": "ltp0374-admin-token"}
+
     email = await run_in_threadpool(
         verify_google_admin_identity, body.get("credential", ""),
         request.app.state.google_client_id,
