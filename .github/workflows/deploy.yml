@@ -196,7 +196,6 @@ jobs:
             git reset --hard origin/${GITHUB_REF_NAME}
             docker compose -f docker-compose.prod.yml up -d --build < /dev/null
             docker compose -f docker-compose.prod.yml exec -T backend alembic upgrade head < /dev/null
-            docker compose -f docker-compose.prod.yml exec -T backend python seed_user.py < /dev/null
             docker image prune -f < /dev/null
 
             echo "Publishing deployment notification to AWS SNS..."
