@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Layout, Menu, Row, Col, Card, Statistic, Skeleton, Button, Tag, Space } from 'antd';
-import { ProjectOutlined, DashboardOutlined, UserOutlined, ApartmentOutlined, LineChartOutlined, CloudServerOutlined } from '@ant-design/icons';
+import { ProjectOutlined, DashboardOutlined, UserOutlined, ApartmentOutlined, LineChartOutlined } from '@ant-design/icons';
 import { useNavigate, useLocation, Outlet } from 'react-router-dom';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, Legend, ResponsiveContainer, BarChart, Bar } from 'recharts';
 
@@ -10,10 +10,10 @@ async function openGrafanaPortal() {
   try {
     const res = await fetch('/api/admin/monitoring');
     const data = await res.json();
-    const targetUrl = data.grafana_url || 'https://grafana.yourdomain.dev';
+    const targetUrl = data.grafana_url || 'https://grafana.lbapps.dev';
     window.open(targetUrl, '_blank', 'noopener,noreferrer');
   } catch {
-    window.open('https://grafana.yourdomain.dev', '_blank', 'noopener,noreferrer');
+    window.open('https://grafana.lbapps.dev', '_blank', 'noopener,noreferrer');
   }
 }
 
@@ -34,8 +34,6 @@ export function AdminLayout() {
           onClick={({ key }) => {
             if (key === '/diagrams/index.html') {
               window.location.assign(key);
-            } else if (key === '/localstack-ui') {
-              window.open('/localstack-ui', '_blank', 'noopener,noreferrer');
             } else if (key === 'grafana-monitoring') {
               void openGrafanaPortal();
             } else {
@@ -46,7 +44,6 @@ export function AdminLayout() {
             { key: '/admin/analytics', icon: <DashboardOutlined />, label: 'Dashboard' },
             { key: '/admin/projects', icon: <ProjectOutlined />, label: 'Project Management' },
             { key: '/diagrams/index.html', icon: <ApartmentOutlined />, label: 'Diagram Library' },
-            { key: '/localstack-ui', icon: <CloudServerOutlined />, label: 'LocalStack AWS Console' },
             { key: 'grafana-monitoring', icon: <LineChartOutlined />, label: 'System Monitoring (Grafana)' },
             { key: '/admin/profile', icon: <UserOutlined />, label: 'Account Profile' },
           ]}
@@ -97,9 +94,6 @@ export function AnalyticsDashboard() {
           <Tag color={monitoringConfig.media_storage_mode === 's3' ? 'blue' : 'green'}>
             Media Storage: {monitoringConfig.media_storage_mode === 's3' ? 'AWS S3 / CDN' : 'Local Repository'}
           </Tag>
-          <Button icon={<CloudServerOutlined />} onClick={() => window.open('/localstack-ui', '_blank', 'noopener,noreferrer')}>
-            LocalStack AWS Console
-          </Button>
           <Button type="primary" icon={<LineChartOutlined />} onClick={() => void openGrafanaPortal()}>
             Open Grafana Portal
           </Button>

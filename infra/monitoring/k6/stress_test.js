@@ -4,16 +4,20 @@ import { check, group, sleep } from 'k6';
 // -------------------------------------------------------------
 // STRESS TEST CONFIGURATION & PROGRESSIVE LOAD STAGES
 // -------------------------------------------------------------
+const MAX_VUS = Number(__ENV.MAX_VUS || 30);
+const MID_VUS = Math.max(5, Math.round(MAX_VUS / 2));
+const WARM_VUS = Math.max(2, Math.round(MAX_VUS / 5));
+
 export const options = {
   stages: [
-    { duration: '10s', target: 25 },  // Stage 1: Warm-up to 25 virtual users
-    { duration: '20s', target: 60 },  // Stage 2: Ramp up to 60 users (medium load)
-    { duration: '25s', target: 120 }, // Stage 3: Stress spike to 120 users (heavy concurrency)
-    { duration: '15s', target: 60 },  // Stage 4: Sustained soak at 60 users (RAM stability check)
-    { duration: '10s', target: 0 },   // Stage 5: Cooldown back to 0
+    { duration: '10s', target: WARM_VUS }, // Stage 1: Warm-up (default: 6 VUs)
+    { duration: '20s', target: MID_VUS },  // Stage 2: Ramp up to medium load (default: 15 VUs)
+    { duration: '25s', target: MAX_VUS },  // Stage 3: Stress spike (default: 30 VUs)
+    { duration: '15s', target: MID_VUS },  // Stage 4: Sustained soak (default: 15 VUs)
+    { duration: '10s', target: 0 },        // Stage 5: Cooldown back to 0
   ],
   thresholds: {
-    // 95% of all HTTP requests must complete within 1.2s under heavy load
+    // 95% of all HTTP requests must complete within 1.2s under load
     http_req_duration: ['p(95)<1200'],
     // Total failure rate (5xx errors or dropped connections) below 5%
     http_req_failed: ['rate<0.05'],

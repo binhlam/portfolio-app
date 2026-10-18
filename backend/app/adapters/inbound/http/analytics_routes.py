@@ -36,17 +36,19 @@ async def track_view(request: Request, body: TrackRequest):
     
     if cf_ip:
         ip = cf_ip
-    elif real_ip:
-        ip = real_ip
     elif forwarded_for:
-        # x-forwarded-for can be a list of IPs, the first one is the original client
+        # x-forwarded-for can be a list of IPs; behind 2 Nginx hops (Public Edge -> Private Frontend),
+        # the first public IP in X-Forwarded-For is the original visitor IP
         ips = [i.strip() for i in forwarded_for.split(",")]
-        # find the first non-local IP if possible
         public_ips = [i for i in ips if not i.startswith("127.") and not i.startswith("192.168.") and not i.startswith("10.")]
         if public_ips:
             ip = public_ips[0]
+        elif real_ip:
+            ip = real_ip
         else:
             ip = ips[0]
+    elif real_ip:
+        ip = real_ip
 
     # If it's still local and we want to simulate a public IP for testing:
     # We can fetch the machine's public IP

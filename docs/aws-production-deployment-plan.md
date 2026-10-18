@@ -80,12 +80,13 @@ flowchart LR
         GHA["GitHub Actions\nCI/CD"]
     end
 
-    Bastion["Public Bastion\nt4g.nano (10.0.1.10)\n• Nginx Proxy\n• node-exporter :9100"]
+    Bastion["Public Bastion\nt4g.nano (10.0.1.10)\n• Nginx Proxy\n• SSH Bastion (:22)"]
 
     subgraph PrivateServer["Private Core Server: t3.small (10.0.2.20)"]
         subgraph MonHub["Central Monitoring (/opt/monitoring)"]
             Graf["Grafana Portal\n(:3000)"]
             Prom["Prometheus\n(:9090)"]
+            NodeExp["node-exporter\n(:9100)"]
         end
 
         subgraph AppStack["Portfolio Stack (~/Portfolio)"]
@@ -98,7 +99,7 @@ flowchart LR
     Admin -->|"SSH Tunnel -> :5432"| Bastion -.-> DB
     GHA -->|"SSH ProxyJump Deploy"| Bastion -.-> AppStack
     Graf --> Prom
-    Prom -->|"Scrape Metrics"| API & DB & Bastion
+    Prom -->|"Scrape Metrics"| API & DB & NodeExp
 ```
 
 #### D. Application Container & Clean Architecture Overview
@@ -355,14 +356,14 @@ Log into the AWS Management Console and select **Europe (Frankfurt) `eu-central-
 ### Step 3.1: Launch EC2 `t4g.nano` & Associate Elastic IP
 1. **EC2 Dashboard** $\rightarrow$ **Launch instance**:
    - **Name**: `edge-gateway-public`
-   - **AMI**: `Ubuntu Server 24.04 LTS` (**Architecture: `64-bit (Arm)`** for Graviton `t4g` instances).
+   - **AMI**: `Amazon Linux 2023 AMI` (**Architecture: `64-bit (Arm)`** for Graviton `t4g` instances).
    - **Instance type**: `t4g.nano` (2 vCPU, 0.5 GiB RAM — $3.30/month).
    - **Key pair**: Create/select `portfolio-key.pem` (save to `~/.ssh/portfolio-key.pem` on your Mac and run `chmod 400 ~/.ssh/portfolio-key.pem`).
    - **Network settings**:
      - **VPC**: `portfolio-vpc`
      - **Subnet**: `portfolio-subnet-public1` (`10.0.1.0/24`)
      - **Auto-assign public IP**: `Enable`
-     - **Primary IP (Private IP)**: Set explicitly to `10.0.1.10` (under *Advanced network configuration*).
+     - **Primary IP (Private IP)**: Set explicitly to `10.0.1.10` (under *Advanced network configuration*, or let AWS auto-assign).
      - **Security group**: Select `SG-Public-Edge`.
    - **Storage**: `8 GiB gp3`.
 2. **Associate Elastic IP**:
@@ -378,33 +379,35 @@ Log into the AWS Management Console and select **Europe (Frankfurt) `eu-central-
      - **Target**: Select **Network Interface** $\rightarrow$ Choose the `eni-xxxx` of `edge-gateway-public`.
    - Click **Save changes**.
 
-### Step 3.3: Enable Linux NAT Masquerade & Install Nginx on Public Instance
+### Step 3.3: Enable Linux NAT Masquerade & Install Nginx on Public Instance (Amazon Linux 2023)
 SSH into the Public instance:
 ```bash
-ssh -i ~/.ssh/portfolio-key.pem ubuntu@<PUBLIC_EIP>
+ssh -i ~/.ssh/portfolio-key.pem ec2-user@<PUBLIC_EIP>
 ```
-Run the setup commands for NAT routing, Nginx, Certbot, and Node Exporter:
+Run the setup commands for NAT routing, Nginx, and Certbot on **Amazon Linux 2023**:
 ```bash
-sudo apt update && sudo apt upgrade -y
+sudo dnf update -y
 
 # 1. Enable IPv4 forwarding in the Linux kernel
-echo "net.ipv4.ip_forward = 1" | sudo tee -a /etc/sysctl.conf
-sudo sysctl -p
+echo "net.ipv4.ip_forward = 1" | sudo tee /etc/sysctl.d/99-nat.conf
+sudo sysctl --system
 
 # 2. Detect primary network interface (typically ens5 or enX0 on t4g)
-NET_IFACE=$(ip route show default | awk '/default/ {print $5}')
+NET_IFACE=$(ip route show default | awk '/default/ {print $5; exit}')
 echo "Primary network interface: $NET_IFACE"
 
-# 3. Configure iptables NAT Masquerade for the 10.0.0.0/16 VPC CIDR
+# 3. Install iptables-services & configure NAT Masquerade for the 10.0.0.0/16 VPC CIDR
+sudo dnf install -y iptables-services
 sudo iptables -t nat -A POSTROUTING -o "$NET_IFACE" -s 10.0.0.0/16 -j MASQUERADE
+sudo iptables -F FORWARD
 
-# 4. Persist iptables rules across reboots
-sudo DEBIAN_FRONTEND=noninteractive apt install -y iptables-persistent
-sudo netfilter-persistent save
+# 4. Persist iptables rules across reboots on Amazon Linux 2023
+sudo service iptables save
+sudo systemctl enable --now iptables
 
-# 5. Install Nginx, Certbot, and Prometheus Node Exporter
-sudo apt install -y nginx certbot python3-certbot-nginx prometheus-node-exporter
-sudo systemctl enable --now nginx prometheus-node-exporter
+# 5. Install Nginx and Certbot
+sudo dnf install -y nginx certbot python3-certbot-nginx
+sudo systemctl enable --now nginx
 ```
 
 ---
@@ -414,29 +417,29 @@ sudo systemctl enable --now nginx prometheus-node-exporter
 ### Step 4.1: Launch EC2 `t3.small` in the Private Subnet
 1. **EC2 Dashboard** $\rightarrow$ **Launch instance**:
    - **Name**: `core-server-private`
-   - **AMI**: `Ubuntu Server 24.04 LTS` (**Architecture: `64-bit (x86)`**).
+   - **AMI**: `Amazon Linux 2023 AMI` (**Architecture: `64-bit (x86)`**).
    - **Instance type**: `t3.small` (2 vCPU, 2 GiB RAM).
    - **Key pair**: Select `portfolio-key.pem`.
    - **Network settings**:
      - **VPC**: `portfolio-vpc`
      - **Subnet**: `portfolio-subnet-private1` (`10.0.2.0/24`)
      - **Auto-assign public IP**: `Disable` *(Strictly no public IP)*.
-     - **Primary IP (Private IP)**: Set explicitly to `10.0.2.20`.
+     - **Primary IP (Private IP)**: Set explicitly to `10.0.2.20` (or let AWS auto-assign).
      - **Security group**: Select `SG-Private-Core`.
-   - **Advanced details** $\rightarrow$ **IAM instance profile**: Select **`PortfolioPrivateEC2Role`**.
-   - **Storage**: `25 GiB gp3`.
+   - **Advanced details** $\rightarrow$ **IAM instance profile**: Select **`PortfolioPrivateEC2Role`** (`portfolio-private-ec2-role-prod`).
+   - **Storage**: `25 GiB gp3` (or `20 GiB gp3`).
 
 ### Step 4.2: Configure SSH `ProxyJump` on Your Mac
 Add the following entries to `~/.ssh/config` on your Mac to connect directly to the Private instance with a single command:
 ```ssh-config
 Host portfolio-bastion
     HostName <PUBLIC_EIP>
-    User ubuntu
+    User ec2-user
     IdentityFile ~/.ssh/portfolio-key.pem
 
 Host portfolio-private
     HostName 10.0.2.20
-    User ubuntu
+    User ec2-user
     IdentityFile ~/.ssh/portfolio-key.pem
     ProxyJump portfolio-bastion
 ```
@@ -450,32 +453,33 @@ curl -I https://generativelanguage.googleapis.com
 ```
 *(An HTTP response from Google confirms that NAT routing from the Private Subnet to the Gemini API is working).*
 
-### Step 4.3: Configure 2GB Swap, Install Docker & Create `monitoring_net`
+### Step 4.3: Configure 2GB Swap, Install Docker & Create `monitoring_net` (Amazon Linux 2023)
 On `portfolio-private` (`10.0.2.20`), run:
 ```bash
-sudo apt update && sudo apt upgrade -y
-sudo apt install -y git curl wget ca-certificates gnupg
+sudo dnf update -y
+sudo dnf install -y git wget tar docker
 
-# 1. Create a 2GB Swap file
-sudo fallocate -l 2G /swapfile
+# 1. Create a 2GB Swap file (using dd for Amazon Linux 2023 XFS root filesystem)
+sudo dd if=/dev/zero of=/swapfile bs=128M count=16 status=progress
 sudo chmod 600 /swapfile
 sudo mkswap /swapfile
 sudo swapon /swapfile
-echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+echo '/swapfile swap swap defaults 0 0' | sudo tee -a /etc/fstab
 
-# 2. Install Docker Engine & Docker Compose Plugin
-sudo install -m 0755 -d /etc/apt/keyrings
-sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
-sudo chmod a+r /etc/apt/keyrings/docker.asc
+# 2. Enable Docker Engine & Install Docker Compose v2 + Buildx CLI Plugins
+sudo systemctl enable --now docker
+sudo usermod -aG docker ec2-user
 
-echo \
-  "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu \
-  $(. /etc/os-release && echo "$VERSION_CODENAME") stable" | \
-  sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+sudo mkdir -p /usr/local/lib/docker/cli-plugins
+sudo curl -SL "https://github.com/docker/compose/releases/latest/download/docker-compose-linux-$(uname -m)" \
+  -o /usr/local/lib/docker/cli-plugins/docker-compose
+sudo chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
 
-sudo apt update
-sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
-sudo usermod -aG docker $USER
+BUILDX_VERSION=$(curl -s https://api.github.com/repos/docker/buildx/releases/latest | grep '"tag_name":' | sed -E 's/.*"([^"]+)".*/\1/')
+sudo curl -SL "https://github.com/docker/buildx/releases/download/${BUILDX_VERSION}/buildx-${BUILDX_VERSION}.linux-amd64" \
+  -o /usr/local/lib/docker/cli-plugins/docker-buildx
+sudo chmod +x /usr/local/lib/docker/cli-plugins/docker-buildx
+
 newgrp docker
 
 # 3. Create shared external Docker network for Central Monitoring and all services
@@ -490,7 +494,7 @@ On the Private instance (`10.0.2.20`), create a dedicated `/opt/monitoring` stac
 
 ```bash
 sudo mkdir -p /opt/monitoring
-sudo chown -R ubuntu:ubuntu /opt/monitoring
+sudo chown -R ec2-user:ec2-user /opt/monitoring
 cd /opt/monitoring
 ```
 
@@ -506,12 +510,9 @@ scrape_configs:
     static_configs:
       - targets: ["localhost:9090"]
 
-  # 2. Infrastructure metrics (CPU, RAM, Disk, Network) for BOTH EC2 Instances
+  # 2. Infrastructure metrics (CPU, RAM, Disk, Network) for Private Core EC2
   - job_name: "ec2-nodes"
     static_configs:
-      - targets: ["10.0.1.10:9100"]
-        labels:
-          instance_name: "edge-gateway-public (t4g.nano)"
       - targets: ["node-exporter:9100"]
         labels:
           instance_name: "core-server-private (t3.small)"
@@ -598,7 +599,7 @@ docker compose up -d
 ### Step 6.1: Clone Repository & Launch Portfolio Stack on Private Instance (`10.0.2.20`)
 ```bash
 cd ~
-git clone https://github.com/binhlam/Portfolio.git
+git clone git@github.com:binhlam/Portfolio.git
 cd Portfolio
 
 cat << 'EOF' > .env
@@ -620,16 +621,16 @@ docker compose -f docker-compose.prod.yml up -d --build
 ### Step 6.2: Dump Local PostgreSQL Database & Restore to Private Server
 Run on your **local Mac**:
 ```bash
-# 1. Export your local PostgreSQL database to an SQL dump file
-pg_dump -h localhost -U portfolio_owner -d portfolio \
+# 1. Export your local PostgreSQL database to an SQL dump file (using Mac superuser 'binhlam')
+pg_dump -h localhost -U binhlam -d portfolio \
   --clean --if-exists --no-owner --no-privileges \
   -f portfolio_backup.sql
 
 # 2. Copy the dump file through the Bastion directly to the Private instance
-scp portfolio_backup.sql portfolio-private:~/
+scp portfolio_backup.sql portfolio-app:~/
 
 # 3. Restore into the PostgreSQL container on the Private instance
-ssh portfolio-private "docker compose -f ~/Portfolio/docker-compose.prod.yml exec -T db psql -U portfolio_owner -d portfolio < ~/portfolio_backup.sql && rm ~/portfolio_backup.sql"
+ssh portfolio-app "docker compose -f /opt/Portfolio/docker-compose.prod.yml exec -T db psql -U portfolio_owner -d portfolio < ~/portfolio_backup.sql && rm ~/portfolio_backup.sql"
 ```
 
 ### Step 6.3: Connect DBeaver on Your Mac to PostgreSQL in the Private Subnet
@@ -637,7 +638,7 @@ ssh portfolio-private "docker compose -f ~/Portfolio/docker-compose.prod.yml exe
 2. Go to the **SSH** tab:
    - Check **Use SSH Tunnel**.
    - **Host/IP**: `<PUBLIC_EIP>` (Public IP of `t4g.nano`) | **Port**: `22`.
-   - **User Name**: `ubuntu`.
+   - **User Name**: `ec2-user`.
    - **Authentication Method**: `Public Key` $\rightarrow$ select `~/.ssh/portfolio-key.pem`.
 3. Go to the **Main** tab:
    - **Host**: `10.0.2.20` *(Internal VPC IP of `t3.small`)* | **Port**: `5432`.
@@ -681,8 +682,8 @@ In your `.dev` domain's **Advanced DNS** panel, configure these 4 records:
 | **A Record** | `grafana` | `<PUBLIC_EIP>` | Automatic |
 | **CNAME Record** | `cdn` | `<d123456abcdef.cloudfront.net>` | Automatic |
 
-### Step 8.2: Configure Nginx Reverse Proxy on Public Instance (`t4g.nano`)
-SSH into the Public instance (`ssh portfolio-bastion`) and create `/etc/nginx/sites-available/portfolio.conf`:
+### Step 8.2: Configure Nginx Reverse Proxy on Public Instance (`t4g.nano` — Amazon Linux 2023)
+SSH into the Public instance (`ssh portfolio-bastion`). On Amazon Linux 2023, Nginx loads site configurations directly from `/etc/nginx/conf.d/*.conf`. Create `/etc/nginx/conf.d/portfolio.conf`:
 
 ```nginx
 # 1. Main Portfolio Application (yourdomain.dev)
@@ -718,10 +719,8 @@ server {
     }
 }
 ```
-Enable the site and provision Let's Encrypt HTTPS certificates via Certbot:
+Validate the configuration, reload Nginx, and provision Let's Encrypt HTTPS certificates via Certbot:
 ```bash
-sudo ln -sf /etc/nginx/sites-available/portfolio.conf /etc/nginx/sites-enabled/
-sudo rm -f /etc/nginx/sites-enabled/default
 sudo nginx -t && sudo systemctl reload nginx
 
 # Issue SSL certificates for both the main domain and Grafana subdomain
@@ -734,7 +733,7 @@ sudo certbot --nginx -d yourdomain.dev -d www.yourdomain.dev -d grafana.yourdoma
    - **Prometheus server URL**: `http://prometheus:9090`
    - Click **Save & test**.
 3. Navigate to **Dashboards** $\rightarrow$ **New** $\rightarrow$ **Import** and import these standard dashboards:
-   - **`1860`** (*Node Exporter Full*): Visualizes CPU, RAM, Disk, and Network traffic for both `edge-gateway-public (t4g.nano)` and `core-server-private (t3.small)`.
+   - **`1860`** (*Node Exporter Full*): Visualizes CPU, RAM, Disk, and Network traffic for `core-server-private (t3.small)`.
    - **`9628`** (*PostgreSQL Database*): Visualizes database connections, queries, and cache performance.
    - Create/Import a FastAPI dashboard tracking request rate, p95 latency, and `/api/chat` invocations.
 
@@ -771,13 +770,13 @@ Replace the placeholder `deploy-to-aws` job in `.github/workflows/deploy.yml` wi
           cat <<EOF > ~/.ssh/config
           Host bastion
               HostName $BASTION_HOST
-              User ubuntu
+              User ec2-user
               IdentityFile ~/.ssh/id_rsa
               StrictHostKeyChecking no
 
           Host private-target
               HostName $PRIVATE_HOST
-              User ubuntu
+              User ec2-user
               IdentityFile ~/.ssh/id_rsa
               ProxyJump bastion
               StrictHostKeyChecking no
