@@ -198,4 +198,18 @@ jobs:
             docker compose -f docker-compose.prod.yml exec -T backend alembic upgrade head
             docker compose -f docker-compose.prod.yml exec -T backend python seed_user.py
             docker image prune -f
+
+            aws sns publish \
+              --region eu-central-1 \
+              --topic-arn "arn:aws:sns:eu-central-1:123456789012:portfolio-deploy-alerts" \
+              --subject "[Portfolio] Production Deploy Succeeded (${GITHUB_REF_NAME})" \
+              --message "Production deployment completed successfully!
+
+          Repository: ${GITHUB_REPOSITORY}
+          Branch: ${GITHUB_REF_NAME}
+          Commit: ${GITHUB_SHA}
+          Triggered by: ${GITHUB_ACTOR}
+          Live URL: https://portfolio.lbapps.dev
+          Workflow Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
+              || echo "SNS notification skipped (ensure portfolio-deploy-alerts topic and IAM role permissions exist)."
           ENDSSH

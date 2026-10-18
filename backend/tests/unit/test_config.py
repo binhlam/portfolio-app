@@ -59,7 +59,7 @@ def test_media_storage_adapter_repository_vs_s3(tmp_path):
     sample_project = {
         "id": "p1",
         "thumbnail": "/images/thumb.png",
-        "body_html": '<p><img src="/images/diagram.png" alt="diag"/></p>',
+        "body_html": '<figure><a href="/images/diagram.png" target="_blank"><img src="/images/diagram.png" alt="diag"/></a></figure>',
     }
     assert repo_adapter.resolve_project_dict(sample_project) == sample_project
 
@@ -77,7 +77,10 @@ def test_media_storage_adapter_repository_vs_s3(tmp_path):
 
     resolved = s3_adapter.resolve_project_dict(sample_project)
     assert resolved["thumbnail"] == "https://cdn.example.dev/images/thumb.png"
-    assert resolved["body_html"] == '<p><img src="https://cdn.example.dev/images/diagram.png" alt="diag"/></p>'
+    assert (
+        resolved["body_html"]
+        == '<figure><a href="https://cdn.example.dev/images/diagram.png" target="_blank"><img src="https://cdn.example.dev/images/diagram.png" alt="diag"/></a></figure>'
+    )
 
     localstack_adapter = MediaStorageAdapter(
         use_s3=True,
