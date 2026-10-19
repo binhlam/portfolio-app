@@ -4,6 +4,10 @@ from dataclasses import dataclass, field
 from typing import Any, Protocol
 
 
+class DocumentImportLimitError(ValueError):
+    """A safe, source-free explanation of a document import limit."""
+
+
 @dataclass(frozen=True)
 class ParsedDocument:
     filename: str
@@ -11,6 +15,7 @@ class ParsedDocument:
     text_content: str
     tables: list[list[str]] = field(default_factory=list)
     metadata: dict[str, Any] = field(default_factory=dict)
+    images: list[dict[str, Any]] = field(default_factory=list, repr=False)
 
 
 class DocumentParserPort(Protocol):

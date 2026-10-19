@@ -25,20 +25,32 @@ services:
     container_name: portfolio-backend
     restart: unless-stopped
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
+      - "[::1]:8000:8000"
     environment:
       - DATABASE_URL=${DOCKER_DATABASE_URL:-postgresql+psycopg://${POSTGRES_USER:-portfolio_owner}:${DB_PASSWORD:-portfolio_local_dev}@db:5432/${POSTGRES_DB:-portfolio}}
       - GEMINI_API_KEY=${GEMINI_API_KEY:-}
       - GEMINI_MODELS=${GEMINI_MODELS:-gemini-3.6-flash,gemini-3.7-flash,gemini-3.8-flash,gemini-flash-lite-latest}
       - MODEL_TIMEOUT_SECONDS=${MODEL_TIMEOUT_SECONDS:-60}
+      - SNS_TOPIC_ARN=${SNS_TOPIC_ARN:-}
+      - ALLOW_DEV_ADMIN_LOGIN=${ALLOW_DEV_ADMIN_LOGIN:-false}
+      - LOCAL_ADMIN_PROXY_TOKEN=${DOCKER_LOCAL_ADMIN_PROXY_TOKEN:-}
       - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
       - MEDIA_STORAGE_MODE=${MEDIA_STORAGE_MODE:-s3}
       - USE_S3_MEDIA=${USE_S3_MEDIA:-true}
       - S3_BUCKET_NAME=${S3_BUCKET_NAME:-portfolio-media-123456789012}
       - AWS_REGION=${AWS_REGION:-eu-central-1}
+      - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID:-}
+      - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY:-}
+      - AWS_SESSION_TOKEN=${AWS_SESSION_TOKEN:-}
+      - AWS_EC2_METADATA_DISABLED=true
       - S3_ENDPOINT_URL=${S3_ENDPOINT_URL:-}
       - CDN_BASE_URL=${CDN_BASE_URL:-https://cdn.lbapps.dev}
       - GRAFANA_PUBLIC_URL=${GRAFANA_PUBLIC_URL:-http://localhost:3000/d/portfolio-central-hub/portfolio-and-postgresql-central-monitoring}
+    tmpfs:
+      - /tmp/portfolio-documents:rw,noexec,nosuid,size=64m,mode=1777
+    volumes:
+      - media_uploads:/app/data/uploads
     depends_on:
       db:
         condition: service_healthy
@@ -51,9 +63,14 @@ services:
       args:
         - VITE_GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
     container_name: portfolio-frontend
+    environment:
+      - DOCKER_LOCAL_ADMIN_PROXY_TOKEN=${DOCKER_LOCAL_ADMIN_PROXY_TOKEN:-}
+    tmpfs:
+      - /tmp/portfolio-request-body:rw,noexec,nosuid,size=64m,mode=1777
     restart: unless-stopped
     ports:
-      - "80:80"
+      - "127.0.0.1:80:80"
+      - "[::1]:80:80"
     depends_on:
       - backend
     networks:
@@ -108,6 +125,7 @@ services:
       - portfolio_net
 
 volumes:
+  media_uploads:
   pgdata:
   prometheus_data:
   grafana_data:

@@ -1,0 +1,19 @@
+# Runtime secrets and local tools never enter the image build context.
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+*.log
+data/uploads/
+
+# Transient documents and upload workspaces must never be committed or packaged.
+tmp/
+temp/
+.tmp/
+.temp/
+.uploads/
+.document-cache/

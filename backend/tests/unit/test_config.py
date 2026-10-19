@@ -53,7 +53,7 @@ def test_media_storage_switches_to_s3_via_env_flag(monkeypatch):
 def test_media_storage_adapter_repository_vs_s3(tmp_path):
     repo_adapter = MediaStorageAdapter(use_s3=False, local_upload_dir=tmp_path)
     res = repo_adapter.store_media("sample.png", "image/png", io.BytesIO(b"png-bytes"))
-    assert res == {"url": "/images/sample.png", "storage": "repository"}
+    assert res == {"url": "/api/media/sample.png", "storage": "repository"}
     assert (tmp_path / "sample.png").read_bytes() == b"png-bytes"
 
     sample_project = {
@@ -90,3 +90,23 @@ def test_media_storage_adapter_repository_vs_s3(tmp_path):
     )
     assert localstack_adapter.remote_base_url == "http://localhost:4566/portfolio-media-prod"
 
+
+@pytest.mark.parametrize("enabled,host,peer,supplied,expected", [
+    (True, "localhost", "172.20.0.3", "a" * 64, True),
+    (True, "localhost", "172.20.0.3", "forged", False),
+    (True, "localhost", "172.20.0.3", "", False),
+    (False, "localhost", "172.20.0.3", "a" * 64, False),
+    (True, "portfolio.lbapps.dev", "172.20.0.3", "a" * 64, False),
+    (True, "localhost", "127.0.0.1", "", True),
+])
+def test_development_login_requires_loopback_or_private_local_proxy(enabled, host, peer, supplied, expected):
+    from types import SimpleNamespace
+
+    from app.adapters.inbound.http.admin_session import local_dev_enabled
+
+    request = SimpleNamespace(
+        app=SimpleNamespace(state=SimpleNamespace(allow_dev_admin_login=enabled, local_admin_proxy_token="a" * 64)),
+        url=SimpleNamespace(hostname=host), client=SimpleNamespace(host=peer),
+        headers={"x-portfolio-local-proxy": supplied, "x-forwarded-for": "127.0.0.1"},
+    )
+    assert local_dev_enabled(request) is expected

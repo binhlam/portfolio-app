@@ -49,6 +49,8 @@ services:
       - GEMINI_API_KEY=${GEMINI_API_KEY}
       - GEMINI_MODELS=${GEMINI_MODELS:-gemini-3.6-flash,gemini-3.8-flash}
       - MODEL_TIMEOUT_SECONDS=${MODEL_TIMEOUT_SECONDS:-60}
+      - SNS_TOPIC_ARN=${SNS_TOPIC_ARN:-}
+      - ALLOW_DEV_ADMIN_LOGIN=false
       - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}
       - MEDIA_STORAGE_MODE=${MEDIA_STORAGE_MODE:-repository}
       - USE_S3_MEDIA=${USE_S3_MEDIA:-false}
@@ -56,6 +58,10 @@ services:
       - AWS_REGION=${AWS_REGION:-eu-central-1}
       - CDN_BASE_URL=${CDN_BASE_URL:-}
       - GRAFANA_PUBLIC_URL=${GRAFANA_PUBLIC_URL:-https://grafana.lbapps.dev}
+    tmpfs:
+      - /tmp/portfolio-documents:rw,noexec,nosuid,size=64m,mode=1777
+    volumes:
+      - media_uploads:/app/data/uploads
     depends_on:
       db:
         condition: service_healthy
@@ -77,6 +83,8 @@ services:
       args:
         - VITE_GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}
     container_name: portfolio-frontend
+    tmpfs:
+      - /tmp/portfolio-request-body:rw,noexec,nosuid,size=64m,mode=1777
     restart: always
     ports:
       - "80:80"
@@ -93,6 +101,7 @@ services:
         awslogs-create-group: "true"
 
 volumes:
+  media_uploads:
   pgdata:
 
 networks:

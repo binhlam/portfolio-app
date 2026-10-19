@@ -1,3 +1,5 @@
+> Implementation update — 2026-10-19: the private draft/review/approval workflow supersedes immediate execution in this historical plan. See [current implementation and verification](admin-review-workspace.md).
+
 # Technical Specification: Autonomous Admin AI Agent
 
 - **Document Version**: 3.1 (Industry Standard: Autonomous Agent Pattern, OpenTelemetry Observability & 1-Session Sprint)

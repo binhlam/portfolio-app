@@ -31,11 +31,14 @@ from app.config import Settings
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings()
     engine = create_async_engine(
-        settings.database_url.get_secret_value(), pool_pre_ping=True,
+        settings.database_url.get_secret_value(),
+        pool_pre_ping=True,
         connect_args={"connect_timeout": 5, "options": "-c statement_timeout=5000"},
     )
     repository = PostgresProjectRepository(async_sessionmaker(engine, expire_on_commit=False))
-    profile_repository = PostgresProfileRepository(async_sessionmaker(engine, expire_on_commit=False))
+    profile_repository = PostgresProfileRepository(
+        async_sessionmaker(engine, expire_on_commit=False)
+    )
     get_profile = GetProfile(profile_repository)
     get_project = GetProject(repository)
     list_projects = ListProjects(repository)
@@ -44,7 +47,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     mcp_http = mcp.http_app(path="/")
     models_list = [m.strip() for m in settings.gemini_models.split(",") if m.strip()]
     model = GeminiLanguageModel(
-        settings.gemini_api_key.get_secret_value(), models_list,
+        settings.gemini_api_key.get_secret_value(),
+        models_list,
         settings.model_timeout_seconds,
     )
     answer = AnswerProjectQuestion(model, MCPToolGateway(mcp))
@@ -67,71 +71,32 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         topic_arn=settings.sns_topic_arn,
         aws_region=settings.aws_region,
     )
-    _, admin_tools_map = create_admin_agent_tools(
-        get_project=get_project,
-        save_project=save_project,
-        media_storage=media_storage,
-        alert_adapter=sns_alert_adapter,
-    )
-    admin_tool_definitions = [
-        {
-            "name": "create_draft_project",
-            "description": "Create a new project draft in the CMS with draft status and archive=false.",
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "id": {"type": "string", "description": "Slug identifier for the project"},
-                    "title": {"type": "string", "description": "Human-readable project title"},
-                    "category": {"type": "string", "enum": ["Academic project", "Professional project"]},
-                    "summary": {"type": "string", "description": "Brief 1-2 sentence overview"},
-                    "body_html": {"type": "string", "description": "Full HTML article content with embedded image tags"},
-                    "technologies": {"type": "array", "items": {"type": "string"}, "description": "List of technologies"},
-                },
-                "required": ["id", "title", "category", "summary", "body_html", "technologies"],
-            },
-        },
-        {
-            "name": "toggle_archive_project",
-            "description": "Archive or restore an existing project in the CMS.",
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "project_id": {"type": "string", "description": "Slug ID of the project"},
-                    "is_archived": {"type": "boolean", "description": "True to archive, False to restore"},
-                },
-                "required": ["project_id", "is_archived"],
-            },
-        },
-        {
-            "name": "upload_media_to_s3",
-            "description": "Download an image from a URL or data URI, upload to AWS S3 / CloudFront CDN, and return edge URL.",
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "source_url": {"type": "string", "description": "Image URL or data URI"},
-                    "filename": {"type": "string", "description": "Target filename (e.g. 'diagram.png')"},
-                },
-                "required": ["source_url", "filename"],
-            },
-        },
-        {
-            "name": "send_admin_alert",
-            "description": "Publish an operational alert notification to the site administrator via AWS SNS.",
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "subject": {"type": "string", "description": "Alert email subject line"},
-                    "message": {"type": "string", "description": "Markdown or plain text alert summary"},
-                },
-                "required": ["subject", "message"],
-            },
-        },
-    ]
+    from app.adapters.inbound.http.admin_session import PostgresAdminSessions
+    from app.adapters.outbound.admin_effects import AdminEffectDispatcher
+    from app.adapters.outbound.persistence.admin_workspace import PostgresAdminWorkspaceStore
 
-    async def run_admin_tool(name: str, arguments: dict):
-        if name not in admin_tools_map:
-            raise ValueError(f"Unknown tool: {name}")
-        return await admin_tools_map[name](**arguments)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    admin_store = PostgresAdminWorkspaceStore(
+        sessions,
+        {
+            "grafana_url": settings.grafana_public_url,
+            "media_storage_mode": media_storage.storage_mode,
+        },
+    )
+    dispatcher = AdminEffectDispatcher(sessions, media_storage, sns_alert_adapter, admin_store)
+
+    from app.adapters.outbound.metrics.admin_tracing import (
+        TracedAdminAgent,
+        TracedAdminGateway,
+        create_admin_tracer,
+    )
+
+    trace_provider, admin_tracer = create_admin_tracer()
+
+    def admin_gateway(workspace, attachment):
+        return TracedAdminGateway(
+            MCPToolGateway(create_admin_agent_tools(workspace, attachment)), admin_tracer
+        )
 
     admin_agent_model = AdminAgentGeminiAdapter(
         api_key=settings.gemini_api_key.get_secret_value(),
@@ -141,11 +106,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     agent_metrics = PrometheusAgentMetricsRecorder()
     admin_agent_use_case = AdminAgentUseCase(
         model=admin_agent_model,
-        tool_runner=run_admin_tool,
-        available_tools=admin_tool_definitions,
+        store=admin_store,
+        gateway_factory=admin_gateway,
         metrics=agent_metrics,
-        max_iterations=5,
+        max_iterations=8,
     )
+
+    admin_agent_use_case = TracedAdminAgent(admin_agent_use_case, admin_tracer)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -156,29 +123,61 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 await admin_agent_model.close()
                 await model.close()
                 await engine.dispose()
+                trace_provider.shutdown()
 
     app = FastAPI(title="Portfolio", version="0.1.0", lifespan=lifespan)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["*"])
-    Instrumentator().instrument(app).expose(app, endpoint="/metrics", include_in_schema=False)
+    import os
+
+    if os.getenv("PROMETHEUS_MULTIPROC_DIR"):
+        from fastapi.responses import Response
+        from prometheus_client import (
+            CONTENT_TYPE_LATEST,
+            CollectorRegistry,
+            generate_latest,
+            multiprocess,
+        )
+
+        @app.get("/metrics", include_in_schema=False)
+        async def metrics():
+            registry = CollectorRegistry()
+            multiprocess.MultiProcessCollector(registry)
+            return Response(generate_latest(registry), media_type=CONTENT_TYPE_LATEST)
+
+        Instrumentator().instrument(app)
+    else:
+        Instrumentator().instrument(app).expose(app, endpoint="/metrics", include_in_schema=False)
 
     @app.middleware("http")
     async def local_origins(request: Request, call_next):
         origin = request.headers.get("origin")
         allowed_origins = {
-            "http://127.0.0.1:5173", "http://localhost:5173",
-            "http://127.0.0.1:8000", "http://localhost:8000",
-            "http://127.0.0.1", "http://localhost",
-            "http://0.0.0.0", "http://0.0.0.0:80",
-            "http://127.0.0.1:80", "http://localhost:80",
+            "http://127.0.0.1:5173",
+            "http://localhost:5173",
+            "http://127.0.0.1:8000",
+            "http://localhost:8000",
+            "http://127.0.0.1",
+            "http://localhost",
+            "http://0.0.0.0",
+            "http://0.0.0.0:80",
+            "http://127.0.0.1:80",
+            "http://localhost:80",
         }
-        if request.method == "POST" and origin and origin not in allowed_origins:
+        if (
+            request.method in {"POST", "PUT", "PATCH", "DELETE"}
+            and origin
+            and origin not in allowed_origins
+        ):
             valid_request_origins = {
                 f"{request.url.scheme}://{request.url.netloc}",
                 f"https://{request.url.netloc}",
                 f"http://{request.url.netloc}",
             }
             if origin not in valid_request_origins:
-                return JSONResponse({"detail": {"code": "origin_rejected", "message": "Origin not allowed."}}, status_code=403)
+                return JSONResponse(
+                    {"detail": {"code": "origin_rejected", "message": "Origin not allowed."}},
+                    status_code=403,
+                )
         response = await call_next(request)
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Cache-Control"] = "no-store"
@@ -186,17 +185,23 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     import logging
     import sys
+
     logging.basicConfig(level=logging.INFO, stream=sys.stdout)
     logging.getLogger("admin.agent").setLevel(logging.INFO)
     logger = logging.getLogger("portfolio")
-    
+
     @app.exception_handler(SQLAlchemyError)
     async def database_error(request: Request, exc: SQLAlchemyError):
-        logger.error(f"Database error: {exc}", exc_info=True)
-        return JSONResponse(status_code=503, content={"detail": {
-            "code": "database_unavailable",
-            "message": "The portfolio database is unavailable. Check PostgreSQL and run the setup steps.",
-        }})
+        logger.error("Database request failed: %s", type(exc).__name__)
+        return JSONResponse(
+            status_code=503,
+            content={
+                "detail": {
+                    "code": "database_unavailable",
+                    "message": "The portfolio database is unavailable. Check PostgreSQL and run the setup steps.",
+                }
+            },
+        )
 
     @app.get("/api/health")
     async def health():
@@ -204,7 +209,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             count = await connection.scalar(text("SELECT count(*) FROM projects"))
         configured = bool(settings.gemini_api_key.get_secret_value().strip())
         return {
-            "status": "ok", "database": "connected", "project_count": count,
+            "status": "ok",
+            "database": "connected",
+            "project_count": count,
             "chat": "configured" if configured else "missing_api_key",
             "model": models_list[0] if models_list else "none",
             "mcp_transport": "in-process",
@@ -212,13 +219,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         }
 
     from app.adapters.inbound.http.analytics_routes import router as analytics_router
+
     app.state.sessions = async_sessionmaker(engine, expire_on_commit=False)
-    app.state.admin_sessions = {}
+    app.state.admin_session_store = PostgresAdminSessions(sessions)
+    app.state.allow_dev_admin_login = settings.allow_dev_admin_login
+    app.state.local_admin_proxy_token = settings.local_admin_proxy_token.get_secret_value()
+    app.state.admin_store = admin_store
+    app.state.admin_agent = admin_agent_use_case
+    app.state.admin_dispatcher = dispatcher
     app.state.google_client_id = settings.google_client_id
     app.state.media_storage = media_storage
     app.state.grafana_public_url = settings.grafana_public_url
     from app.adapters.inbound.http.diagram_routes import create_diagram_router
     from app.config import BACKEND_ROOT
+
     app.include_router(create_diagram_router(BACKEND_ROOT / "data/diagrams"))
     app.include_router(analytics_router)
     app.include_router(
@@ -233,14 +247,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
     )
     from app.adapters.outbound.parsers.unified_document_parser import UnifiedDocumentParser
+
     app.include_router(
         create_admin_agent_router(
             admin_agent_use_case,
             document_parser=UnifiedDocumentParser(),
-            get_project=get_project,
-            save_project=save_project,
+            store=admin_store,
+            dispatcher=dispatcher,
         )
     )
+    from app.adapters.inbound.http.admin_resources import create_admin_resources_router
+
+    app.include_router(create_admin_resources_router(admin_store, settings, media_storage))
     app.mount("/mcp", mcp_http)
 
     return app

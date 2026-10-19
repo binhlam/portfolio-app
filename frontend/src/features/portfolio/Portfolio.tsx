@@ -1,3 +1,5 @@
+import { sanitizeArticleHtml } from "../../shared/api/articleHtml";
+import { AdminResourcePage } from './AdminDashboard';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { Alert, Avatar, Button, Dropdown, Skeleton, Tag, Row, Col, message } from 'antd';
 import { GoogleOAuthProvider, GoogleLogin } from '@react-oauth/google';
@@ -118,6 +120,7 @@ function ProjectDetail({ onAsk }: { onAsk: () => void }) {
   const [project, setProject] = useState<Project | null>(null);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
+  useEffect(()=>{const refresh=()=>setAttempt(v=>v+1);window.addEventListener('portfolio:projects-updated',refresh);return()=>window.removeEventListener('portfolio:projects-updated',refresh);},[]);
   const stats = useViewStats();
 
   useEffect(() => {
@@ -149,7 +152,7 @@ function ProjectDetail({ onAsk }: { onAsk: () => void }) {
       <ul>{project.contributions.map(contribution => <li key={contribution}>{contribution}</li>)}</ul></section>
     <div className="article-body">
       {project.body_html ? (
-        <div dangerouslySetInnerHTML={{ __html: project.body_html }} />
+        <div dangerouslySetInnerHTML={{ __html: sanitizeArticleHtml(project.body_html) }} />
       ) : (
         project.sections.map(section => <section key={section.heading}><h2>{section.heading}</h2>{section.paragraphs.map(paragraph => <p key={paragraph}>{paragraph}</p>)}</section>)
       )}
@@ -163,32 +166,24 @@ function ProjectDetail({ onAsk }: { onAsk: () => void }) {
 
 // ─── About ────────────────────────────────────────────────────────
 
-function ProtectedRoute({ children }: { children: any }) {
-  if (typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
-    if (!localStorage.getItem('admin-token')) {
-      localStorage.setItem('admin-token', 'ltp0374-admin-token');
-      fetch('/api/analytics/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ credential: 'dev-local-admin' })
-      }).catch(() => {});
-    }
-    return children;
-  }
-  if (!localStorage.getItem('admin-token')) {
-    return <Navigate to="/admin/login" replace />;
-  }
+function ProtectedRoute({ children }: { children: React.ReactNode }) {
+  const [authenticated,setAuthenticated]=useState<boolean|null>(null);
+  useEffect(()=>{let alive=true;fetch('/api/analytics/session',{credentials:'same-origin'}).then(r=>{if(alive)setAuthenticated(r.ok);}).catch(()=>{if(alive)setAuthenticated(false);});return()=>{alive=false;};},[]);
+  if(authenticated===null)return <Skeleton active/>;
+  if(!authenticated)return <Navigate to="/admin/login" replace/>;
   return children;
 }
 
 function About() {
   const [profile, setProfile] = useState<any>(null);
+  const [profileRefresh,setProfileRefresh]=useState(0);
+  useEffect(()=>{const refresh=()=>setProfileRefresh(v=>v+1);window.addEventListener('portfolio:admin-updated',refresh);return()=>window.removeEventListener('portfolio:admin-updated',refresh);},[]);
 
   useEffect(() => {
     fetch('/api/analytics/profile')
       .then(res => res.json())
       .then(data => setProfile(data));
-  }, []);
+  }, [profileRefresh]);
 
   if (!profile) return <Skeleton active paragraph={{ rows: 10 }} />;
 
@@ -322,31 +317,6 @@ function AdminAvatar() {
   );
 }
 
-function ViewAsUserBanner() {
-  const location = useLocation();
-  const navigate = useNavigate();
-  const isAdmin = location.pathname.startsWith('/admin');
-  if (!isAdmin) return null;
-  return (
-    <div style={{
-      background: '#fff7e6', borderBottom: '1px solid #ffd591',
-      padding: '8px 24px', display: 'flex', alignItems: 'center', gap: 12, fontSize: 13
-    }}>
-      <EyeOutlined style={{ color: '#fa8c16' }} />
-      <span style={{ color: '#8c4a00' }}>You're in the Admin Portal.</span>
-      <button
-        onClick={() => navigate('/projects')}
-        style={{
-          background: '#fa8c16', color: '#fff', border: 'none', borderRadius: 4,
-          padding: '3px 12px', cursor: 'pointer', fontWeight: 600, fontSize: 13
-        }}
-      >
-        View as User →
-      </button>
-    </div>
-  );
-}
-
 export function Portfolio() {
   const [isChatOpen, setIsChatOpen] = useState(true);
   const [activeChatProjectId, setActiveChatProjectId] = useState<string | null>(null);
@@ -358,6 +328,7 @@ export function Portfolio() {
   const location = useLocation();
   const [activeFilter, setActiveFilter] = useState<string[] | null>(null);
 
+  const isAdminRoute = location.pathname.startsWith('/admin');
   const previousPath = useRef(location.pathname);
   const onProjectSaved = (saved: Project) => {
     setProjects(items => {
@@ -384,9 +355,11 @@ export function Portfolio() {
     };
     if (returningToProjects) refresh();
     window.addEventListener('focus', refresh);
+    window.addEventListener('portfolio:projects-updated', refresh);
     return () => {
       controller?.abort();
       window.removeEventListener('focus', refresh);
+      window.removeEventListener('portfolio:projects-updated', refresh);
     };
   }, [location.pathname]);
 
@@ -416,18 +389,17 @@ export function Portfolio() {
   }, [location.pathname]);
 
   return <ViewStatsProvider>
-    <div className="portfolio-app">
+    <div className={`portfolio-app${isAdminRoute ? ' portfolio-app--admin' : ''}`}>
     <a className="skip-link" href="#main-content">Skip to content</a>
     <header className="site-header"><Link className="wordmark" to="/">Portfolio<span>.</span></Link><span className="header-caption">Notes on building software</span>
       <div className="header-actions">
-        {localStorage.getItem('admin-token') && <AdminAvatar />}
+        {!isAdminRoute && localStorage.getItem('admin-token') && <AdminAvatar />}
       </div>
     </header>
-    {localStorage.getItem('admin-token') && <ViewAsUserBanner />}
     <div className={`page-grid${location.pathname === '/' ? ' page-grid--projects' : ''}`}>
-            <SideNav />
+            {!isAdminRoute && <SideNav />}
     <main id="main-content" className="main-content" tabIndex={-1} style={{ gridColumn: '2 / -1', maxWidth: location.pathname.startsWith('/admin') ? '1680px' : location.pathname.startsWith('/projects/') ? '1000px' : (location.pathname === '/' ? 'none' : '1200px'), margin: '0 auto', width: '100%' }}>
-      {error ? <Alert type="error" title="The portfolio couldn't be loaded" description={error} showIcon action={<Button onClick={() => setAttempt(value => value + 1)}>Retry</Button>} /> : loading ? <Skeleton active paragraph={{ rows: 8 }} /> :
+      {!isAdminRoute && error ? <Alert type="error" title="The portfolio couldn't be loaded" description={error} showIcon action={<Button onClick={() => setAttempt(value => value + 1)}>Retry</Button>} /> : !isAdminRoute && loading ? <Skeleton active paragraph={{ rows: 8 }} /> :
         <Routes>
           <Route path="/" element={<Navigate to="/about" replace />} />
           <Route path="/projects" element={<Home projects={activeFilter ? projects.filter(p => p.technologies.some(t => activeFilter.includes(t)) || p.summary.toLowerCase().includes(activeFilter[0]?.toLowerCase() ?? '')) : projects} />} />
@@ -438,6 +410,8 @@ export function Portfolio() {
             <Route index element={<Navigate to="analytics" replace />} />
             <Route path="projects" element={<AdminProjects onProjectSaved={onProjectSaved} onProjectsReordered={items => items.forEach(onProjectSaved)} />} />
             <Route path="analytics" element={<AnalyticsDashboard />} />
+            <Route path="diagrams" element={<AdminResourcePage kind="diagrams" />} />
+            <Route path="monitoring" element={<AdminResourcePage kind="monitoring" />} />
             <Route path="profile" element={<ErrorBoundary><AdminProfileEditor /></ErrorBoundary>} />
             <Route path="projects/new" element={<ErrorBoundary><AdminProjectEditor onProjectSaved={onProjectSaved} /></ErrorBoundary>} />
             <Route path="projects/:id/edit" element={<ErrorBoundary><AdminProjectEditor onProjectSaved={onProjectSaved} /></ErrorBoundary>} />
@@ -447,7 +421,7 @@ export function Portfolio() {
       
     </main>
     </div>
-    <FloatingChat projectId={activeChatProjectId} health={health} onRefresh={() => setAttempt(value => value + 1)} onFilter={setActiveFilter} isOpen={isChatOpen} setIsOpen={setIsChatOpen} />
+    {!isAdminRoute && <FloatingChat projectId={activeChatProjectId} health={health} onRefresh={() => setAttempt(value => value + 1)} onFilter={setActiveFilter} isOpen={isChatOpen} setIsOpen={setIsChatOpen} />}
   </div>
   </ViewStatsProvider>;
 }
@@ -474,6 +448,8 @@ function SideNav() {
 
 export function Login() {
   const [errorMsg, setErrorMsg] = useState('');
+  const [devLogin,setDevLogin]=useState(false);
+  useEffect(()=>{fetch('/api/analytics/login-options').then(r=>r.json()).then(d=>setDevLogin(d.dev_login===true)).catch(()=>{});},[]);
 
   const submitToServer = async (payload: { credential?: string }) => {
     setErrorMsg('');
@@ -484,10 +460,10 @@ export function Login() {
         body: JSON.stringify(payload)
       });
       if (res.ok) {
-        const data = await res.json();
-        localStorage.setItem('admin-token', data.token);
+        await res.json();
+        localStorage.setItem('admin-token', 'signed-in');
         const returnTo = new URLSearchParams(window.location.search).get('returnTo');
-        window.location.href = returnTo === '/diagrams/index.html' || returnTo === '/admin/projects' ? returnTo : '/';
+        window.location.href = returnTo && (returnTo === '/diagrams/index.html' || /^\/admin(?:\/[a-zA-Z0-9/-]*)?$/.test(returnTo)) ? returnTo : '/admin';
       } else {
         setErrorMsg('Unauthorized email. Access denied.');
       }
@@ -500,20 +476,12 @@ export function Login() {
     submitToServer({ credential: credentialResponse.credential });
   };
   
-  const isLocalhost = typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
-
-  useEffect(() => {
-    if (isLocalhost) {
-      void submitToServer({ credential: 'dev-local-admin' });
-    }
-  }, [isLocalhost]);
-
   const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || "YOUR_CLIENT_ID.apps.googleusercontent.com";
   
   return (
     <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>
       <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '60vh' }}>
-        <div style={{ width: '100%', maxWidth: '500px', padding: '48px', background: 'white', borderRadius: '16px', boxShadow: '0 12px 32px rgba(0,0,0,0.1)', textAlign: 'center' }}>
+        <div className="admin-login-card" style={{ width: '100%', maxWidth: '500px', padding: '48px', background: 'white', borderRadius: '16px', boxShadow: '0 12px 32px rgba(0,0,0,0.1)', textAlign: 'center' }}>
           <h2 style={{ fontSize: '28px', marginBottom: '16px', color: '#1f2937' }}>Welcome Back</h2>
           <p style={{ color: '#6b7280', marginBottom: '32px', fontSize: '16px' }}>Sign in to access the Admin Portal</p>
 
@@ -523,10 +491,10 @@ export function Login() {
             </p>
           )}
 
-          {isLocalhost ? (
+          {devLogin ? (
             <div style={{ marginTop: '16px' }}>
               <p style={{ color: '#4b5563', marginBottom: '16px', fontSize: '14px' }}>
-                Localhost environment detected. Logging in automatically as local admin...
+                Local development sign-in is enabled on this server.
               </p>
               <Button
                 type="primary"
@@ -534,7 +502,7 @@ export function Login() {
                 style={{ width: '100%', height: '44px', borderRadius: '22px' }}
                 onClick={() => void submitToServer({ credential: 'dev-local-admin' })}
               >
-                Enter Admin Portal (Dev Bypass)
+                Enter Admin Portal
               </Button>
             </div>
           ) : (
@@ -549,7 +517,7 @@ export function Login() {
             </div>
           )}
           
-          {!isLocalhost && GOOGLE_CLIENT_ID.includes('YOUR_CLIENT_ID') && (
+          {!devLogin && GOOGLE_CLIENT_ID.includes('YOUR_CLIENT_ID') && (
             <div style={{ marginTop: '24px', fontSize: '14px', color: '#ef4444', lineHeight: 1.5, background: '#fef2f2', padding: '12px', borderRadius: '8px' }}>
               ⚠️ Missing Google Client ID in .env. Please configure it to use Google Sign-In.
             </div>

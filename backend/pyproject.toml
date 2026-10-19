@@ -20,6 +20,13 @@ dependencies = [
   "gunicorn>=23.0.0",
   "prometheus-fastapi-instrumentator>=7.0.0",
   "boto3>=1.35.0",
+  "python-multipart>=0.0.20",
+  "python-docx>=1.1,<2",
+  "pypdf>=5,<7",
+  "openpyxl>=3.1,<4",
+  "bleach>=6.2,<7",
+  "Pillow>=11,<13",
+  "opentelemetry-sdk>=1.45,<2",
 ]
 
 [project.optional-dependencies]

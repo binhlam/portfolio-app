@@ -30,3 +30,11 @@ skills/
 patch.py
 docs/content-revisions/
 
+
+# Transient documents and upload workspaces must never be committed or packaged.
+tmp/
+temp/
+.tmp/
+.temp/
+.uploads/
+.document-cache/

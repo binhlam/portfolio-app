@@ -1,140 +1,106 @@
-import io
 import pytest
-from unittest.mock import AsyncMock, MagicMock
+from pydantic import ValidationError
 
-from app.adapters.inbound.mcp.admin_agent_tools import create_admin_agent_tools
-from app.adapters.outbound.alert.sns_alert import SnsAlertAdapter
-from app.adapters.outbound.storage.media_storage import MediaStorageAdapter
-from app.application.use_cases.projects import GetProject, SaveProject
-from app.domain.project import Project, ProjectNotFound
+from app.adapters.inbound.http.admin_schemas import DashboardInput, ProfilePatch, ProjectPatch
+from app.adapters.outbound.content import normalize_project
 
 
-@pytest.fixture
-def sample_project():
-    return Project(
-        id="test-proj",
-        title="Test Project",
-        summary="Summary of project",
-        year="2026",
-        context="Context",
-        project_type="Academic project",
-        technologies=("Python",),
-        thumbnail="/images/test.png",
-        contributions=(),
-        sections=(),
-        evidence=(),
-        limitations=(),
-        status="published",
-        body_html="<p>Test</p>",
-        archive=False,
+def test_html_and_sections_are_derived_from_one_sanitized_article():
+    result = normalize_project(
+        {"thumbnail": ""},
+        {
+            "body_html": '<h2>Work</h2><p>Implemented an API.</p><img src="javascript:evil" onerror="evil()"><iframe src="https://evil.test"></iframe>'
+        },
     )
+    assert result["sections"][0] == {"heading": "Work", "paragraphs": ["Implemented an API."]}
+    assert (
+        "javascript:" not in result["body_html"]
+        and "onerror" not in result["body_html"]
+        and "evil.test" not in result["body_html"]
+    )
+
+
+def test_sections_edit_updates_rendered_article():
+    result = normalize_project(
+        {"thumbnail": ""},
+        {"sections": [{"heading": "A < B", "paragraphs": ["Keep <script> as text"]}]},
+    )
+    assert "<h2>A &lt; B</h2>" in result["body_html"] and "<script>" not in result["body_html"]
+
+
+@pytest.mark.parametrize(
+    "patch",
+    [{"project_type": "Invalid"}, {"status": "deleted"}, {"title": None}, {"role": "admin"}],
+)
+def test_project_patch_rejects_invalid_fields(patch):
+    with pytest.raises(ValidationError):
+        ProjectPatch.model_validate(patch)
+
+
+def test_dashboard_metric_chart_contract():
+    with pytest.raises(ValidationError):
+        DashboardInput.model_validate(
+            {
+                "title": "bad",
+                "widgets": [
+                    {"id": "views", "title": "Views", "metric": "total_views", "chart": "line"}
+                ],
+            }
+        )
 
 
 @pytest.mark.asyncio
-async def test_create_draft_project_tool():
-    get_project = MagicMock(spec=GetProject)
-    save_project = MagicMock(spec=SaveProject)
-    save_project.execute = AsyncMock(side_effect=lambda p: p)
-    media_storage = MagicMock(spec=MediaStorageAdapter)
-    alert_adapter = MagicMock(spec=SnsAlertAdapter)
+async def test_oversized_draft_preserves_previous_operations():
+    from unittest.mock import AsyncMock
 
-    _, tools_map = create_admin_agent_tools(get_project, save_project, media_storage, alert_adapter)
+    from app.application.use_cases.admin_workspace import PreparationWorkspace
 
-    result = await tools_map["create_draft_project"](
-        id="new-agent-draft",
-        title="New Agent Draft",
-        category="Professional project",
-        summary="A draft created by the Admin Agent",
-        body_html="<p>Body with <img src='/images/arch.png'/></p>",
-        technologies=["Python", "FastMCP"],
-    )
-
-    assert result["status"] == "created"
-    assert result["project_id"] == "new-agent-draft"
-    assert result["title"] == "New Agent Draft"
-    assert result["is_draft"] is True
-    assert save_project.execute.called
-    saved_entity: Project = save_project.execute.call_args[0][0]
-    assert saved_entity.status == "draft"
-    assert saved_entity.archive is False
-    assert saved_entity.thumbnail == "/images/arch.png"
+    store = AsyncMock()
+    store.read.return_value = None
+    workspace = PreparationWorkspace(store, {"operations": []})
+    with pytest.raises(ValueError, match="8 MB"):
+        await workspace.stage("dashboard", "large", {"body": "x" * (8 * 1024 * 1024)}, create=True)
+    assert workspace.operations == []
 
 
 @pytest.mark.asyncio
-async def test_toggle_archive_project_tool(sample_project):
-    get_project = MagicMock(spec=GetProject)
-    get_project.execute = AsyncMock(return_value=sample_project)
-    save_project = MagicMock(spec=SaveProject)
-    save_project.execute = AsyncMock(side_effect=lambda p: p)
-    media_storage = MagicMock(spec=MediaStorageAdapter)
-    alert_adapter = MagicMock(spec=SnsAlertAdapter)
+async def test_operation_limit_preserves_previously_prepared_changes():
+    from unittest.mock import AsyncMock
 
-    _, tools_map = create_admin_agent_tools(get_project, save_project, media_storage, alert_adapter)
+    from app.application.use_cases.admin_workspace import PreparationWorkspace
 
-    # Archive project
-    result = await tools_map["toggle_archive_project"](project_id="test-proj", is_archived=True)
-    assert result["status"] == "success"
-    assert result["project_id"] == "test-proj"
-    assert result["is_archived"] is True
-    saved_entity: Project = save_project.execute.call_args[0][0]
-    assert saved_entity.archive is True
+    store = AsyncMock()
+    store.read.return_value = None
+    workspace = PreparationWorkspace(store, {"operations": []})
+    for i in range(30):
+        await workspace.stage("dashboard", str(i), {"title": str(i)}, create=True)
+    with pytest.raises(ValueError, match="30 changes"):
+        await workspace.stage("dashboard", "extra", {"title": "extra"}, create=True)
+    assert len(workspace.operations) == 30
+    assert workspace.operations[-1]["target"] == "29"
 
 
-@pytest.mark.asyncio
-async def test_toggle_archive_nonexistent_project_raises():
-    get_project = MagicMock(spec=GetProject)
-    get_project.execute = AsyncMock(side_effect=ProjectNotFound("nonexistent"))
-    save_project = MagicMock(spec=SaveProject)
-    media_storage = MagicMock(spec=MediaStorageAdapter)
-    alert_adapter = MagicMock(spec=SnsAlertAdapter)
-
-    _, tools_map = create_admin_agent_tools(get_project, save_project, media_storage, alert_adapter)
-
-    with pytest.raises(ValueError, match="does not exist"):
-        await tools_map["toggle_archive_project"](project_id="nonexistent", is_archived=True)
+@pytest.mark.parametrize("url", ["linkedin.com/in/example", "www.linkedin.com/in/example", "github.com/example"])
+def test_cv_social_links_without_scheme_are_normalized(url):
+    patch = ProfilePatch.model_validate({"linkedin": url})
+    assert patch.linkedin == "https://" + url
 
 
-@pytest.mark.asyncio
-async def test_upload_media_to_s3_tool():
-    get_project = MagicMock(spec=GetProject)
-    save_project = MagicMock(spec=SaveProject)
-    media_storage = MagicMock(spec=MediaStorageAdapter)
-    media_storage.upload_from_url = MagicMock(
-        return_value={"cdn_url": "https://cdn.lbapps.dev/images/arch.png", "storage": "s3"}
-    )
-    alert_adapter = MagicMock(spec=SnsAlertAdapter)
+@pytest.mark.parametrize("url", ["javascript:alert(1)", "linkedin.com.evil.test/in/example", "linkedin.com@evil.test/in/example", "//evil.test/path"])
+def test_cv_link_normalization_does_not_accept_lookalike_hosts(url):
+    from app.adapters.outbound.content import safe_url
 
-    _, tools_map = create_admin_agent_tools(get_project, save_project, media_storage, alert_adapter)
-
-    result = await tools_map["upload_media_to_s3"](
-        source_url="https://example.com/arch.png",
-        filename="arch.png",
-    )
-
-    assert result["status"] == "uploaded"
-    assert result["cdn_url"] == "https://cdn.lbapps.dev/images/arch.png"
-    assert result["filename"] == "arch.png"
-    media_storage.upload_from_url.assert_called_once_with(source_url="https://example.com/arch.png", filename="arch.png")
+    patch = ProfilePatch.model_validate({"linkedin": url})
+    assert patch.linkedin == url
+    assert not safe_url(patch.linkedin)
 
 
-@pytest.mark.asyncio
-async def test_send_admin_alert_tool():
-    get_project = MagicMock(spec=GetProject)
-    save_project = MagicMock(spec=SaveProject)
-    media_storage = MagicMock(spec=MediaStorageAdapter)
-    alert_adapter = MagicMock(spec=SnsAlertAdapter)
-    alert_adapter.send_alert = AsyncMock(return_value={"status": "delivered", "message_id": "msg-12345", "mode": "aws_sns"})
-
-    _, tools_map = create_admin_agent_tools(get_project, save_project, media_storage, alert_adapter)
-
-    result = await tools_map["send_admin_alert"](
-        subject="[Test Alert] Project Created",
-        message="A new project draft was created.",
-    )
-
-    assert result["status"] == "delivered"
-    assert result["message_id"] == "msg-12345"
-    alert_adapter.send_alert.assert_called_once_with(
-        subject="[Test Alert] Project Created",
-        message="A new project draft was created.",
-    )
+def test_profile_cv_blocks_match_public_and_editor_fields():
+    profile = ProfilePatch.model_validate({
+        "experience": [{"period": "2024 - 2026", "company": "Example", "role": "Engineer"}],
+        "education": [{"institution": "Example university", "degree": "M.Sc.", "details": "Coursework"}],
+        "tech_stack": [{"category": "Programming", "items": ["Python"]}],
+    }).model_dump(exclude_unset=True)
+    assert profile["tech_stack"][0]["items"] == ["Python"]
+    with pytest.raises(ValidationError):
+        ProfilePatch.model_validate({"tech_stack": [{"category": "Programming", "skills": ["Python"]}]})

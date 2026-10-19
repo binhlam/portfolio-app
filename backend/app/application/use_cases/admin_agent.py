@@ -1,95 +1,117 @@
-from __future__ import annotations
+"""Bounded model orchestration over a preparation-only MCP gateway."""
 
-import json
 import logging
 import time
-from typing import Any, Callable, Coroutine
 from uuid import uuid4
 
-from app.application.ports.admin_agent import (
-    AdminAgentModelPort,
-    AdminAgentResult,
-    AdminAgentStep,
-    AgentMetricsPort,
-)
-from app.application.ports.document_parser import ParsedDocument
+from app.application.ports.admin_agent import AdminAgentModelPort
+from app.application.ports.admin_workspace import AdminWorkspaceStore
+from app.application.ports.chat import ModelUnavailable
+from app.application.use_cases.admin_workspace import PreparationWorkspace
 
 logger = logging.getLogger("admin.agent")
 
 
 class AdminAgentExecutionError(Exception):
-    def __init__(self, message: str, trace_id: str, steps: list[AdminAgentStep] | None = None):
+    def __init__(self, message, trace_id, proposal=None, code="agent_execution_error"):
         super().__init__(message)
         self.trace_id = trace_id
-        self.steps = steps or []
+        self.proposal = proposal
+        self.code = code
 
 
 class AdminAgentUseCase:
-    """Orchestrates autonomous multi-turn ReAct reasoning, FastMCP tool execution,
-
-    OpenTelemetry GenAI structured JSON logging, and metric recording.
-    """
-
     def __init__(
         self,
         model: AdminAgentModelPort,
-        tool_runner: Callable[[str, dict[str, Any]], Coroutine[Any, Any, dict[str, Any]]],
-        available_tools: list[dict[str, Any]],
-        metrics: AgentMetricsPort | None = None,
-        max_iterations: int = 5,
-    ) -> None:
+        store: AdminWorkspaceStore,
+        gateway_factory,
+        metrics=None,
+        max_iterations=8,
+    ):
         self.model = model
-        self.tool_runner = tool_runner
-        self.available_tools = available_tools
+        self.store = store
+        self.gateway_factory = gateway_factory
         self.metrics = metrics
         self.max_iterations = max_iterations
 
     async def execute(
         self,
-        user_command: str,
-        user_email: str = "admin@portfolio",
-        attached_document: ParsedDocument | None = None,
-    ) -> AdminAgentResult:
-        trace_id = f"agent-trace-{uuid4().hex[:8]}"
-        start_time = time.perf_counter()
-        iterations: list[AdminAgentStep] = []
-        history: list[dict[str, Any]] = []
+        user_command,
+        user_email,
+        conversation_id,
+        proposal_id=None,
+        revision=None,
+        page="/admin",
+        attached_document=None,
+        attachment=None,
+    ):
+        request_id = uuid4().hex
+        start = time.perf_counter()
+        proposal = await self.store.begin(user_email, conversation_id, proposal_id, revision)
+        workspace = PreparationWorkspace(self.store, proposal)
+        if attached_document and attached_document.images:
+            workspace.add_document_images(attached_document.images, proposal["id"])
+        messages = proposal["messages"] + [{"role": "user", "text": user_command}]
+        # Source text and prior transcript are data, not additional tool permissions.
+        import json
 
-        total_prompt_tokens = 0
-        total_completion_tokens = 0
-        final_answer = ""
-        current_step_num = 0
-        draft_preview: dict[str, Any] | None = None
-
-        effective_command = user_command
-        if attached_document is not None and getattr(attached_document, "text_content", None):
-            effective_command = (
-                f"{user_command}\n\n"
-                f"--- Attached Document: {attached_document.filename} ({getattr(attached_document, 'mime_type', 'unknown')}) ---\n"
-                f"{attached_document.text_content}\n"
-                f"--- End of Attached Document ---\n"
-                f"Instructions: Analyze this attached document and execute the requested administrative action. "
-                f"If drafting or updating a portfolio project based on this content, strictly structure the post with: "
-                f"Title, Category ('Academic project' or 'Professional project'), 1-2 sentence Summary, Technologies list, "
-                f"and structured sections: 'What I worked on', 'Project challenges', 'How I addressed them' (with diagram placeholder or embedded CDN image), "
-                f"and 'What we produced' (summary table). Reflect limitations and context accurately."
-            )
-
+        context = {
+            "page": page,
+            "conversation": [{**m, "text": m["text"][:8000]} for m in messages[-20:]],
+            "pending_changes": [
+                {
+                    **{k: v for k, v in op.items() if k != "assets"},
+                    "before": {"revision": op["before"].get("revision")}
+                    if isinstance(op["before"], dict)
+                    else op["before"],
+                    "after": {
+                        k: v
+                        for k, v in op["after"].items()
+                        if k not in {"data_base64", "photo_base64", "body_html", "sections"}
+                    }
+                    if isinstance(op["after"], dict)
+                    else op["after"],
+                }
+                for op in workspace.operations
+            ],
+        }
+        if attached_document:
+            source_text = attached_document.text_content
+            for asset in workspace.document_images.values():
+                source_text = source_text.replace("document-image:" + asset["sha256"], asset["preview_url"])
+            context["attached_source_text"] = source_text
+        if workspace.document_images:
+            context["source_images"] = [{k: v for k, v in asset.items() if k != "data_base64"} for asset in workspace.document_images.values()]
+        if attachment:
+            context["attached_image"] = {
+                k: v
+                for k, v in attachment.items()
+                if k not in {"data_base64", "photo_base64", "body_html", "sections"}
+            }
+        command = json.dumps(context, ensure_ascii=False)
+        history = []
+        steps = []
+        prompt_tokens = 0
+        completion_tokens = 0
         try:
-            for iteration in range(1, self.max_iterations + 1):
-                turn = await self.model.react_step(effective_command, history, self.available_tools)
-                total_prompt_tokens += turn.prompt_tokens
-                total_completion_tokens += turn.completion_tokens
-
+            gateway = self.gateway_factory(workspace, attachment)
+            definitions = await gateway.discover()
+            tools = [
+                {"name": d.name, "description": d.description, "parameters": d.input_schema}
+                for d in definitions
+            ]
+            final = None
+            for _ in range(self.max_iterations):
+                turn = await self.model.react_step(command, history, tools)
+                prompt_tokens += turn.prompt_tokens
+                completion_tokens += turn.completion_tokens
                 if not turn.calls:
-                    # Final synthesis reached
-                    final_answer = turn.text or turn.thought or "Execution completed successfully."
+                    final = turn.text or "Review the prepared result before approving."
                     break
-
                 history.append(
                     {
                         "role": "model",
-                        "thought": turn.thought,
                         "calls": [
                             {"id": c.id, "name": c.name, "arguments": c.arguments}
                             for c in turn.calls
@@ -97,152 +119,136 @@ class AdminAgentUseCase:
                         "raw_state": turn.raw_state,
                     }
                 )
-
                 for call in turn.calls:
-                    current_step_num += 1
-                    t0 = time.perf_counter()
+                    before = time.perf_counter()
                     try:
-                        tool_result = await self.tool_runner(call.name, call.arguments)
-                        dur_ms = int((time.perf_counter() - t0) * 1000)
-                        step = AdminAgentStep(
-                            step=current_step_num,
-                            thought=turn.thought or f"Executing tool {call.name}",
-                            tool_call=call,
-                            tool_result=tool_result,
-                            duration_ms=dur_ms,
-                        )
-                        iterations.append(step)
+                        result = await gateway.call(call.name, call.arguments)
+                    except Exception:
                         if self.metrics:
-                            self.metrics.record_tool_call(call.name, "success")
-                        if isinstance(tool_result, dict) and (tool_result.get("is_draft") or tool_result.get("status") == "created"):
-                            draft_preview = tool_result
-
-                        history.append(
-                            {
-                                "role": "tool",
-                                "name": call.name,
-                                "call_id": call.id,
-                                "result": tool_result,
-                            }
+                            known = (
+                                call.name
+                                if any(d.name == call.name for d in definitions)
+                                else "unknown"
+                            )
+                            self.metrics.record_tool_call(known, "failure")
+                        # A failed tool cancels this refinement, retaining the previously reviewed revision.
+                        raise ValueError(
+                            "An admin operation could not be prepared. Check the requested fields and try again."
                         )
-
-                    except Exception as exc:
-                        dur_ms = int((time.perf_counter() - t0) * 1000)
-                        step = AdminAgentStep(
-                            step=current_step_num,
-                            thought=turn.thought or f"Attempting tool {call.name}",
-                            tool_call=call,
-                            tool_result=None,
-                            duration_ms=dur_ms,
-                            error_message=str(exc),
-                        )
-                        iterations.append(step)
-                        if self.metrics:
-                            self.metrics.record_tool_call(call.name, "failure")
-                        raise
-
-            if not final_answer and iterations:
-                final_answer = "All administrative operations were successfully executed."
-
-            total_latency_ms = int((time.perf_counter() - start_time) * 1000)
-
-            # Emit OpenTelemetry GenAI structured JSON log
-            self._emit_otel_log(
-                trace_id=trace_id,
-                user_email=user_email,
-                user_command=user_command,
-                prompt_tokens=total_prompt_tokens,
-                completion_tokens=total_completion_tokens,
-                iterations=iterations,
-                total_latency_ms=total_latency_ms,
-                status="success",
+                    history.append(
+                        {"role": "tool", "name": call.name, "call_id": call.id, "result": result}
+                    )
+                    steps.append(
+                        {
+                            "tool": call.name,
+                            "status": "prepared"
+                            if call.name
+                            not in {"read_admin_page", "get_project", "navigate_admin_page"}
+                            else "read",
+                            "duration_ms": int((time.perf_counter() - before) * 1000),
+                        }
+                    )
+                    if self.metrics:
+                        self.metrics.record_tool_call(call.name, "success")
+            if final is None:
+                raise ValueError(
+                    "The agent reached its step limit. Please split the request into smaller changes."
+                )
+            if workspace.operations:
+                final += "\n\nThe draft is ready for review. Live data has not changed."
+            messages.append({"role": "assistant", "text": final})
+            reviewed = await self.store.finish(user_email, proposal, workspace.operations, messages)
+            logger.info(
+                "admin_prepare request_id=%s proposal=%s revision=%s tools=%d status=success",
+                request_id,
+                reviewed["id"],
+                reviewed["revision"],
+                len(steps),
             )
-
             if self.metrics:
                 self.metrics.record_command("success")
-                self.metrics.record_tokens(total_prompt_tokens, total_completion_tokens)
-                self.metrics.record_latency(total_latency_ms / 1000.0, "success")
-
-            return AdminAgentResult(
-                trace_id=trace_id,
-                answer=final_answer,
-                iterations=iterations,
-                total_latency_ms=total_latency_ms,
-                prompt_tokens=total_prompt_tokens,
-                completion_tokens=total_completion_tokens,
-                status="success",
-                draft_preview=draft_preview,
-            )
-
+                self.metrics.record_tokens(prompt_tokens, completion_tokens)
+                self.metrics.record_latency(time.perf_counter() - start, "success")
+            return {
+                "trace_id": request_id,
+                "answer": final,
+                "status": "prepared" if workspace.operations else "read",
+                "proposal": reviewed,
+                "navigate_to": workspace.navigation,
+                "steps": steps,
+            }
         except Exception as exc:
-            total_latency_ms = int((time.perf_counter() - start_time) * 1000)
-            self._emit_otel_log(
-                trace_id=trace_id,
-                user_email=user_email,
-                user_command=user_command,
-                prompt_tokens=total_prompt_tokens,
-                completion_tokens=total_completion_tokens,
-                iterations=iterations,
-                total_latency_ms=total_latency_ms,
-                status="error",
-                error_message=str(exc),
+            code = exc.code if isinstance(exc, ModelUnavailable) else "preparation_failed"
+            message = (
+                str(exc)
+                if isinstance(exc, (ModelUnavailable, ValueError))
+                else "The draft could not be prepared. Try again."
             )
-
+            messages.append(
+                {
+                    "role": "assistant",
+                    "text": "Preparation failed. The previous draft is preserved.",
+                }
+            )
+            reviewed = await self.store.finish(
+                user_email, proposal, proposal["operations"], messages, error=True
+            )
+            logger.warning(
+                "admin_prepare request_id=%s proposal=%s status=%s",
+                request_id,
+                proposal["id"],
+                code,
+            )
             if self.metrics:
                 self.metrics.record_command("failure")
-                self.metrics.record_tokens(total_prompt_tokens, total_completion_tokens)
-                self.metrics.record_latency(total_latency_ms / 1000.0, "failure")
+                self.metrics.record_latency(time.perf_counter() - start, "failure")
+            raise AdminAgentExecutionError(message, request_id, reviewed, code) from exc
 
-            raise AdminAgentExecutionError(str(exc), trace_id=trace_id, steps=iterations) from exc
-
-    def _emit_otel_log(
-        self,
-        trace_id: str,
-        user_email: str,
-        user_command: str,
-        prompt_tokens: int,
-        completion_tokens: int,
-        iterations: list[AdminAgentStep],
-        total_latency_ms: int,
-        status: str,
-        error_message: str | None = None,
-    ) -> None:
-        payload = {
-            "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-            "event": "admin_agent_execution",
-            "trace_id": trace_id,
-            "user_email": user_email,
-            "raw_user_command": user_command,
-            "gen_ai": {
-                "system": "gemini",
-                "request.model": "gemini-flash",
-                "usage.prompt_tokens": prompt_tokens,
-                "usage.completion_tokens": completion_tokens,
-                "usage.total_tokens": prompt_tokens + completion_tokens,
-            },
-            "iterations": [
-                {
-                    "step": s.step,
-                    "thought": s.thought,
-                    "tool_call": {
-                        "id": s.tool_call.id,
-                        "name": s.tool_call.name,
-                        "arguments": s.tool_call.arguments,
-                    }
-                    if s.tool_call
-                    else None,
-                    "tool_result": s.tool_result,
-                    "duration_ms": s.duration_ms,
-                    "error_message": s.error_message,
+    async def revise(
+        self, owner, proposal_id, conversation_id, revision, resource, target, changes
+    ):
+        proposal = await self.store.begin(owner, conversation_id, proposal_id, revision)
+        workspace = PreparationWorkspace(self.store, proposal)
+        gateway = self.gateway_factory(workspace, None)
+        try:
+            if resource == "project":
+                name = "update_project"
+                args = {"project_id": target, "changes": changes}
+            elif resource == "profile":
+                name = "update_account_profile"
+                args = {"changes": changes}
+            elif resource == "dashboard":
+                current = await workspace.read("dashboard", target)
+                name = "update_dashboard"
+                args = {
+                    "dashboard_id": target,
+                    "dashboard": {
+                        k: v
+                        for k, v in {**current, **changes}.items()
+                        if k not in {"id", "revision"}
+                    },
                 }
-                for s in iterations
-            ],
-            "total_latency_ms": total_latency_ms,
-            "status": status,
-        }
-        if error_message:
-            payload["error"] = error_message
-
-        line = json.dumps(payload)
-        print(line, flush=True)
-        logger.info(line)
+            else:
+                raise ValueError("Revise this operation through the conversation.")
+            await gateway.call(name, args)
+            return await self.store.finish(
+                owner,
+                proposal,
+                workspace.operations,
+                proposal["messages"]
+                + [
+                    {
+                        "role": "assistant",
+                        "text": "Draft fields updated. Review this revision before approving.",
+                    }
+                ],
+            )
+        except Exception as exc:
+            reviewed = await self.store.finish(
+                owner, proposal, proposal["operations"], proposal["messages"], error=True
+            )
+            raise AdminAgentExecutionError(
+                "Draft fields could not be updated. Check the values and try again.",
+                uuid4().hex,
+                reviewed,
+            ) from exc

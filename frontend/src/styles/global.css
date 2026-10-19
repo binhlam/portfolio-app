@@ -1158,3 +1158,27 @@ html, body {
 .about-page .about-introduction p:last-child { margin-bottom: 0; }
 .about-page .timeline-item { margin-bottom: 20px; }
 .about-page .about-skills { margin-top: 28px; }
+
+/* Supported article embeds share the draft/public sizing contract. */
+.article-body iframe, .admin-draft-result iframe {
+  width: 100%;
+  min-height: 320px;
+  border: 0;
+}
+
+/* Imported article tables need the same readable spacing as draft previews. */
+.article-body table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  margin: 24px 0;
+  font-size: 0.95em;
+}
+.article-body th, .article-body td {
+  padding: 10px 16px;
+  border: 1px solid var(--rule);
+  text-align: left;
+  vertical-align: top;
+}
+.article-body th { background: var(--paper, #f7f8f6); }

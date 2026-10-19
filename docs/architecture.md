@@ -20,7 +20,7 @@ flowchart TB
 
 The domain and application layers import only the standard library and inner project layers. An AST-based architecture test enforces that direction. SQLAlchemy records are separate from the domain entity. HTTP and MCP reuse the same `GetProject` instance. Each persistence operation opens and closes its own asynchronous session.
 
-## One real question
+## Historical single-project question flow
 
 ```mermaid
 sequenceDiagram
@@ -54,9 +54,37 @@ The Gemini adapter disables SDK automatic function execution so the application 
 
 The trace includes public tool data, not credentials, raw provider errors, hidden model reasoning, or private CV files. It is created from executed operations; mocked traces exist only in tests. Elapsed times are cumulative from the start of a chat request.
 
+## Current admin preparation and approval
+
+The [admin workspace contract](admin-review-workspace.md) is the current design for admin capabilities. The older single-project sequence above describes the original public-assistant milestone; the public tool inventory now also includes profile/search/skill evidence as documented in MCP knowledge notes.
+
+```mermaid
+sequenceDiagram
+    actor Admin
+    participant UI as Review workspace and chat
+    participant Agent as Preparation use case
+    participant MCP as Private FastMCP tools
+    participant Store as PostgreSQL proposal store
+    participant Effects as Approved effect dispatcher
+    Admin->>UI: Request or refine an edit
+    UI->>Agent: Command and proposal revision
+    Agent->>MCP: Read and prepare candidate
+    MCP-->>Agent: Candidate result, no live write
+    Agent->>Store: Save private proposal revision
+    Agent-->>UI: Render draft
+    Admin->>UI: Approve exact revision
+    UI->>Store: Authenticated revision, digest and idempotency key
+    Store->>Store: Validate snapshots, atomically apply content and queue effects
+    Store->>Effects: Dispatch approved queued effects
+    Effects-->>UI: Recorded result or uncertain outcome
+    UI->>UI: Refresh affected views
+```
+
+The application layer depends on the proposal store port. The PostgreSQL adapter owns locking and transactions; the HTTP adapter authenticates human decisions. The model receives preparation tools only. Session and proposal state are shared across workers, and external AWS work is outside content transactions.
+
 ## Runtime boundaries
 
-- The PostgreSQL application role has SELECT privileges, separate from the migration/seed owner.
+- The runtime role requires only the named-table privileges described by `backend/scripts/grant_runtime_access.py`; migration/seed ownership remains separate. The public retrieval tools remain read-only.
 - Routes return structured errors for missing records, invalid input, unavailable database, missing key, quota, provider failure, and timeouts.
 - Chat answers come from a generative model. The prompt and bounded retrieval reduce unsupported claims but do not constitute proof of factual correctness; review the answer against the visible project source.
 - Browsing never invokes Gemini. No model is self-hosted.

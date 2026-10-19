@@ -1,276 +1,470 @@
-import { useState } from 'react';
-import { Card, Button, Tag, Space, Tabs, Typography, Popconfirm } from 'antd';
-import {
-  CheckCircleOutlined,
-  CloseCircleOutlined,
-  EyeOutlined,
-  CodeOutlined,
-  InfoCircleOutlined,
-  FileTextOutlined,
-  ApartmentOutlined,
-} from '@ant-design/icons';
+import { useEffect, useState } from "react";
+import type { CSSProperties } from "react";
+import { useResizableAdminChat, useAdminViewportHeight } from "./ResizableAdminChat";
+import { Alert, Button, Input, Modal, Select, Tag } from "antd";
+import { sanitizeArticleHtml } from "../../shared/api/articleHtml";
+import { AdminCopilotPane } from "./AdminCopilotPane";
+import { DashboardCanvas, type Dashboard } from "./AdminDashboard";
+import type { AdminAgentState, Operation } from "./adminAgentState";
 
-const { Title, Paragraph, Text } = Typography;
-
-export interface ProjectDraftPreview {
-  project_id: string;
-  title: string;
-  project_type?: string;
-  category?: string;
-  summary?: string;
-  body_html?: string;
-  technologies?: string[];
-  is_draft?: boolean;
+function comparableJson(value: unknown) {
+  return JSON.stringify(value, (_key, item) =>
+    item && typeof item === "object" && !Array.isArray(item)
+      ? Object.fromEntries(Object.keys(item).sort().map((key) => [key, item[key]]))
+      : item,
+  );
 }
 
-interface AdminProjectWizardProps {
-  draft: ProjectDraftPreview;
-  onApprove: (projectId: string) => Promise<void>;
-  onReject: () => void;
-  saving?: boolean;
-}
-
-export function AdminProjectWizard({
-  draft,
-  onApprove,
-  onReject,
-  saving = false,
-}: AdminProjectWizardProps) {
-  const [activeTab, setActiveTab] = useState<'preview' | 'metadata' | 'source'>('preview');
-
-  const category = draft.project_type || draft.category || 'Academic project';
-  const technologies = draft.technologies || [];
-
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', gap: 16 }}>
-      {/* Action Header matching Image 2 */}
-      <Card
-        size="small"
-        style={{
-          borderRadius: 12,
-          boxShadow: '0 2px 8px rgba(0,0,0,0.06)',
-          border: '1px solid #e5e7eb',
-        }}
-        styles={{
-          body: {
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: 12,
-            padding: '12px 20px',
-          },
-        }}
-      >
-        <Space size="middle" align="center">
+function DraftResult({ operation }: { operation: Operation }) {
+  const after = operation.after;
+  const [stats, setStats] = useState<any>(null);
+  useEffect(() => {
+    if (operation.resource !== "dashboard" || !after) return;
+    let alive = true;
+    fetch(
+      "/api/analytics/stats" +
+        (after.path_filter
+          ? "?path=" + encodeURIComponent(after.path_filter)
+          : ""),
+    )
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (alive) setStats(d);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [operation]);
+  if (!after)
+    return (
+      <Alert
+        type="warning"
+        title={`Delete dashboard “${operation.before?.title || operation.target}”`}
+        description="The dashboard definition will be removed. Analytics history will be kept."
+      />
+    );
+  if (operation.resource === "project")
+    return (
+      <article className="admin-draft-article">
+        <div className="admin-draft-labels">
+          <Tag>{after.project_type}</Tag>
+          <Tag color={after.archive ? "default" : "green"}>
+            {after.archive ? "Archived" : "Active"}
+          </Tag>
+          <Tag>{after.status}</Tag>
+        </div>
+        <p className="eyebrow">
+          {after.year} · {after.context}
+        </p>
+        <h1>{after.title}</h1>
+        <p className="case-summary">{after.summary}</p>
+        <p>{after.technologies?.join(" · ")}</p>
+        {after.body_html ? (
           <div
-            style={{
-              width: 36,
-              height: 36,
-              borderRadius: 8,
-              background: '#1677ff',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: '#fff',
-              fontSize: 18,
+            dangerouslySetInnerHTML={{
+              __html: sanitizeArticleHtml(after.body_html),
             }}
-          >
-            <ApartmentOutlined />
-          </div>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Title level={5} style={{ margin: 0, fontWeight: 700 }}>
-                {draft.title || 'Untitled Draft Project'}
-              </Title>
-              <Tag color="orange" style={{ borderRadius: 12, fontWeight: 600 }}>
-                Status: Inactive Draft
-              </Tag>
-            </div>
-            <Text type="secondary" style={{ fontSize: 12 }}>
-              ID: <code>{draft.project_id}</code> · Category: <b>{category}</b>
-            </Text>
-          </div>
-        </Space>
-
-        <Space size="small">
-          <Button
-            type="primary"
-            icon={<CheckCircleOutlined />}
-            loading={saving}
-            onClick={() => void onApprove(draft.project_id)}
-            style={{
-              background: '#1a8917',
-              borderColor: '#1a8917',
-              fontWeight: 600,
-              borderRadius: 8,
-              height: 36,
-            }}
-          >
-            Approve & Publish
-          </Button>
-
-          <Popconfirm
-            title="Discard this draft?"
-            description="Are you sure you want to discard this project draft?"
-            onConfirm={onReject}
-            okText="Yes, Discard"
-            cancelText="Keep Editing"
-          >
-            <Button
-              danger
-              icon={<CloseCircleOutlined />}
-              disabled={saving}
-              style={{ borderRadius: 8, height: 36 }}
-            >
-              Discard
-            </Button>
-          </Popconfirm>
-
-          <Button onClick={onReject} style={{ borderRadius: 8, height: 36 }}>
-            Close Canvas
-          </Button>
-        </Space>
-      </Card>
-
-      {/* Main Review Canvas */}
-      <Card
-        style={{
-          flex: 1,
-          borderRadius: 12,
-          boxShadow: '0 2px 8px rgba(0,0,0,0.06)',
-          border: '1px solid #e5e7eb',
-          overflow: 'hidden',
-          display: 'flex',
-          flexDirection: 'column',
-        }}
-        styles={{ body: { flex: 1, overflowY: 'auto', padding: 24 } }}
-      >
-        <Tabs
-          activeKey={activeTab}
-          onChange={(k) => setActiveTab(k as any)}
-          style={{ marginBottom: 16 }}
-          items={[
-            {
-              key: 'preview',
-              label: (
-                <span>
-                  <EyeOutlined /> Article Preview
-                </span>
-              ),
-            },
-            {
-              key: 'metadata',
-              label: (
-                <span>
-                  <InfoCircleOutlined /> Project Metadata
-                </span>
-              ),
-            },
-            {
-              key: 'source',
-              label: (
-                <span>
-                  <CodeOutlined /> Raw HTML
-                </span>
-              ),
-            },
-          ]}
-        />
-
-        {activeTab === 'preview' && (
-          <div style={{ maxWidth: 860, margin: '0 auto', width: '100%' }}>
-            <div style={{ marginBottom: 20 }}>
-              <Tag color="blue" style={{ borderRadius: 4, textTransform: 'uppercase', fontWeight: 600 }}>
-                {category}
-              </Tag>
-              <h1 style={{ fontSize: '28px', fontWeight: 800, margin: '12px 0 8px 0', lineHeight: 1.25 }}>
-                {draft.title}
-              </h1>
-              {draft.summary && (
-                <Paragraph style={{ fontSize: 16, color: '#4b5563', lineHeight: 1.6, fontStyle: 'italic' }}>
-                  {draft.summary}
-                </Paragraph>
-              )}
-              {technologies.length > 0 && (
-                <div style={{ marginTop: 12 }}>
-                  <Space wrap size={[6, 6]}>
-                    {technologies.map((tech) => (
-                      <Tag key={tech} color="default" style={{ borderRadius: 12, fontSize: 12 }}>
-                        {tech}
-                      </Tag>
-                    ))}
-                  </Space>
-                </div>
-              )}
-            </div>
-
-            <hr style={{ border: 'none', borderTop: '1px solid #e5e7eb', margin: '24px 0' }} />
-
-            {draft.body_html ? (
-              <div
-                className="article-body"
-                dangerouslySetInnerHTML={{ __html: draft.body_html }}
-                style={{ fontSize: 15, lineHeight: 1.7 }}
-              />
-            ) : (
-              <div style={{ textAlign: 'center', padding: '40px 0', color: '#9ca3af' }}>
-                <FileTextOutlined style={{ fontSize: 36, marginBottom: 8 }} />
-                <p>No article body HTML generated yet. Ask the Copilot to write the body sections.</p>
+          />
+        ) : (
+          after.sections?.map((s: any, i: number) => (
+            <section key={i}>
+              <h2>{s.heading}</h2>
+              {s.paragraphs.map((p: string, j: number) => (
+                <p key={j}>{p}</p>
+              ))}
+            </section>
+          ))
+        )}
+      </article>
+    );
+  if (operation.resource === "dashboard")
+    return <DashboardCanvas dashboard={after as Dashboard} stats={stats} />;
+  if (operation.resource === "profile")
+    return (
+      <article className="admin-profile-preview">
+        {after.photo_base64 && <img src={after.photo_base64} alt="Profile" />}
+        <h1>{after.name}</h1>
+        <p className="case-summary">{after.title}</p>
+        {after.body?.map((p: string, i: number) => (
+          <p key={i}>{p}</p>
+        ))}
+        <dl>
+          {["email", "phone", "linkedin", "github", "resume_url"]
+            .filter((k) => after[k])
+            .map((k) => (
+              <div key={k}>
+                <dt>{k.replace("_", " ")}</dt>
+                <dd>{after[k]}</dd>
               </div>
+            ))}
+        </dl>
+        {["experience", "education", "tech_stack"].map((k) => (
+          <section key={k}>
+            <h2>{k.replace("_", " ")}</h2>
+            {after[k]?.map((item: any, i: number) => (
+              <div className="admin-profile-entry" key={i}>
+                {Object.entries(item).map(([key, v]) => (
+                  <p key={key}>
+                    <strong>{key}: </strong>
+                    {Array.isArray(v) ? v.join(", ") : String(v ?? "")}
+                  </p>
+                ))}
+              </div>
+            ))}
+          </section>
+        ))}
+      </article>
+    );
+  if (operation.resource === "project_order")
+    return (
+      <section>
+        <h2>Proposed project order</h2>
+        <p>
+          {operation.target} · archived positions are preserved when hidden.
+        </p>
+        <ol>
+          {after.ids?.map((id: string, i: number) => (
+            <li key={id}>{after.titles?.[i] || id}</li>
+          ))}
+        </ol>
+      </section>
+    );
+  if (operation.resource === "notification")
+    return (
+      <article>
+        <Tag>SNS notification preview</Tag>
+        <h2>{after.subject}</h2>
+        <p className="admin-preserve-lines">{after.message}</p>
+      </article>
+    );
+  if (operation.resource === "media")
+    return (
+      <figure>
+        <img
+          className="admin-media-preview"
+          src={`data:${after.mime_type};base64,${after.data_base64}`}
+          alt={after.filename}
+        />
+        <figcaption>{after.filename} · image preview</figcaption>
+      </figure>
+    );
+  return null;
+}
+
+function DraftFields({
+  operation,
+  agent,
+  onDirty,
+}: {
+  operation: Operation;
+  agent: AdminAgentState;
+  onDirty: (dirty: boolean) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [fields, setFields] = useState<Record<string, string>>({});
+  const names =
+    operation.resource === "project"
+      ? ["title", "summary", "year", "context", "status"]
+      : operation.resource === "profile"
+        ? ["name", "title", "email", "phone"]
+        : operation.resource === "dashboard"
+          ? ["title", "description"]
+          : [];
+  useEffect(() => {
+    setEditing(false);
+    onDirty(false);
+  }, [agent.proposal?.revision, operation.target]);
+  const changed = Object.keys(operation.after || {}).filter(
+    (k) =>
+      !["id", "revision", "data_base64"].includes(k) &&
+      comparableJson(operation.before?.[k]) !==
+        comparableJson(operation.after?.[k]),
+  );
+  return (
+    <aside className="admin-draft-details">
+      <h3>Review details</h3>
+      <p>
+        <strong>
+          {!operation.after ? "Delete" : operation.before ? "Update" : "Create"}{" "}
+          {operation.resource.replace("_", " ")}
+        </strong>
+      </p>
+      <p>{operation.target}</p>
+      {operation.after && <p>Changed fields</p>}
+      <div className="admin-field-tags">
+        {changed.map((k) => (
+          <Tag key={k}>{k.replaceAll("_", " ")}</Tag>
+        ))}
+      </div>
+      {!editing && operation.after && names.length > 0 && (
+        <Button
+          onClick={() => {
+            setFields(
+              Object.fromEntries(
+                names.map((k) => [k, operation.after?.[k] || ""]),
+              ),
+            );
+            setEditing(true);
+            onDirty(true);
+          }}
+        >
+          Edit draft fields
+        </Button>
+      )}
+      {editing && (
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const changes = Object.fromEntries(
+              names
+                .filter((k) => fields[k] !== String(operation.after?.[k] || ""))
+                .map((k) => [k, fields[k]]),
+            );
+            if (
+              !Object.keys(changes).length ||
+              (await agent.edit(operation, changes))
+            ) {
+              setEditing(false);
+              onDirty(false);
+            }
+          }}
+        >
+          {names.map((k) => (
+            <label key={k}>
+              {k.replace("_", " ")}
+              {k === "status" ? (
+                <Select
+                  aria-label="Draft status"
+                  value={fields[k]}
+                  onChange={(v) => setFields((f) => ({ ...f, [k]: v }))}
+                  options={[
+                    { value: "draft", label: "Draft" },
+                    { value: "published", label: "Published" },
+                  ]}
+                />
+              ) : (
+                <Input.TextArea
+                  aria-label={`Draft ${k}`}
+                  value={fields[k]}
+                  onChange={(e) =>
+                    setFields((f) => ({ ...f, [k]: e.target.value }))
+                  }
+                  autoSize={{ minRows: 1, maxRows: 4 }}
+                />
+              )}
+            </label>
+          ))}
+          <Button type="primary" htmlType="submit" disabled={agent.busy}>
+            Update draft
+          </Button>
+          <Button
+            disabled={agent.busy}
+            onClick={() => {
+              setEditing(false);
+              onDirty(false);
+            }}
+          >
+            Cancel edits
+          </Button>
+        </form>
+      )}
+      <p className="admin-review-help">
+        Keep chatting to refine the result. Approve saves this revision. Reject
+        leaves live data unchanged.
+      </p>
+    </aside>
+  );
+}
+
+export function AdminProjectWizard({ agent }: { agent: AdminAgentState }) {
+  const [index, setIndex] = useState(0);
+  const [mobileView, setMobileView] = useState('preview');
+  const split = useResizableAdminChat('portfolio-admin-wizard-chat-width', () => 440);
+  const viewportHeight = useAdminViewportHeight();
+  useEffect(() => { setMobileView('preview'); }, [agent.proposal?.id]);
+  const [dirty, setDirty] = useState(false);
+  const proposal = agent.proposal;
+  useEffect(() => {
+    setIndex((i) =>
+      Math.min(i, Math.max(0, (proposal?.operations.length || 1) - 1)),
+    );
+    setDirty(false);
+  }, [proposal?.revision]);
+  useEffect(() => { if (proposal?.status !== 'pending') setMobileView(view => view === 'details' ? 'preview' : view); }, [proposal?.status]);
+  if (!proposal) return null;
+  const operation = proposal.operations[index];
+  const pending = proposal.status === "pending";
+  return (
+    <Modal
+      open={agent.wizardOpen}
+      onCancel={() => {
+        if (!agent.busy && !dirty) agent.setWizardOpen(false);
+      }}
+      footer={null}
+      closable={false}
+      width="calc(100vw - 32px)"
+      className="admin-review-modal"
+      style={{ top: 16, maxWidth: 1840 }}
+      maskClosable={false}
+      title={<span className="sr-only">Review draft</span>}
+      styles={{ header: { margin: 0, padding: 0, height: 0 } }}
+      destroyOnHidden={false}
+    >
+      <div ref={split.containerRef} className="admin-review-workspace" aria-label="Review admin draft"
+        data-mobile-view={mobileView}
+        style={{ ...split.style, '--admin-viewport-height': `${viewportHeight}px` } as CSSProperties}>
+          <header className="admin-review-header">
+            <div>
+              <span className="admin-review-eyebrow">ADMIN WORKSPACE</span>
+              <h2 id="admin-review-heading">
+                {proposal.status === "applied"
+                  ? "Changes saved"
+                  : proposal.status === "rejected"
+                    ? "Draft rejected"
+                    : proposal.status === "applying"
+                      ? "Uploading approved images"
+                      : proposal.status === "apply_failed"
+                        ? "Image upload needs attention"
+                        : "Review draft"}
+              </h2>
+            </div>
+            <div className="admin-review-buttons">
+              <Tag>
+                Revision {proposal.revision} · {proposal.status}
+              </Tag>
+              {pending ? (
+                <>
+                  <Button
+                    danger
+                    disabled={agent.busy || dirty}
+                    onClick={() => void agent.decide(false)}
+                  >
+                    Reject
+                  </Button>
+                  <Button
+                    type="primary"
+                    disabled={agent.busy || dirty}
+                    onClick={() => void agent.decide(true)}
+                  >
+                    Approve changes
+                  </Button>
+                </>
+              ) : ["applied", "rejected", "expired", "apply_failed"].includes(
+                  proposal.status,
+                ) ? (
+                <Button onClick={agent.newDraft}>Done</Button>
+              ) : (
+                <Button onClick={() => void agent.refresh()}>
+                  Refresh status
+                </Button>
+              )}
+              <Button
+                aria-label="Close review"
+                disabled={agent.busy || dirty}
+                onClick={() => agent.setWizardOpen(false)}
+              >
+                Close
+              </Button>
+            </div>
+          </header>
+          <nav className="admin-review-mobile-views" aria-label="Review workspace view">
+            {[['preview', 'Draft'], ['details', 'Details'], ['chat', 'Chat']].map(([view, label]) =>
+              <Button key={view} aria-pressed={mobileView === view} disabled={(dirty && view !== 'details') || (view === 'details' && (!operation || !pending))}
+                type={mobileView === view ? 'primary' : 'default'} onClick={() => setMobileView(view)}>{label}</Button>)}
+          </nav>
+        <section className="admin-review-main">
+          {dirty && (
+            <Alert
+              type="info"
+              title="Update or cancel your field edits before approving or continuing in chat."
+            />
+          )}
+          {!!operation?.assets?.length && pending && <Alert type="info" title={`${operation.assets.length} embedded image(s) will upload after approval. The article is saved only after every image upload succeeds.`} />}
+          {proposal.effects?.some((e) => e.resource === "document_post" && ["failed", "unknown"].includes(e.status)) && <Button disabled={agent.busy} onClick={() => void agent.completeEffects()}>Retry approved image upload</Button>}
+          {proposal.effects?.some((e) => e.status === "queued") && (
+            <Button
+              disabled={agent.busy}
+              onClick={() => void agent.completeEffects()}
+            >
+              Complete queued approved operations
+            </Button>
+          )}
+          {proposal.effects?.map((effect) => (
+            <Alert
+              key={effect.id}
+              type={
+                ["uploaded", "published"].includes(effect.status)
+                  ? "success"
+                  : "warning"
+              }
+              title={`${effect.resource}: ${effect.status}`}
+              description={
+                <>
+                  {effect.result.message}
+                  {effect.result.assets?.map((asset, i) => <a key={asset.sha256} href={asset.url} target="_blank" rel="noreferrer">Open image {i + 1}</a>)}
+                  {effect.result.url && (
+                    <a
+                      href={effect.result.url}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Open uploaded asset
+                    </a>
+                  )}
+                </>
+              }
+            />
+          ))}
+          {proposal.operations.length > 1 && (
+            <div
+              className="admin-operation-tabs"
+              role="tablist"
+              aria-label="Proposed changes"
+            >
+              {proposal.operations.map((op, i) => (
+                <Button
+                  key={op.resource + op.target}
+                  role="tab"
+                  aria-selected={index === i}
+                  disabled={dirty}
+                  type={index === i ? "primary" : "default"}
+                  onClick={() => setIndex(i)}
+                >
+                  {op.after?.title || op.after?.name || op.after?.subject || op.after?.filename || op.before?.title || (op.resource === "project_order" ? "Project order" : op.target)}
+                </Button>
+              ))}
+            </div>
+          )}
+          <div className="admin-review-canvas">
+            <div className="admin-draft-result">
+              {operation ? (
+                <DraftResult operation={operation} />
+              ) : (
+                <p>
+                  No proposed changes. Continue the conversation to prepare a
+                  draft.
+                </p>
+              )}
+            </div>
+            {operation && pending && (
+              <DraftFields
+                operation={operation}
+                agent={agent}
+                onDirty={setDirty}
+              />
             )}
           </div>
-        )}
-
-        {activeTab === 'metadata' && (
-          <div style={{ maxWidth: 640 }}>
-            <Title level={5}>Project Metadata Specifications</Title>
-            <div style={{ display: 'grid', gridTemplateColumns: '140px 1fr', rowGap: 14, fontSize: 14 }}>
-              <Text strong>Slug Identifier:</Text>
-              <Text code>{draft.project_id}</Text>
-
-              <Text strong>Category:</Text>
-              <Text>{category}</Text>
-
-              <Text strong>Summary:</Text>
-              <Paragraph style={{ margin: 0 }}>{draft.summary || 'None provided'}</Paragraph>
-
-              <Text strong>Technologies:</Text>
-              <div>
-                <Space wrap>
-                  {technologies.map((t) => (
-                    <Tag key={t}>{t}</Tag>
-                  ))}
-                </Space>
-              </div>
-
-              <Text strong>Status:</Text>
-              <Tag color="orange">Inactive Draft (Pending Admin Approval)</Tag>
-            </div>
-          </div>
-        )}
-
-        {activeTab === 'source' && (
-          <div>
-            <Title level={5}>Generated HTML Markup</Title>
-            <pre
-              style={{
-                background: '#f8fafc',
-                padding: 16,
-                borderRadius: 8,
-                border: '1px solid #e2e8f0',
-                fontSize: 13,
-                maxHeight: 500,
-                overflow: 'auto',
-                whiteSpace: 'pre-wrap',
-                wordBreak: 'break-word',
-              }}
-            >
-              {draft.body_html || '<!-- Empty body HTML -->'}
-            </pre>
-          </div>
-        )}
-      </Card>
-    </div>
+        </section>
+        <div className="admin-chat-resizer admin-review-resizer" {...split.handle} aria-controls="wizard-agent-chat"><span /></div>
+        <div className="admin-review-chat" id="wizard-agent-chat">
+          <AdminCopilotPane
+            agent={agent}
+            disabled={dirty}
+            inWizard
+          />
+        </div>
+      </div>
+    </Modal>
   );
 }

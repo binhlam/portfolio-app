@@ -17,7 +17,9 @@ export function AdminProjectEditor({ onProjectSaved }: { onProjectSaved?: (proje
   const [form] = Form.useForm();
   
   const [bodyHtml, setBodyHtml] = useState('');
-  const [articleData, setArticleData] = useState({ contributions: [], sections: [], evidence: [], limitations: [] });
+  const [articleData, setArticleData] = useState<{revision:number;contributions:string[];sections:Project["sections"];evidence:Project["evidence"];limitations:string[]}>({ revision:0,contributions: [], sections: [], evidence: [], limitations: [] });
+  const [refresh,setRefresh]=useState(0);
+  useEffect(()=>{const handler=()=>setRefresh(v=>v+1);window.addEventListener('portfolio:projects-updated',handler);return()=>window.removeEventListener('portfolio:projects-updated',handler);},[]);
   const [thumbnailUrl, setThumbnailUrl] = useState('');
   const [isVideoModalOpen, setIsVideoModalOpen] = useState(false);
   const [videoUrl, setVideoUrl] = useState('');
@@ -50,12 +52,12 @@ export function AdminProjectEditor({ onProjectSaved }: { onProjectSaved?: (proje
             }
           }
           
-          setArticleData({ contributions: data.contributions || [], sections: data.sections || [], evidence: data.evidence || [], limitations: data.limitations || [] });
+          setArticleData({ revision: data.revision, contributions: data.contributions || [], sections: data.sections || [], evidence: data.evidence || [], limitations: data.limitations || [] });
           setBodyHtml(html);
           setThumbnailUrl(data.thumbnail || '');
         });
     }
-  }, [id, isNew, form]);
+  }, [id, isNew, form,refresh]);
 
   const imageHandler = () => {
     const input = document.createElement('input');
@@ -181,7 +183,7 @@ export function AdminProjectEditor({ onProjectSaved }: { onProjectSaved?: (proje
       const res = await fetch(`/api/projects/${payload.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
+        body: JSON.stringify({...payload, revision: articleData.revision})
       });
       if (!res.ok) {
         const errorData = await res.json().catch(() => ({}));
@@ -214,7 +216,7 @@ export function AdminProjectEditor({ onProjectSaved }: { onProjectSaved?: (proje
   };
 
   return (
-    <Card title={isNew ? "Create New Post" : "Edit Post"} style={{ maxWidth: 1000, margin: '0 auto' }}>
+    <Card className="admin-post-editor" title={isNew ? "Create New Post" : "Edit Post"} style={{ maxWidth: 1000, margin: '0 auto' }}>
       <Form form={form} layout="vertical" onFinish={onFinish} initialValues={{ status: 'draft', archive: false }}>
         {!isNew && <Form.Item name="id" hidden><Input /></Form.Item>}
         
@@ -229,7 +231,7 @@ export function AdminProjectEditor({ onProjectSaved }: { onProjectSaved?: (proje
           {thumbnailUrl && <img src={thumbnailUrl} alt="Thumbnail" style={{ marginTop: 10, maxHeight: 150, display: 'block' }} />}
         </Form.Item>
 
-        <Space style={{ width: '100%', marginBottom: 16 }}>
+        <Space className="admin-project-metadata" style={{ width: '100%', marginBottom: 16 }}>
           <Form.Item name="year" label="Year" style={{ width: 120 }}>
             <Input placeholder="e.g. 2024" />
           </Form.Item>
