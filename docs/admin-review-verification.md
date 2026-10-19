@@ -152,3 +152,10 @@ The branch also carries the earlier Amazon Linux/Terraform and deployment-bluepr
 ## CI scope adjustment — 19 October 2026
 
 The separate `admin-browser-ci` job was removed at the user's request, together with its deployment dependency. Browser acceptance tests remain available locally through `npm run test:e2e`. Frontend, backend/PostgreSQL migration and Terraform CI jobs remain configured. Workflow parsing and dependency validation confirmed that the job removal and its `needs` entry are the only workflow changes in this adjustment; application tests and runtime code are unchanged.
+
+
+## Frontend CI timing correction and registry recovery — 19 October 2026
+
+The profile-navigation regression previously asserted the pathname as soon as the chat reply appeared. React Router commits navigation through an asynchronous transition, so that assertion could race on CI. The test now waits for the profile route, then checks that pending revision 3 and the wizard chat remain visible. All 53 frontend tests pass in local CI mode; the affected test also passed five consecutive runs. GitHub frontend CI passed on commit `03dac48`. Application navigation code was not changed.
+
+That run and one backend-only retry failed before running backend tests because the public ECR mirror rejected the PostgreSQL image pull with `toomanyrequests: Data limit exceeded`. The backend service now pulls the official `postgres:16` image directly from Docker Hub, retaining PostgreSQL 16 and every test step. [GitHub documents that public Docker Hub pulls from GitHub-hosted runners are exempt from Docker Hub's pull rate limits](https://docs.github.com/en/actions/reference/limits#docker-hubs-rate-limit-for-github-actions). Workflow comparison confirmed that the registry source is the only executable workflow change in this recovery.
