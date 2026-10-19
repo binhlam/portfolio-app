@@ -5,6 +5,9 @@ import { useNavigate } from 'react-router-dom';
 
 export function AdminProfileEditor() {
   const [form] = Form.useForm();
+  const [revision,setRevision]=useState(0);
+  const [refresh,setRefresh]=useState(0);
+  useEffect(()=>{const handler=()=>setRefresh(v=>v+1);window.addEventListener('portfolio:admin-updated',handler);return()=>window.removeEventListener('portfolio:admin-updated',handler);},[]);
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   const [parsing, setParsing] = useState(false);
@@ -14,6 +17,7 @@ export function AdminProfileEditor() {
     fetch('/api/analytics/profile')
       .then(res => res.json())
       .then(data => {
+        setRevision(data.revision || 0);
         form.setFieldsValue({
           ...data,
           body: data.body ? data.body.join('\n\n') : '',
@@ -22,13 +26,14 @@ export function AdminProfileEditor() {
           setPhotoBase64(data.photo_base64);
         }
       });
-  }, [form]);
+  }, [form,refresh]);
 
   const onFinish = async (values: any) => {
     setLoading(true);
     try {
       const payload = {
         ...values,
+        revision,
         body: values.body ? values.body.split('\n\n') : [],
         experience: values.experience || [],
         education: values.education || [],
@@ -36,7 +41,6 @@ export function AdminProfileEditor() {
         photo_base64: photoBase64
       };
 
-      console.log('Sending token:', localStorage.getItem('admin-token'));
       const res = await fetch('/api/analytics/profile', {
         method: 'PUT',
         headers: {
@@ -47,6 +51,7 @@ export function AdminProfileEditor() {
       });
       
       if (res.ok) {
+        const saved=await res.json();setRevision(saved.revision);
         message.success('Profile updated successfully');
       } else {
         message.error('Failed to update profile');
@@ -114,8 +119,8 @@ export function AdminProfileEditor() {
   };
 
   return (
-    <div style={{ maxWidth: '1200px', width: '100%', margin: '40px auto', padding: '0 24px' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '40px' }}>
+    <div className="admin-profile-editor" style={{ maxWidth: '1200px', width: '100%', margin: '40px auto', padding: '0 24px' }}>
+      <div className="admin-profile-toolbar" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '40px' }}>
         <Button 
           type="link" 
           icon={<ArrowLeftOutlined />} 
@@ -200,24 +205,24 @@ export function AdminProfileEditor() {
                     {fields.map(({ key, name, ...restField }) => (
                       <Card key={key} size="small" extra={<Button type="text" danger icon={<DeleteOutlined />} onClick={() => remove(name)} />}>
                         <Row gutter={16}>
-                          <Col span={12}>
+                          <Col xs={24} sm={12}>
                             <Form.Item {...restField} name={[name, 'period']} label="Period" style={{ marginBottom: '12px' }}>
                               <Input placeholder="e.g. 08/2024 - PRESENT" />
                             </Form.Item>
                           </Col>
-                          <Col span={12}>
+                          <Col xs={24} sm={12}>
                             <Form.Item {...restField} name={[name, 'company']} label="Company" style={{ marginBottom: '12px' }}>
                               <Input placeholder="Company Name" />
                             </Form.Item>
                           </Col>
                         </Row>
                         <Row gutter={16}>
-                          <Col span={12}>
+                          <Col xs={24} sm={12}>
                             <Form.Item {...restField} name={[name, 'role']} label="Role" style={{ marginBottom: '12px' }}>
                               <Input placeholder="Job Title" />
                             </Form.Item>
                           </Col>
-                          <Col span={12}>
+                          <Col xs={24} sm={12}>
                             <Form.Item {...restField} name={[name, 'location']} label="Location" style={{ marginBottom: '12px' }}>
                               <Input placeholder="e.g. Ho Chi Minh City, Vietnam" />
                             </Form.Item>
@@ -244,24 +249,24 @@ export function AdminProfileEditor() {
                     {fields.map(({ key, name, ...restField }) => (
                       <Card key={key} size="small" extra={<Button type="text" danger icon={<DeleteOutlined />} onClick={() => remove(name)} />}>
                         <Row gutter={16}>
-                          <Col span={12}>
+                          <Col xs={24} sm={12}>
                             <Form.Item {...restField} name={[name, 'period']} label="Period" style={{ marginBottom: '12px' }}>
                               <Input placeholder="e.g. 2024 - Present" />
                             </Form.Item>
                           </Col>
-                          <Col span={12}>
+                          <Col xs={24} sm={12}>
                             <Form.Item {...restField} name={[name, 'degree']} label="Degree" style={{ marginBottom: '12px' }}>
                               <Input placeholder="M.Sc. Software Engineering" />
                             </Form.Item>
                           </Col>
                         </Row>
                         <Row gutter={16}>
-                          <Col span={12}>
+                          <Col xs={24} sm={12}>
                             <Form.Item {...restField} name={[name, 'institution']} label="Institution" style={{ marginBottom: '12px' }}>
                               <Input placeholder="University Name" />
                             </Form.Item>
                           </Col>
-                          <Col span={12}>
+                          <Col xs={24} sm={12}>
                             <Form.Item {...restField} name={[name, 'location']} label="Location" style={{ marginBottom: '12px' }}>
                               <Input placeholder="e.g. Heilbronn, Germany" />
                             </Form.Item>

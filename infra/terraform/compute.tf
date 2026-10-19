@@ -1,11 +1,11 @@
-data "aws_ami" "ubuntu_arm64" {
+data "aws_ami" "al2023_arm64" {
   count       = var.use_localstack ? 0 : 1
   most_recent = true
-  owners      = ["099720109477"] # Canonical
+  owners      = ["137112412989"] # Amazon Official
 
   filter {
     name   = "name"
-    values = ["ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-arm64-server-*"]
+    values = ["al2023-ami-2023.*-kernel-6.1-arm64"]
   }
 
   filter {
@@ -14,14 +14,14 @@ data "aws_ami" "ubuntu_arm64" {
   }
 }
 
-data "aws_ami" "ubuntu_amd64" {
+data "aws_ami" "al2023_x86_64" {
   count       = var.use_localstack ? 0 : 1
   most_recent = true
-  owners      = ["099720109477"] # Canonical
+  owners      = ["137112412989"] # Amazon Official
 
   filter {
     name   = "name"
-    values = ["ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-amd64-server-*"]
+    values = ["al2023-ami-2023.*-kernel-6.1-x86_64"]
   }
 
   filter {
@@ -35,15 +35,14 @@ resource "aws_key_pair" "deployer" {
   public_key = var.ssh_public_key
 }
 
-# 1. Public Edge Node: Nginx Reverse Proxy + Linux NAT Instance + SSH Bastion (t4g.nano ARM64)
+# 1. Public Edge Node: Nginx Reverse Proxy + Linux NAT Instance + SSH Bastion + Node Exporter (t4g.nano ARM64, Amazon Linux 2023)
 resource "aws_instance" "public_edge" {
-  ami                         = var.use_localstack ? "ami-1e749f67" : data.aws_ami.ubuntu_arm64[0].id
+  ami                         = var.use_localstack ? "ami-1e749f67" : data.aws_ami.al2023_arm64[0].id
   instance_type               = var.public_instance_type
   subnet_id                   = aws_subnet.public.id
   vpc_security_group_ids      = [aws_security_group.public_sg.id]
   key_name                    = aws_key_pair.deployer.key_name
   associate_public_ip_address = true
-
 
   # CRITICAL: Disable Source/Destination Check so this instance can forward NAT packets from the Private Subnet
   source_dest_check = false
@@ -59,23 +58,49 @@ resource "aws_instance" "public_edge" {
     #!/bin/bash
     set -euxo pipefail
 
+    dnf update -y
+
     # 1. Enable IPv4 packet forwarding for Linux NAT Gateway role
     cat << 'SYSCTL' > /etc/sysctl.d/99-nat.conf
     net.ipv4.ip_forward = 1
     SYSCTL
     sysctl --system
 
-    # 2. Configure iptables MASQUERADE on primary interface
+    # 2. Install iptables-services & configure NAT Masquerade for the VPC CIDR
     PRIMARY_IF=$(ip route show default | awk '/default/ {print $5; exit}')
-    iptables -t nat -A POSTROUTING -o "$PRIMARY_IF" -s ${var.private_subnet_cidr} -j MASQUERADE
+    dnf install -y iptables-services
+    iptables -t nat -A POSTROUTING -o "$PRIMARY_IF" -s ${var.vpc_cidr} -j MASQUERADE
     iptables -F FORWARD
+    service iptables save
+    systemctl enable --now iptables
 
-    # 3. Install Nginx, Certbot, and persistent iptables rules
-    export DEBIAN_FRONTEND=noninteractive
-    apt-get update -y
-    apt-get install -y nginx certbot python3-certbot-nginx iptables-persistent
-    netfilter-persistent save
+    # 3. Install Nginx and Certbot
+    dnf install -y nginx certbot python3-certbot-nginx
     systemctl enable --now nginx
+
+    # 4. Install lightweight Prometheus Node Exporter binary (ARM64)
+    cd /tmp
+    curl -sSL https://github.com/prometheus/node_exporter/releases/download/v1.8.2/node_exporter-1.8.2.linux-arm64.tar.gz -o node_exporter.tar.gz
+    tar xzf node_exporter.tar.gz
+    mv node_exporter-1.8.2.linux-arm64/node_exporter /usr/local/bin/
+    rm -rf node_exporter*
+
+    cat << 'SERVICE' > /etc/systemd/system/node_exporter.service
+    [Unit]
+    Description=Prometheus Node Exporter
+    After=network.target
+
+    [Service]
+    User=nobody
+    ExecStart=/usr/local/bin/node_exporter
+    Restart=always
+
+    [Install]
+    WantedBy=multi-user.target
+    SERVICE
+
+    systemctl daemon-reload
+    systemctl enable --now node_exporter
   EOF
 
   tags = {
@@ -97,9 +122,9 @@ resource "aws_eip_association" "public_edge" {
   allocation_id = aws_eip.public_edge.id
 }
 
-# 2. Private Core Node: Portfolio Docker Stack (Frontend + Backend + PostgreSQL 16) + Central Monitoring Hub (t3.small)
+# 2. Private Core Node: Portfolio Docker Stack (/opt/Portfolio) + PostgreSQL 16 + Central Monitoring Hub (/opt/monitoring) (t3.small, Amazon Linux 2023)
 resource "aws_instance" "private_core" {
-  ami           = var.use_localstack ? "ami-1e749f67" : data.aws_ami.ubuntu_amd64[0].id
+  ami           = var.use_localstack ? "ami-1e749f67" : data.aws_ami.al2023_x86_64[0].id
   instance_type = var.private_instance_type
 
   subnet_id                   = aws_subnet.private.id
@@ -119,32 +144,46 @@ resource "aws_instance" "private_core" {
     #!/bin/bash
     set -euxo pipefail
 
-    # 1. Create 2GB Swapfile to protect 2GB physical RAM during Docker builds
+    # 1. Create 2GB Swapfile using dd (compatible with Amazon Linux 2023 XFS root filesystem)
     if [ ! -f /swapfile ]; then
-      fallocate -l 2G /swapfile
+      dd if=/dev/zero of=/swapfile bs=128M count=16
       chmod 600 /swapfile
       mkswap /swapfile
       swapon /swapfile
-      echo '/swapfile none swap sw 0 0' >> /etc/fstab
-      sysctl vm.swappiness=10
-      echo 'vm.swappiness=10' >> /etc/sysctl.conf
+      echo '/swapfile swap swap defaults 0 0' >> /etc/fstab
     fi
 
-    # 2. Wait for Public Edge NAT route to become active before running apt-get
+    # 2. Wait for Public Edge NAT route to become active before running dnf
     for i in $(seq 1 30); do
-      if curl -sSf --max-time 5 https://archive.ubuntu.com >/dev/null 2>&1; then
+      if curl -sSf --max-time 5 https://aws.amazon.com >/dev/null 2>&1; then
         break
       fi
       sleep 5
     done
 
-    # 3. Install Docker Engine & Docker Compose plugin
-    export DEBIAN_FRONTEND=noninteractive
-    apt-get update -y
-    apt-get install -y ca-certificates curl gnupg git
-    curl -fsSL https://get.docker.com | sh
-    usermod -aG docker ubuntu
+    # 3. Install Git & Docker Engine (omit 'curl' to avoid conflict with pre-installed curl-minimal on AL2023)
+    dnf update -y
+    dnf install -y git wget tar docker
     systemctl enable --now docker
+    usermod -aG docker ec2-user
+
+    # 4. Install Docker Compose v2 & Buildx CLI Plugins
+    mkdir -p /usr/local/lib/docker/cli-plugins /usr/libexec/docker/cli-plugins
+    curl -SL "https://github.com/docker/compose/releases/latest/download/docker-compose-linux-$(uname -m)" \
+      -o /usr/local/lib/docker/cli-plugins/docker-compose
+    chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
+    cp /usr/local/lib/docker/cli-plugins/docker-compose /usr/libexec/docker/cli-plugins/
+
+    BUILDX_VERSION=$(curl -s https://api.github.com/repos/docker/buildx/releases/latest | grep '"tag_name":' | sed -E 's/.*"([^"]+)".*/\1/')
+    curl -SL "https://github.com/docker/buildx/releases/download/$${BUILDX_VERSION}/buildx-$${BUILDX_VERSION}.linux-amd64" \
+      -o /usr/local/lib/docker/cli-plugins/docker-buildx
+    chmod +x /usr/local/lib/docker/cli-plugins/docker-buildx
+    cp /usr/local/lib/docker/cli-plugins/docker-buildx /usr/libexec/docker/cli-plugins/
+
+    # 5. Prepare /opt/Portfolio, /opt/monitoring, and shared monitoring_net Docker network
+    mkdir -p /opt/Portfolio /opt/monitoring
+    chown -R ec2-user:ec2-user /opt/Portfolio /opt/monitoring
+    docker network create monitoring_net || true
   EOF
 
   depends_on = [

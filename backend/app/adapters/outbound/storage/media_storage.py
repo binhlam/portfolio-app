@@ -32,11 +32,9 @@ class MediaStorageAdapter:
         if local_upload_dir is not None:
             self.local_upload_dir = local_upload_dir
         else:
-            repo_images = Path(__file__).resolve().parents[5] / "frontend" / "public" / "images"
-            if repo_images.parent.exists():
-                self.local_upload_dir = repo_images
-            else:
-                self.local_upload_dir = Path(__file__).resolve().parents[3] / "data" / "uploads" / "images"
+            self.local_upload_dir = (
+                Path(__file__).resolve().parents[4] / "data" / "uploads" / "images"
+            )
 
     @property
     def storage_mode(self) -> str:
@@ -68,15 +66,19 @@ class MediaStorageAdapter:
         return boto3.client("s3", region_name=self.aws_region)
 
     def store_media(self, filename: str, content_type: str, file_obj: BinaryIO) -> dict[str, str]:
+        if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._-]{0,180}", filename) or ".." in filename:
+            raise ValueError("Invalid media filename")
         if not self.use_s3:
             self.local_upload_dir.mkdir(parents=True, exist_ok=True)
             file_path = self.local_upload_dir / filename
             with open(file_path, "wb") as out:
                 shutil.copyfileobj(file_obj, out)
-            return {"url": f"/images/{filename}", "storage": "repository"}
+            return {"url": f"/api/media/{filename}", "storage": "repository"}
 
         if not self.s3_bucket_name:
-            raise RuntimeError("S3_BUCKET_NAME must be configured when S3 media storage is enabled.")
+            raise RuntimeError(
+                "S3_BUCKET_NAME must be configured when S3 media storage is enabled."
+            )
 
         client = self._build_s3_client()
         s3_key = f"images/{filename}"
@@ -92,6 +94,37 @@ class MediaStorageAdapter:
         base_url = self.remote_base_url
         return {"url": f"{base_url}/{s3_key}", "storage": "s3"}
 
+    def store_document_image(self, asset):
+        import base64
+        import hashlib
+        import io
+
+        from botocore.exceptions import ClientError
+
+        raw = base64.b64decode(asset["data_base64"], validate=True)
+        sha = hashlib.sha256(raw).hexdigest()
+        if sha != asset["sha256"] or asset["storage_filename"] != f"document-{sha}.png":
+            raise ValueError("Approved document image digest does not match.")
+        if not self.use_s3:
+            return self.store_media(asset["storage_filename"], asset["mime_type"], io.BytesIO(raw))
+        if not self.s3_bucket_name:
+            raise ValueError("S3 bucket is not configured.")
+        client = self._build_s3_client()
+        key = "images/" + asset["storage_filename"]
+        try:
+            receipt = client.head_object(Bucket=self.s3_bucket_name, Key=key)
+        except ClientError as exc:
+            if str(exc.response.get("Error", {}).get("Code")) not in {"404", "NoSuchKey", "NotFound"}:
+                raise
+        else:
+            if receipt.get("Metadata", {}).get("portfolio-sha256") != sha:
+                raise ValueError("An existing storage object does not match the approved image.")
+            return {"url": f"{self.remote_base_url}/{key}", "storage": "s3"}
+        client.upload_fileobj(io.BytesIO(raw), self.s3_bucket_name, key, ExtraArgs={"ContentType": asset["mime_type"], "CacheControl": "public, max-age=31536000, immutable", "Metadata": {"portfolio-sha256": sha}})
+        receipt = client.head_object(Bucket=self.s3_bucket_name, Key=key)
+        if receipt.get("Metadata", {}).get("portfolio-sha256") != sha:
+            raise ValueError("Storage could not confirm the approved image digest.")
+        return {"url": f"{self.remote_base_url}/{key}", "storage": "s3"}
 
     def resolve_media_url(self, url: str | None) -> str:
         if not url:

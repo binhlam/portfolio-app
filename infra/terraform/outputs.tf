@@ -1,5 +1,5 @@
 output "public_edge_elastic_ip" {
-  description = "Static Public IPv4 address for your .dev DNS A records (@, www, grafana) and GitHub Actions BASTION_HOST secret"
+  description = "Static Public IPv4 address for your .dev DNS A records (@, *, grafana) and GitHub Actions BASTION_HOST secret"
   value       = aws_eip.public_edge.public_ip
 }
 
@@ -23,10 +23,14 @@ output "cdn_base_url" {
   value       = var.enable_cloudfront ? "https://${aws_cloudfront_distribution.media_cdn[0].domain_name}" : "${var.localstack_endpoint}/${aws_s3_bucket.media.id}"
 }
 
+output "sns_deploy_alerts_topic_arn" {
+  description = "AWS SNS Topic ARN for production CI/CD deployment notifications"
+  value       = aws_sns_topic.deploy_alerts.arn
+}
 
 output "ssh_proxyjump_command" {
-  description = "One-line SSH ProxyJump command to connect directly to the Private Core EC2 instance"
-  value       = "ssh -J ubuntu@${aws_eip.public_edge.public_ip} ubuntu@${aws_instance.private_core.private_ip}"
+  description = "One-line SSH ProxyJump command to connect directly to the Private Core EC2 instance (Amazon Linux 2023)"
+  value       = "ssh -J ec2-user@${aws_eip.public_edge.public_ip} ec2-user@${aws_instance.private_core.private_ip}"
 }
 
 output "dbeaver_ssh_tunnel_summary" {
@@ -34,7 +38,7 @@ output "dbeaver_ssh_tunnel_summary" {
   value = {
     ssh_host         = aws_eip.public_edge.public_ip
     ssh_port         = 22
-    ssh_user         = "ubuntu"
+    ssh_user         = "ec2-user"
     db_internal_host = aws_instance.private_core.private_ip
     db_port          = 5432
   }

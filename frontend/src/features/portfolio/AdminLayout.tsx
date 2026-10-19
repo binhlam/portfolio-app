@@ -1,200 +1,89 @@
-import { useEffect, useState } from 'react';
-import { Layout, Menu, Row, Col, Card, Statistic, Skeleton, Button, Tag, Space } from 'antd';
-import { ProjectOutlined, DashboardOutlined, UserOutlined, ApartmentOutlined, LineChartOutlined } from '@ant-design/icons';
-import { useNavigate, useLocation, Outlet } from 'react-router-dom';
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, Legend, ResponsiveContainer, BarChart, Bar } from 'recharts';
-
-const { Sider, Content } = Layout;
-
-async function openGrafanaPortal() {
-  try {
-    const res = await fetch('/api/admin/monitoring');
-    const data = await res.json();
-    const targetUrl = data.grafana_url || 'https://grafana.lbapps.dev';
-    window.open(targetUrl, '_blank', 'noopener,noreferrer');
-  } catch {
-    window.open('https://grafana.lbapps.dev', '_blank', 'noopener,noreferrer');
-  }
-}
+import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import type { CSSProperties } from "react";
+import { useResizableAdminChat, useAdminViewportHeight } from "./ResizableAdminChat";
+import { Button } from "antd";
+import {
+  ProjectOutlined,
+  DashboardOutlined,
+  UserOutlined,
+  ApartmentOutlined,
+  LineChartOutlined,
+  RobotOutlined,
+} from "@ant-design/icons";
+import { AdminCopilotPane } from "./AdminCopilotPane";
+import { AdminProjectWizard } from "./AdminProjectWizard";
+import { useAdminAgent } from "./adminAgentState";
+import "./admin.css";
+export { AnalyticsDashboard } from "./AdminDashboard";
 
 export function AdminLayout() {
+  const agent = useAdminAgent();
+  const split = useResizableAdminChat('portfolio-admin-chat-width', width => (width >= 1280 ? 220 : 72) + 400);
+  const viewportHeight = useAdminViewportHeight();
   const navigate = useNavigate();
-  const location = useLocation();
-
-  // If we are exactly on /admin, default to project management selection
-  const selectedKey = location.pathname;
-
+  const signOut = async () => {
+    const res = await fetch("/api/analytics/logout", { method: "POST" });
+    if (res.ok) {
+      localStorage.removeItem("admin-token");
+      sessionStorage.removeItem("portfolio-admin-workspace");
+      navigate("/admin/login");
+    }
+  };
+  const items = [
+    ["/admin/analytics", "Dashboard", <DashboardOutlined />],
+    ["/admin/projects", "Project Management", <ProjectOutlined />],
+    ["/admin/diagrams", "Diagram Library", <ApartmentOutlined />],
+    ["/admin/monitoring", "System Monitoring", <LineChartOutlined />],
+    ["/admin/profile", "Account Profile", <UserOutlined />],
+  ] as const;
   return (
-    <Layout style={{ minHeight: '80vh', background: 'transparent' }}>
-      <Sider width={250} theme="light" style={{ borderRight: '1px solid #f0f0f0', borderRadius: '8px 0 0 8px' }}>
-        <div style={{ padding: '24px', fontSize: '18px', fontWeight: 'bold' }}>Admin Menu</div>
-        <Menu
-          mode="inline"
-          selectedKeys={[selectedKey]}
-          onClick={({ key }) => {
-            if (key === '/diagrams/index.html') {
-              window.location.assign(key);
-            } else if (key === 'grafana-monitoring') {
-              void openGrafanaPortal();
-            } else {
-              navigate(key);
-            }
-          }}
-          items={[
-            { key: '/admin/analytics', icon: <DashboardOutlined />, label: 'Dashboard' },
-            { key: '/admin/projects', icon: <ProjectOutlined />, label: 'Project Management' },
-            { key: '/diagrams/index.html', icon: <ApartmentOutlined />, label: 'Diagram Library' },
-            { key: 'grafana-monitoring', icon: <LineChartOutlined />, label: 'System Monitoring (Grafana)' },
-            { key: '/admin/profile', icon: <UserOutlined />, label: 'Account Profile' },
-          ]}
-          style={{ borderRight: 'none' }}
-        />
-      </Sider>
-      <Layout style={{ background: 'transparent', minWidth: 0 }}>
-        <Content style={{ padding: '24px', background: '#fff', borderRadius: '0 8px 8px 0' }}>
-          <Outlet />
-        </Content>
-      </Layout>
-    </Layout>
-  );
-}
-
-export function AnalyticsDashboard() {
-  const [stats, setStats] = useState<any>(null);
-  const [monitoringConfig, setMonitoringConfig] = useState<{ grafana_url?: string; media_storage_mode?: string }>({});
-  
-  useEffect(() => {
-    fetch('/api/analytics/stats', {
-      headers: { 'Authorization': `Bearer ${localStorage.getItem('admin-token')}` }
-    })
-    .then(res => res.json())
-    .then(setStats)
-    .catch(() => alert('Unauthorized'));
-
-    fetch('/api/admin/monitoring')
-      .then(res => res.json())
-      .then(setMonitoringConfig)
-      .catch(() => {});
-  }, []);
-  
-  if (!stats) return <Skeleton active paragraph={{ rows: 10 }} />;
-
-  // Enrich post_stats with short readable labels (truncate long slugs)
-  const postData = (stats.post_stats || []).map((p: any, i: number) => ({
-    ...p,
-    rank: i + 1,
-    short_label: p.label.replace(/-/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase()),
-  }));
-  
-  return (
-    <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
-        <h2 style={{ margin: 0 }}>Access Dashboard</h2>
-        <Space>
-          <Tag color={monitoringConfig.media_storage_mode === 's3' ? 'blue' : 'green'}>
-            Media Storage: {monitoringConfig.media_storage_mode === 's3' ? 'AWS S3 / CDN' : 'Local Repository'}
-          </Tag>
-          <Button type="primary" icon={<LineChartOutlined />} onClick={() => void openGrafanaPortal()}>
-            Open Grafana Portal
-          </Button>
-        </Space>
-      </div>
-
-      
-      <Row gutter={16} style={{ marginBottom: '32px' }}>
-        <Col span={12}>
-          <Card><Statistic title="Total Page Views" value={stats.total_views} /></Card>
-        </Col>
-        <Col span={12}>
-          <Card><Statistic title="Unique Visitors (IPs)" value={stats.unique_visitors} /></Card>
-        </Col>
-      </Row>
-      
-      <div style={{ marginBottom: 48 }}>
-        <h3>User Access Trend (Daily Unique Visitors)</h3>
-        <div style={{ height: 300, width: '100%', marginTop: 16 }}>
-          <ResponsiveContainer>
-            <LineChart data={stats.daily_views} margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="date" />
-              <YAxis allowDecimals={false} />
-              <RechartsTooltip />
-              <Legend />
-              <Line type="monotone" dataKey="views" name="Unique Visitors" stroke="#1890ff" activeDot={{ r: 8 }} />
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
-      </div>
-
-      <div style={{ marginBottom: 48 }}>
-        <h3>Most Viewed Posts</h3>
-        {postData.length === 0 ? (
-          <p style={{ color: '#999' }}>No post views recorded yet.</p>
-        ) : (
-          <>
-            <div style={{ height: Math.max(300, postData.length * 60), width: '100%', marginTop: 16 }}>
-              <ResponsiveContainer>
-                <BarChart
-                  data={postData}
-                  layout="vertical"
-                  margin={{ top: 5, right: 40, left: 20, bottom: 5 }}
-                >
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis type="number" allowDecimals={false} />
-                  <YAxis
-                    type="category"
-                    dataKey="short_label"
-                    width={220}
-                    tick={{ fontSize: 12 }}
-                  />
-                  <RechartsTooltip
-                    labelFormatter={(label) => `Post: ${label}`}
-                  />
-                  <Legend />
-                  <Bar dataKey="total_views" name="Total Views" fill="#1890ff" />
-                  <Bar dataKey="unique_visitors" name="Unique Visitors" fill="#52c41a" />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-            <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: 24, fontSize: 14 }}>
-              <thead>
-                <tr style={{ background: '#fafafa', borderBottom: '2px solid #f0f0f0' }}>
-                  <th style={{ padding: '10px 12px', textAlign: 'left', width: 40 }}>#</th>
-                  <th style={{ padding: '10px 12px', textAlign: 'left' }}>Post</th>
-                  <th style={{ padding: '10px 12px', textAlign: 'right', width: 120 }}>Total Views</th>
-                  <th style={{ padding: '10px 12px', textAlign: 'right', width: 140 }}>Unique Visitors</th>
-                </tr>
-              </thead>
-              <tbody>
-                {postData.map((p: any) => (
-                  <tr key={p.path} style={{ borderBottom: '1px solid #f0f0f0' }}>
-                    <td style={{ padding: '10px 12px', color: '#999' }}>{p.rank}</td>
-                    <td style={{ padding: '10px 12px', fontWeight: 500 }}>{p.short_label}</td>
-                    <td style={{ padding: '10px 12px', textAlign: 'right' }}>{p.total_views}</td>
-                    <td style={{ padding: '10px 12px', textAlign: 'right', color: '#52c41a' }}>{p.unique_visitors}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </>
-        )}
-      </div>
-
-      <div>
-        <h3>Visitors by Country</h3>
-        <div style={{ height: 300, width: '100%', marginTop: 16 }}>
-          <ResponsiveContainer>
-            <BarChart data={stats.countries} margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="country" />
-              <YAxis allowDecimals={false} />
-              <RechartsTooltip />
-              <Legend />
-              <Bar dataKey="views" name="Unique Visitors" fill="#faad14" />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      </div>
+    <div
+      ref={split.containerRef}
+      style={{ ...split.style, '--admin-viewport-height': `${viewportHeight}px` } as CSSProperties}
+      className={`admin-shell${agent.open && !agent.wizardOpen ? " admin-shell--chat-open" : ""}`}
+    >
+      <aside className="admin-sidebar">
+        <h2>Admin Menu</h2>
+        <nav aria-label="Admin navigation">
+          {items.map(([to, label, icon]) => (
+            <NavLink key={to} to={to} title={label} aria-label={label}
+              onClick={() => { if (window.matchMedia('(max-width: 900px)').matches) agent.setOpen(false); }}>
+              {icon}
+              <span>{label}</span>
+            </NavLink>
+          ))}
+        </nav>
+        <Button
+          type="text"
+          className="admin-sign-out"
+          onClick={() => void signOut()}
+        >
+          Sign out
+        </Button>
+      </aside>
+      <section className="admin-page" aria-label="Administration">
+        <Outlet />
+      </section>
+      {agent.open && !agent.wizardOpen && (
+        <>
+          <div className="admin-chat-resizer" {...split.handle} aria-controls="admin-agent-dock"><span /></div>
+          <aside className="admin-chat-dock" id="admin-agent-dock">
+            <AdminCopilotPane agent={agent} />
+          </aside>
+        </>
+      )}
+      {!agent.open && !agent.wizardOpen && (
+        <Button
+          className="admin-agent-launcher"
+          aria-label="Admin Agent"
+          type="primary"
+          icon={<RobotOutlined />}
+          onClick={() => agent.setOpen(true)}
+        >
+          Admin Agent{agent.proposal?.status === "pending" ? " · Draft" : ""}
+        </Button>
+      )}
+      <AdminProjectWizard agent={agent} />
     </div>
   );
 }

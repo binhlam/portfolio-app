@@ -5,8 +5,8 @@ export default defineConfig({
   plugins: [react()],
   server: {
     proxy: {
-      '/api': { target: 'http://127.0.0.1:8000', xfwd: true },
-      '/diagrams': { target: 'http://127.0.0.1:8000', xfwd: true },
+      '/api': { target: process.env.PORTFOLIO_API_TARGET || 'http://127.0.0.1:8000', xfwd: true },
+      '/diagrams': { target: process.env.PORTFOLIO_API_TARGET || 'http://127.0.0.1:8000', xfwd: true },
     },
   },
 });

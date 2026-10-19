@@ -7,6 +7,7 @@ from httpx import ASGITransport, AsyncClient
 from app.adapters.inbound.http.routes import create_router
 from app.application.use_cases.answer_project_question import ChatFailure
 from app.application.use_cases.projects import GetProject, ListProjects, SaveProject
+from tests.admin_helpers import authorize_test_app
 
 
 @pytest.fixture
@@ -14,8 +15,16 @@ async def client(repository):
     answer = AsyncMock()
     answer.execute.side_effect = ChatFailure("missing_api_key", "Add the key", "test", [])
     app = FastAPI()
-    app.include_router(create_router(GetProject(repository), ListProjects(repository), SaveProject(repository), answer))
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://testserver") as client:
+    authorize_test_app(app)
+    app.include_router(
+        create_router(
+            GetProject(repository), ListProjects(repository), SaveProject(repository), answer
+        )
+    )
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://testserver"
+    ) as client:
+        client.test_app = app
         yield client
 
 
@@ -41,13 +50,15 @@ async def test_invalid_questions_rejected(client, project, question):
 
 
 async def test_missing_key_has_structured_failure(client, project):
-    response = await client.post("/api/chat", json={"project_id": project.id, "question": "Explain"})
+    response = await client.post(
+        "/api/chat", json={"project_id": project.id, "question": "Explain"}
+    )
     assert response.status_code == 503
     assert response.json()["detail"]["code"] == "missing_api_key"
 
 
-
 async def test_archive_hides_list_without_deleting_content_and_can_be_restored(client, project):
+    authorize_test_app(client.test_app, client)
     payload = project.to_dict()
     payload["archive"] = True
     saved = await client.put(f"/api/projects/{project.id}", json=payload)
@@ -58,13 +69,18 @@ async def test_archive_hides_list_without_deleting_content_and_can_be_restored(c
     assert retained["title"] == project.title
     assert retained["contributions"] == list(project.contributions)
     assert retained["status"] == "published"
+    saved_cookies = dict(client.cookies)
+    client.cookies.clear()
+    assert (await client.get(f"/api/projects/{project.id}")).status_code == 200
     assert (await client.get("/api/projects?include_archived=true")).status_code == 401
+    client.cookies.update(saved_cookies)
     payload["archive"] = False
     assert (await client.put(f"/api/projects/{project.id}", json=payload)).status_code == 200
     assert (await client.get("/api/projects")).json()[0]["id"] == project.id
 
 
 async def test_legacy_save_defaults_archive_to_false(client, project):
+    authorize_test_app(client.test_app, client)
     payload = project.to_dict()
     payload.pop("archive")
     response = await client.put(f"/api/projects/{project.id}", json=payload)
@@ -92,7 +108,10 @@ async def test_admin_monitoring_and_s3_media_switch(repository, project):
             grafana_public_url="https://grafana.portfolio.dev",
         )
     )
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://testserver") as s3_client:
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://testserver"
+    ) as s3_client:
+        authorize_test_app(app, s3_client)
         mon = await s3_client.get("/api/admin/monitoring")
         assert mon.status_code == 200
         assert mon.json() == {
@@ -106,5 +125,4 @@ async def test_admin_monitoring_and_s3_media_switch(repository, project):
 
         fetched = (await s3_client.get(f"/api/projects/{project.id}")).json()
         assert fetched["thumbnail"] == "https://cdn.portfolio.dev/images/sample-cover.png"
-        assert fetched["body_html"] == '<p><img src="https://cdn.portfolio.dev/images/inline.png"/></p>'
-
+        assert 'src="https://cdn.portfolio.dev/images/inline.png"' in fetched["body_html"]

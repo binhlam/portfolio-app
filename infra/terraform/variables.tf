@@ -46,9 +46,15 @@ variable "ssh_public_key" {
 }
 
 variable "domain_name" {
-  description = "Primary .dev custom domain name (e.g., yourdomain.dev)"
+  description = "Primary .dev custom domain name (e.g., lbapps.dev)"
   type        = string
-  default     = "yourdomain.dev"
+  default     = "lbapps.dev"
+}
+
+variable "alert_email" {
+  description = "Optional email address to subscribe to the AWS SNS deployment alerts topic"
+  type        = string
+  default     = ""
 }
 
 variable "public_instance_type" {
@@ -66,7 +72,7 @@ variable "private_instance_type" {
 variable "private_root_volume_size_gb" {
   description = "Root EBS gp3 volume size (GB) for Private Core EC2"
   type        = number
-  default     = 20
+  default     = 25
 }
 
 variable "use_localstack" {

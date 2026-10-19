@@ -3,7 +3,7 @@ export type Project = {
   technologies: string[]; thumbnail: string; contributions: string[];
   sections: { heading: string; paragraphs: string[] }[];
   evidence: { label: string; detail: string }[]; limitations: string[];
-  status?: string; archive?: boolean; body_html?: string; display_order?: number;
+  status?: string; archive?: boolean; body_html?: string; display_order?: number; revision?: number;
 };
 export type Health = {
   status: string; database: string; project_count: number;
@@ -47,7 +47,7 @@ export async function request<T>(path: string, options?: RequestInit): Promise<T
 
 
 export async function trackView(path: string) {
-  if (localStorage.getItem('admin-token')) return;
+  if (/^\/(admin|login)(\/|$)/.test(path) || localStorage.getItem('admin-token')) return;
   try {
     await fetch('/api/analytics/track', {
       method: 'POST',

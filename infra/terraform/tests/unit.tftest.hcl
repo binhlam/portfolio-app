@@ -68,4 +68,9 @@ run "verify_security_hardening" {
     condition     = aws_s3_bucket_public_access_block.media.restrict_public_buckets == true
     error_message = "S3 bucket must enforce restrict_public_buckets"
   }
+
+  assert {
+    condition     = aws_sns_topic.deploy_alerts.name == "portfolio-deploy-alerts"
+    error_message = "SNS deployment alerts topic must be named portfolio-deploy-alerts"
+  }
 }

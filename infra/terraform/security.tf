@@ -13,7 +13,7 @@ resource "aws_security_group" "public_sg" {
 
 
   ingress {
-    description = "HTTPS from Internet (yourdomain.dev + grafana.yourdomain.dev)"
+    description = "HTTPS from Internet (portfolio.lbapps.dev + grafana.lbapps.dev)"
     from_port   = 443
     to_port     = 443
     protocol    = "tcp"
@@ -29,11 +29,19 @@ resource "aws_security_group" "public_sg" {
   }
 
   ingress {
-    description = "Allow all outbound NAT traffic originating from Private Subnet"
+    description = "Allow Prometheus on Private Core EC2 to scrape Public Edge node_exporter (:9100)"
+    from_port   = 9100
+    to_port     = 9100
+    protocol    = "tcp"
+    cidr_blocks = [var.private_subnet_cidr]
+  }
+
+  ingress {
+    description = "Allow all outbound NAT traffic originating from the VPC / Private Subnet"
     from_port   = 0
     to_port     = 0
     protocol    = "-1"
-    cidr_blocks = [var.private_subnet_cidr]
+    cidr_blocks = [var.vpc_cidr]
   }
 
   egress {
@@ -71,7 +79,7 @@ resource "aws_security_group" "private_sg" {
   }
 
   ingress {
-    description     = "Central Grafana Monitoring Hub (grafana.yourdomain.dev) from Public Edge Nginx Proxy"
+    description     = "Central Grafana Monitoring Hub (grafana.lbapps.dev) from Public Edge Nginx Proxy"
     from_port       = 3000
     to_port         = 3000
     protocol        = "tcp"

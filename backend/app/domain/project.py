@@ -31,6 +31,7 @@ class Project:
     body_html: str | None
     archive: bool = False
     display_order: int = 0
+    revision: int = 0
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -38,7 +39,6 @@ class Project:
 
 class ProjectNotFound(Exception):
     pass
-
 
 
 class InvalidProjectOrder(ValueError):

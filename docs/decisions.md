@@ -32,3 +32,8 @@ The application permits at most one validated read-only call followed by one ans
 
 A frontend build, unit tests, and MCP/database checks establish the parts that do not require Gemini. They do not establish a live Gemini demo. The latter requires a usable key and quota, a real structured tool call, its MCP result, and a generated answer. The application never silently substitutes a canned response for a failed model request.
 
+
+
+## 2026-10-19 — Admin proposals and explicit approval
+
+Admin AI mutations now prepare private PostgreSQL proposals and use the same versioned approval boundary for projects, profile, dashboards, media and notifications. The model has preparation-only private FastMCP tools; approval is an authenticated UI action bound to the displayed revision and digest. Admin sessions persist across workers. External effects use a claimed outbox and uncertain outcomes are never replayed automatically. See [admin review workspace](admin-review-workspace.md) for capabilities, tests and rollout boundaries.
