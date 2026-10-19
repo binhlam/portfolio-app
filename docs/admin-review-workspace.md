@@ -82,7 +82,7 @@ npm run build
 PORTFOLIO_TEST_DATABASE_URL="$PORTFOLIO_TEST_DATABASE_URL" npm run test:e2e
 ```
 
-The browser suite uses installed Chrome locally, or `PLAYWRIGHT_CHANNEL=chromium` after installing the Playwright browser in CI. A dedicated CI job runs these flows against its own PostgreSQL 16 service. The test-only server refuses non-test database names and is never used by the production entrypoint.
+The browser suite is opt-in locally and uses installed Chrome, or `PLAYWRIGHT_CHANNEL=chromium` when that browser is installed. It is not part of the GitHub Actions workflow or deployment dependencies. The test-only server refuses non-test database names and is never used by the production entrypoint.
 
 ## Deployment sequence and boundaries
 

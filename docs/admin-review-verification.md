@@ -147,3 +147,8 @@ The final source tree was checked again before PR publication:
 - The approved Academic thumbnail replacements are managed manually. No thumbnail asset, seed change or thumbnail-update script is part of this PR.
 
 The branch also carries the earlier Amazon Linux/Terraform and deployment-blueprint alignment. Terraform changes require their normal separate plan/review; PR creation does not apply infrastructure or deploy production.
+
+
+## CI scope adjustment — 19 October 2026
+
+The separate `admin-browser-ci` job was removed at the user's request, together with its deployment dependency. Browser acceptance tests remain available locally through `npm run test:e2e`. Frontend, backend/PostgreSQL migration and Terraform CI jobs remain configured. Workflow parsing and dependency validation confirmed that the job removal and its `needs` entry are the only workflow changes in this adjustment; application tests and runtime code are unchanged.
