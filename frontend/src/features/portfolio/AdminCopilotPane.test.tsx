@@ -205,7 +205,11 @@ describe("Admin draft conversation", () => {
     await screen.findByRole("dialog");
     await send(user, "Navigate to profile");
     await screen.findByText("Profile opened");
-    expect(screen.getByTestId("page-path")).toHaveTextContent("/admin/profile");
+    // The reply can render before React Router commits its navigation transition.
+    await waitFor(() =>
+      expect(screen.getByTestId("page-path")).toHaveTextContent("/admin/profile"),
+    );
+    expect(screen.getByRole("dialog")).toHaveTextContent("Revision 3 · pending");
     expect(
       within(screen.getByRole("dialog")).getByRole("textbox", {
         name: "Message Admin Agent",
