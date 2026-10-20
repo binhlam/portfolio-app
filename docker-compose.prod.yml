@@ -69,6 +69,20 @@ services:
         awslogs-stream: fastapi-backend
         awslogs-create-group: "true"
 
+  proxy-timing-exporter:
+    image: portfolio-backend
+    container_name: portfolio-proxy-timing
+    restart: always
+    command: ["python", "/observability/proxy_exporter.py", "--role", "private", "--log", "/logs/timing.jsonl", "--bind", "0.0.0.0"]
+    volumes:
+      - ./infra/monitoring/request-timing:/observability:ro
+      - /opt/monitoring/portfolio-timing:/logs:ro
+    networks:
+      - monitoring_net
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+
   frontend:
     build:
       context: ./frontend
@@ -76,6 +90,8 @@ services:
     tmpfs:
       - /tmp/portfolio-request-body:rw,noexec,nosuid,size=64m,mode=1777
     restart: always
+    volumes:
+      - /opt/monitoring/portfolio-timing:/var/log/portfolio
     ports:
       - "80:80"
     depends_on:
