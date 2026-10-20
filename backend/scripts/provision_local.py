@@ -1,7 +1,7 @@
 """Create only this app's local database and roles; never change existing credentials.
 
 Run explicitly with a PostgreSQL admin account available through local authentication.
-All generated secrets are written only to the ignored backend/.env file, mode 0600.
+All generated secrets are written only to the ignored repository-root .env file, mode 0600.
 """
 
 import os
@@ -11,14 +11,14 @@ from pathlib import Path
 import psycopg
 from psycopg import sql
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 ENV_FILE = ROOT / ".env"
 
 
 def main():
     if ENV_FILE.exists():
         raise SystemExit(
-            "backend/.env already exists; keeping it unchanged. See README for manual setup."
+            "Root .env already exists; keeping it unchanged. See README for manual setup."
         )
     owner_password = secrets.token_urlsafe(32)
     app_password = secrets.token_urlsafe(32)
@@ -36,11 +36,19 @@ def main():
         # Exclusive creation prevents accidental overwrite; retain credentials for recovery on failure.
         fd = os.open(ENV_FILE, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with os.fdopen(fd, "w") as file:
-            file.write(
-                f"DATABASE_URL=postgresql+psycopg://portfolio_app:{app_password}@localhost:5432/portfolio\n"
-                f"MIGRATION_DATABASE_URL=postgresql+psycopg://portfolio_owner:{owner_password}@localhost:5432/portfolio\n"
-                "GEMINI_API_KEY=\nGEMINI_MODELS=YOUR_ENABLED_MODEL_ID\nMODEL_TIMEOUT_SECONDS=30\n"
-            )
+            template = (ROOT / ".env.example").read_text()
+            replacements = {
+                "DB_HOST": "localhost", "DB_PORT": "5432",
+                "POSTGRES_USER": "portfolio_app", "DB_PASSWORD": app_password,
+                "MIGRATION_DB_USER": "portfolio_owner", "MIGRATION_DB_PASSWORD": owner_password,
+                "MEDIA_STORAGE_MODE": "repository", "USE_S3_MEDIA": "false",
+            }
+            for key, value in replacements.items():
+                template = "\n".join(
+                    f"{key}={value}" if line.startswith(key + "=") else line
+                    for line in template.splitlines()
+                ) + "\n"
+            file.write(template)
         for name, password in (
             ("portfolio_owner", owner_password),
             ("portfolio_app", app_password),
@@ -61,9 +69,9 @@ def main():
             "ALTER DEFAULT PRIVILEGES FOR ROLE portfolio_owner IN SCHEMA public "
             "GRANT SELECT ON TABLES TO portfolio_app"
         )
-    print("Created portfolio database, schema owner, read-only application role, and backend/.env.")
+    print("Created portfolio database, schema owner, read-only application role, and root .env.")
     print(
-        "Next: run migrations and scripts/grant_runtime_access.py --role portfolio_app with DATABASE_URL set to the owner connection; seed data and configure Gemini."
+        "Next: run migrations and scripts/grant_runtime_access.py --role portfolio_app using the root .env migration credentials; seed data and configure Gemini."
     )
 
 

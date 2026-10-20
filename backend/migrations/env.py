@@ -5,9 +5,9 @@ from app.adapters.outbound.persistence.models import Base
 from app.config import Settings
 
 settings = Settings()
-url = settings.database_url.get_secret_value()
+url = settings.migration_database_url.get_secret_value()
 if not url:
-    raise RuntimeError("DATABASE_URL must be set.")
+    raise RuntimeError("Database connection components must be configured.")
 
 if context.is_offline_mode():
     context.configure(url=url, target_metadata=Base.metadata, literal_binds=True)

@@ -29,6 +29,7 @@ from app.application.ports.admin_agent import AdminAgentModelTurn, AdminAgentToo
 from app.application.ports.chat import ModelUnavailable
 from app.bootstrap import create_app
 from app.config import Settings
+from tests.admin_helpers import database_settings
 
 URL = os.getenv("PORTFOLIO_TEST_DATABASE_URL", "")
 pytestmark = [
@@ -134,7 +135,7 @@ async def system(monkeypatch):
         )
     settings = Settings(
         _env_file=None,
-        database_url=URL,
+        **database_settings(URL),
         gemini_models="fixture",
         gemini_api_key="",
         google_client_id="fixture-client",

@@ -1,129 +1,134 @@
-# Single-file runtime configuration with Docker Compose
+# Runtime configuration: one root .env as the source of truth
 
-Updated 20 October 2026. This supersedes the unactivated custom Apply/Parameter Store
-proposal. Source changes are prepared for review on `feat/single-env-runtime-configuration`; production activation has not been performed.
+Updated 20 October 2026, review branch `feat/single-env-runtime-configuration`,
+[PR #11](https://github.com/binhlam/Portfolio/pull/11). Production activation is pending.
 
-## Implemented behavior
+## Configuration contract
 
-Use **one ignored root `.env` per installation**, next to `docker-compose.prod.yml`.
-Both Compose backend services use `env_file: ./.env`. Compose reads every key/value
-in that file when creating backend, including newly added feature keys. There is no
-custom script, AWS parameter allowlist, additional backend env file, SSM Command
-document, installer, configuration Terraform resource or deployment Apply hook.
-The ordinary GitHub code-deployment workflow remains in place.
+Use **one ignored root `.env` per installation**, next to the Compose files. The
+single template is [`.env.example`](../.env.example). Both backend services have
+`env_file: ./.env` and **no `environment` block**. New keys, changed values and removed
+keys are read when backend is recreated. No Compose default or override supplies a
+replacement application value. No custom Apply script, Parameter Store automation,
+SSM Command document or configuration-specific Terraform resource is required.
 
-The shared file is not copied into the image or mounted inside backend. Compose
-injects its entries as process environment. Backend Settings reads process variables;
-its native `backend/.env` fallback is a separate non-Docker development option and
-is not required for Docker. Unknown environment entries do not automatically create
-Settings attributes: feature code must consume the key or declare its Settings field.
-Optional fields can have Python defaults; existing required/validated settings such
-as `GEMINI_MODELS` remain validated.
+Native Python runs also read this root `.env`; `backend/.env` is no longer read.
+Frontend reads public Google login settings from the API; it has no environment file.
+Legacy ignored files are not automatically deleted or imported. Do not use them as
+configuration sources. Update existing files in place rather than replacing real
+passwords with example placeholders.
 
-The root `.env` also supplies `${...}` interpolation for Compose. Explicit service
-`environment` overrides `env_file`. Retained overrides are the database URL assembled
-from DB variables (or local `DOCKER_DATABASE_URL`), existing Compose model/timeout and
-local S3/Grafana defaults, local proxy token/metadata behavior, and production guards:
-`ALLOW_DEV_ADMIN_LOGIN=false`, empty `LOCAL_ADMIN_PROXY_TOKEN`, and
-`AWS_EC2_METADATA_DISABLED=false`. Changing these explicit overrides is intentionally
-not accomplished by adding a conflicting value to the shared file. Ordinary new
-feature keys have no such override and require no YAML change.
+`APP_ENV`, `DB_HOST`, `DB_PORT`, `POSTGRES_USER`, `DB_PASSWORD`, `POSTGRES_DB` and
+`GEMINI_MODELS` are required backend settings. Python Settings validates them and
+constructs the PostgreSQL URL internally using SQLAlchemy URL construction, correctly
+escaping passwords/usernames with special characters. `DATABASE_URL`,
+`DOCKER_DATABASE_URL` and `MIGRATION_DATABASE_URL` are no longer application inputs;
+remove old entries to avoid confusing a future operator. No assembled URL is needed
+in the container environment. Optional feature settings have typed safe fallbacks
+for omission; the template explicitly lists all current deployment settings so
+normal operation is configured and inspected in `.env`, not Compose.
 
-Only backend imports the whole file; frontend, database and monitoring services
-continue receiving their explicitly configured values. Backend therefore also sees
-unrelated service values present in the shared file: this is the accepted tradeoff
-of using one file. Never attach the shared file to the browser/frontend. `.gitignore`
-and `backend/.dockerignore` exclude real env files. Keep host file permissions
-restricted (for example `chmod 600 .env`), and do not print expanded Compose config.
+For a separate schema-owner role, set both `MIGRATION_DB_USER` and
+`MIGRATION_DB_PASSWORD` in the same file. Alembic and explicit grant operations build
+an owner URL from those credentials plus the same host/port/database. The application
+continues using `POSTGRES_USER`/`DB_PASSWORD`. Without an owner pair, migrations use
+the normal connection, which suits the existing owner-based Compose deployment.
 
-## AWS prerequisites (configure once)
+Production must explicitly set `APP_ENV=production`, `ALLOW_DEV_ADMIN_LOGIN=false`,
+and an empty `LOCAL_ADMIN_PROXY_TOKEN`. Python rejects production development-login
+settings instead of silently overriding `.env`. `AWS_EC2_METADATA_DISABLED` is also
+explicit: normally `true` locally and `false` on EC2 when using the instance role.
+There is no inference of production from a Compose filename: set the mode correctly.
 
-1. Select the correct region and existing private core EC2 instance. Ensure SSM Agent
-   is installed and running. Attach `AmazonSSMManagedInstanceCore` to its instance
-   role, or equivalent least-privilege agent permissions. Preserve existing S3,
-   SNS and logging permissions; do not replace the existing role blindly.
-2. Ensure outbound HTTPS/DNS connectivity to the regional Systems Manager endpoints
-   through the existing egress route or appropriate VPC endpoints. A private subnet
-   alone does not establish SSM connectivity. No inbound SSH port or public IP is
-   required for Session Manager. Endpoint/NAT costs depend on the chosen network;
-   this change does not provision either.
-3. Give your operator identity permission to start/terminate/resume sessions for the
-   intended instance using the approved session document. In the EC2 Console choose
-   the instance → Connect → Session Manager. Confirm access before changing values.
-4. Deploy the reviewed code once, including both frontend/backend runtime-login
-   changes and Compose files. The removed automation was never activated by this
-   task, so there are no task-created AWS resources to uninstall.
-5. Keep the existing `/opt/Portfolio/.env`; add missing application values in place.
-   Do not replace its existing database password/user/database. Leave local static
-   AWS keys out of production when using the EC2 IAM role. Remove stale explicit
-   `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`, profile/endpoint
-   overrides from a copied local file; explicit credentials can supersede the role.
-   Verify containers can reach IMDS with your existing network/hop-limit settings.
-6. If session transcripts are enabled, terminal input/output may be captured. Use an
-   approved method for entering secrets without exposing them to shell history or
-   transcripts. Do not paste `.env` contents into chat, issues or workflow output.
+Only backend imports the whole shared file. Other services receive narrowly mapped
+variables in their required names, **without embedded deployment values/defaults**:
+PostgreSQL's `POSTGRES_PASSWORD` reads `DB_PASSWORD`, Nginx receives only the optional
+shared proxy token locally, and Grafana receives its named settings. The exporter uses a credential-free host/port/database DSN plus driver `PGUSER`/`PGPASSWORD` inputs, avoiding the legacy exporter parser's failure on whitespace passwords and keeping credentials out of its DSN. These mappings connect services; they do not define another configuration source.
+Backend also sees any unrelated service values in the shared file, an accepted
+tradeoff of using one file. Never import it wholesale into frontend.
+
+Do not copy `.env` into the image. It is ignored by Git and the backend Docker build.
+Restrict host permissions (`chmod 600 .env`). Process environment / explicit Settings
+arguments can be used by isolated tests/CI and override native dotenv loading; normal
+Compose operation obtains backend values from the root file only. Coordinate edits
+with code deployment so they do not race.
+
+## Before deploying this revision to AWS
+
+This revision removes old Compose fallbacks, so **prepare the existing production
+`.env` before running the new deployment**. The old running containers keep their
+existing environment until replaced.
+
+1. Configure Session Manager for the existing private core instance: running SSM
+   Agent, instance-role agent permissions such as `AmazonSSMManagedInstanceCore`,
+   operator session permissions, and outbound HTTPS/DNS connectivity to the regional
+   SSM endpoints through existing egress or suitable VPC endpoints. Preserve existing
+   S3/SNS/logging permissions. No inbound SSH/public IP is needed for this access.
+2. Open EC2 → instance → Connect → Session Manager. Use the account owning
+   `/opt/Portfolio` with Docker access (or appropriate sudo). Check the checkout path.
+3. Make a protected backup outside the checkout. Add the required components to the
+   **existing** `/opt/Portfolio/.env`, preserving the current database/user/password:
+
+   ```dotenv
+   APP_ENV=production
+   DB_HOST=db
+   DB_PORT=5432
+   POSTGRES_USER=your-existing-database-user
+   POSTGRES_DB=your-existing-database-name
+   DB_PASSWORD='your-existing-password'
+   ALLOW_DEV_ADMIN_LOGIN=false
+   LOCAL_ADMIN_PROXY_TOKEN=
+   AWS_EC2_METADATA_DISABLED=false
+   ```
+
+   `db:5432` is for this stack's existing PostgreSQL service. If the real target is an
+   external database, keep that target's actual host/port. These are not commands to
+   reset credentials. Changing `.env` does not rotate an existing database password.
+4. Remove retired URL variables and rename `DOCKER_LOCAL_ADMIN_PROXY_TOKEN` to
+   `LOCAL_ADMIN_PROXY_TOKEN` where applicable (production token stays empty). Check
+   the single template for other missing values. `AWS_REGION` is required by the
+   production awslogs configuration. Production does not require local-only Grafana
+   container settings or `DB_HOST_PORT`; those are consumed by the local stack.
+5. On EC2 prefer IAM-role credentials. Omit local static AWS keys/session tokens and
+   stale profile/endpoint overrides when using the role; they can supersede it.
+   Verify the existing container network/IMDS configuration supports the role.
+6. Deploy the reviewed code once, backend and frontend, after the file is ready.
+   This release changes URL assembly and Nginx's token name, so backend-only source
+   replacement is insufficient for the initial local-login transition.
+7. Verify API/database health, a fresh Google login page and a real authorized S3
+   upload whose returned URL uses the CDN domain. Unit/fixture tests do not prove
+   live IAM, OAuth origins, Gemini quota or bucket access.
+
+If session transcripts are enabled, terminal input/output can be captured. Use your
+approved secret-entry method; avoid echoing secrets into history/logs and never print
+expanded Compose config. The removed automation was never activated by this task;
+there are no task-created cloud resources to uninstall.
 
 References: [Session Manager setup](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-getting-started.html),
 [session logging](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-logging.html),
-[Compose env_file](https://docs.docker.com/reference/compose-file/services/#env_file).
+[Compose env_file](https://docs.docker.com/reference/compose-file/services/#env_file),
+[SQLAlchemy URL construction](https://docs.sqlalchemy.org/en/20/core/engines.html#creating-urls-programmatically).
 
-## File shape (examples only; preserve real existing values)
+## Routine changes after the initial deployment
 
-```dotenv
-POSTGRES_DB=portfolio
-POSTGRES_USER=portfolio_owner
-DB_PASSWORD=replace-on-server
-GEMINI_API_KEY=replace-on-server
-GEMINI_MODELS=your-enabled-model-id
-GOOGLE_CLIENT_ID=your-public-client-id.apps.googleusercontent.com
-MODEL_TIMEOUT_SECONDS=60
-MEDIA_STORAGE_MODE=s3
-USE_S3_MEDIA=true
-S3_BUCKET_NAME=your-existing-media-bucket
-AWS_REGION=eu-central-1
-CDN_BASE_URL=https://your-existing-cdn-domain
-GRAFANA_PUBLIC_URL=https://your-monitoring-domain
-SNS_TOPIC_ARN=your-existing-topic-arn
-# Example optional future feature; code must already consume it:
-DOCUMENT_TIMEOUT_SECONDS=90
-```
-
-Quote values according to Compose dotenv syntax; single quotes preserve literal
-`$` characters. Do not shell `source` this file as a substitute for `env_file`.
-These variables are application configuration, not changes to the entire Linux
-machine environment. Avoid adding process-control variables such as `PATH` or
-`PYTHONPATH` unless a feature explicitly requires them.
-
-## Routine edit and apply (no image build)
-
-Coordinate configuration edits with code deployments; concurrent operations can
-race. Expect brief backend downtime during replacement.
-
-In the Session Manager terminal, use the account that owns the checkout/has Docker
-access (or appropriate sudo). This procedure assumes `/opt/Portfolio` and the current
-production Compose file; verify the host path before running it.
-
-1. Make a protected copy of `.env` **outside the repository**, for example in a
-   restricted operator backup directory. Edit the original `.env` in place. Keep
-   the backup until validation succeeds; remove it according to your secret-retention
-   policy afterward. The procedure provides manual rollback, not automatic rollback.
-2. From `/opt/Portfolio`, validate syntax without printing resolved credentials:
+1. Back up `.env` outside the checkout and edit that same file. Restrict the backup
+   and remove it according to your secret-retention policy after validation.
+2. Validate Compose without displaying expanded credentials:
 
    ```sh
+   cd /opt/Portfolio
    docker compose -f docker-compose.prod.yml config -q
    ```
 
-   This checks Compose syntax, not key validity or whether an AWS credential works.
-3. Recreate only backend with the locally available image:
+   This validates service wiring, not Python Settings, external credentials or quota.
+3. Recreate only backend with the locally available image; no image build/pull,
+   migrations, database restart or `down` operation:
 
    ```sh
    docker compose -f docker-compose.prod.yml up -d --no-build --pull never --no-deps --force-recreate backend
    ```
 
-   `docker compose restart` retains the old environment. Do not run `down`, rebuild
-   images or restart the database for this operation. For local Docker use the same
-   command without `-f docker-compose.prod.yml`.
-4. Validate and reload Nginx so its upstream resolves the new backend container:
+4. Validate/reload Nginx to resolve the replacement backend and check health:
 
    ```sh
    docker compose -f docker-compose.prod.yml exec -T frontend nginx -t
@@ -131,81 +136,94 @@ production Compose file; verify the host path before running it.
    curl --fail --silent --show-error http://localhost/api/health
    ```
 
-   Retry health briefly while backend workers start. Check the API and database
-   health fields, rather than assuming HTTP 200 alone means every dependency is
-   healthy. Refresh the browser and verify the feature whose configuration changed.
-5. For Google login, check a fresh login page. For S3 changes, test a real authorized
-   upload and verify that its returned URL uses `CDN_BASE_URL` and the asset loads.
-   Health alone does not prove S3 permissions, OAuth origins or Gemini quota.
+   Allow workers to finish starting; check API and database health fields, not HTTP
+   200 alone. Refresh the browser and verify the feature whose values changed.
 
-If validation fails, restore the protected previous `.env`, repeat the same backend
-recreate and Nginx reload, and check health. Do not roll back database data/schema.
-A rollback restores configuration only, not an incompatible new code release.
+A simple container `restart` retains the old environment. New feature code still
+needs its normal code deployment once; later supported key/value changes need only
+recreation. Changes to another service's own settings require recreating that service
+as appropriate. For the local stack omit `-f docker-compose.prod.yml`.
 
-## Adding, changing and deleting keys
+If validation fails, restore the previous compatible `.env`, recreate backend,
+reload Nginx and check health. Rollback is manual and configuration-only; this does
+not undo a code/schema release. Expect brief backend downtime and coordinate changes.
 
-- Add `NEW_FEATURE_ENABLED=true`: next backend creation receives it without YAML edits.
-- Update a value: next backend creation receives the replacement.
-- Delete an optional key: next backend creation no longer injects it, so application
-  defaults apply unless an image ENV/explicit Compose override still supplies it.
-- Blank is different from absent. `KEY=` supplies an empty string; it does not mean
-  “use the default” for every parser. Required/invalid values can prevent startup.
-- New feature implementation still requires its normal code release. Later value
-  changes require no rebuild when the code is already in the deployed image.
-- Editing `.env` does not rotate an existing PostgreSQL database password; database
-  credential rotation is a coordinated separate operation.
+## Local and native operation
+
+For a new installation, copy the root `.env.example` to `.env` and configure actual
+values. For an existing installation merge missing keys; never overwrite it blindly.
+Docker uses `DB_HOST=db`, `DB_PORT=5432`. A native backend connecting through the local
+Compose port uses `DB_HOST=127.0.0.1`, `DB_PORT=<DB_HOST_PORT>` instead; change the one
+file for the actual execution mode. There is no hidden Docker URL override. The native `scripts/dev.py` launcher also passes the root file to Uvicorn so SDK environment consumers receive the same values; a manual native Uvicorn launch must use its `--env-file` option too.
+
+Set `APP_ENV=local` before running
+`python3 backend/scripts/configure_docker_local_admin.py`. It writes local-only login
+settings and one shared `LOCAL_ADMIN_PROXY_TOKEN` to the root file, reuses a valid
+quoted/unquoted token and refuses a production file. Nginx receives only that token;
+loopback/peer checks still apply. The native provisioner creates only a fresh local
+DB/roles and the same root file; it refuses existing resources/files. It never runs
+automatically at application startup. Optional owner components support explicit
+Alembic/grant operations without exporting a full database URL.
 
 ## Frontend runtime settings
 
-Google Client ID is read from backend `/api/analytics/login-options` with
-`Cache-Control: no-store`. Only `dev_login` and `google_client_id` are public. Login
-waits for configuration and reports load/missing-ID errors without stale build
-fallback. After the initial code release, changing `GOOGLE_CLIENT_ID`, recreating
-backend and refreshing the login page works without a frontend build. Existing
-Google OAuth origin/redirect restrictions still apply.
-
-Arbitrary `VITE_*` variables do **not** become browser runtime settings just because
-they exist in `.env`; a future public setting needs an explicit safe runtime reader.
-Never expose secrets through a VITE variable or general environment-dump endpoint.
+Google login fetches only public `google_client_id` and `dev_login` from backend
+`/api/analytics/login-options`, with `Cache-Control: no-store`. It waits for valid
+settings and has no stale VITE build fallback. After the initial release, changing
+`GOOGLE_CLIENT_ID`, recreating backend and reloading the login page requires no
+frontend rebuild. Existing OAuth origin/redirect restrictions still apply.
+Arbitrary future `VITE_*` variables remain build-time unless explicitly implemented
+through a safe public runtime reader. Never expose secrets or an environment dump.
 
 ## Verification
 
 Verified on 20 October 2026:
 
-- Full backend suite: **164 passed, 3 skipped** against a newly migrated disposable
-  PostgreSQL 16 database. The three skipped cases are opt-in live Gemini tests.
-- Both real Compose backend definitions: add/update/delete arbitrary keys, preserve
-  existing defaults and database mapping, prevent production development-login
-  overrides, and keep arbitrary shared values out of other services.
-- Two real Docker lifecycle cases: quoted literal dollar/hash values survive;
-  restart retains the old environment; recreate reads changed/new keys; deletion
-  restores a synthetic feature's code default; the image ID remains unchanged.
-- Frontend: **58 tests passed across 13 suites**; production TypeScript/Vite build
-  passed. Existing bundle-size/dynamic-import warnings remain non-fatal.
-- Browser: **12/12 passed** with the actual API and disposable PostgreSQL, fixture
-  model/AWS, at widths 390/768/1024/1440/1920 and a 720×500 reflow viewport. Mobile
-  tests were corrected to switch Draft/Chat tabs as the implemented UI requires;
-  viewport, keyboard focus and refinement assertions remain enabled.
-- Terraform formatting/validation and **2 offline mock tests passed** after removing
-  the custom resources/tests. Both actual root Compose configurations validate with
-  `config -q`; changed Python passes Ruff and `git diff --check` passes.
+- Full backend regression: **186 passed, 3 skipped** against a newly migrated
+  disposable PostgreSQL 16 database. The three skipped cases are opt-in live Gemini
+  checks; model/AWS behavior in regression/browser tests is fixture-based.
+- Both real Compose definitions have no backend `environment` block. Tests verify
+  arbitrary new/updated/deleted keys, explicit .env values, no reintroduced YAML
+  defaults, correct required-key/port validation and production login rejection.
+- Python URL tests cover special characters in usernames/passwords, IPv6 host syntax,
+  separate migration-owner components, secret-safe representations/errors and ignored
+  legacy full-URL variables. Native Settings points at the single root file.
+- Real disposable Docker checks verify restart versus recreate, unchanged image ID,
+  key removal/default behavior, literal dollar values, actual PostgreSQL connections
+  with a password containing spaces and URL punctuation, and successful exporter
+  `pg_up=1` with that same password. The exporter uses `PGUSER`/`PGPASSWORD` so its
+  legacy DSN parser never receives the password. Read-only mounts supply the current
+  config module to a cached backend image; no application data volume is mounted.
+- The actual Nginx entrypoint passes all three container checks: blank token, valid
+  canonical token, and invalid-token rejection. The local-login helper also refuses
+  production and preserves an existing quoted token in temporary-file tests.
+- Frontend: **58/58 passed across 13 suites** with `npm test -- --maxWorkers=2`;
+  TypeScript/Vite production build passed with existing non-fatal bundle warnings.
+  An earlier concurrently loaded run hit the archive-navigation test's 15-second
+  timeout; the complete bounded-worker rerun passed without changing that test.
+- Browser: **12/12 passed** with the actual test API, disposable PostgreSQL and
+  fixture model/AWS, including 390/768/1024/1440/1920 widths and 720×500 reflow.
+- Changed Python passes Ruff from the backend project directory; shell syntax,
+  actual local/production Compose validation, YAML contract and `git diff --check`
+  pass. Terraform source is unchanged in this refinement; the earlier two offline
+  mock checks remain separate evidence, not a new AWS verification.
 
-The lifecycle checks use synthetic values, an existing Python image, no network and
-no application volumes. Database/browser checks use a separate disposable PostgreSQL
-container; all fixture containers are removed afterward. Runtime Portfolio containers
-and content were not replaced or edited. Production SSM/IAM, OAuth and S3 remain AWS
-acceptance checks for the operator; no live cloud configuration has been applied.
-The verification above did not deploy the application or activate AWS configuration; production rollout remains a separate step.
+All disposable containers/networks are removed afterward. Existing local root .env
+values were preserved and missing formerly implicit values materialized from the
+running local configuration; the shared proxy-token key was renamed in that same
+ignored file. No runtime Portfolio container was restarted/replaced and no runtime
+content was mutated. AWS permissions, OAuth origins, Gemini quota and live S3/CDN
+still require production acceptance checks. No production deployment was performed.
 
-To repeat only the configuration contract and lifecycle cases from `backend/`:
+To repeat the focused configuration checks from `backend/`:
 
 ```sh
-GEMINI_MODELS=fixture RUN_COMPOSE_ENV_DOCKER_TESTS=1 .venv/bin/python -m pytest tests/unit/test_compose_environment.py -q
+RUN_COMPOSE_ENV_DOCKER_TESTS=1 .venv/bin/python -m pytest tests/unit/test_config.py tests/unit/test_compose_environment.py -q
 ```
 
-Docker Compose CLI is required; the opt-in lifecycle cases additionally require a
-running Docker engine and the local `python:3.12-alpine` image (they never pull).
-For the full database/browser suite, configure a separately migrated database ending
-in `_test`, set both `DATABASE_URL` and `PORTFOLIO_TEST_DATABASE_URL` to it, and use the
-existing [admin acceptance checklist](admin-review-workspace.md). Never point reset
-or browser-test servers at runtime content.
+Docker lifecycle cases require a running local engine and cached backend, frontend,
+PostgreSQL 16 and exporter images; they never pull/build. For the complete database
+and browser suites, use the explicit component-based fixture setup in the
+[admin acceptance checklist](admin-review-workspace.md). `PORTFOLIO_TEST_DATABASE_URL`
+is a test-only safety/fixture descriptor ending in `_test`; the app itself receives
+connection components. Never point reset or browser servers at runtime content.

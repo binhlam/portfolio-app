@@ -43,7 +43,7 @@ S3/SNS are not part of a PostgreSQL transaction. Approval queues explicit `admin
 
 ## Authentication and operational behavior
 
-All admin writes, uploads, draft/archive reads, analytics and monitoring use verified HttpOnly sessions. Session tokens are random and only hashes persist in PostgreSQL, so workers share the same session/revocation state. Fixed legacy browser tokens are not authorization. Local development login is disabled by default. Native requests require explicit configuration and a real loopback peer. Docker development uses loopback-bound application ports and a private, constant-time-checked proxy token injected by Nginx; Host and forwarded headers alone cannot enable login. `python3 backend/scripts/configure_docker_local_admin.py` creates this configuration in the ignored root `.env`. The production Compose configuration forces development login off and passes no proxy token.
+All admin writes, uploads, draft/archive reads, analytics and monitoring use verified HttpOnly sessions. Session tokens are random and only hashes persist in PostgreSQL, so workers share the same session/revocation state. Fixed legacy browser tokens are not authorization. Local development login is disabled by default. Native requests require explicit configuration and a real loopback peer. Docker development uses loopback-bound application ports and a private, constant-time-checked proxy token injected by Nginx; Host and forwarded headers alone cannot enable login. `python3 backend/scripts/configure_docker_local_admin.py` creates this configuration in the ignored root `.env`. The root `.env` must set `APP_ENV=production`, `ALLOW_DEV_ADMIN_LOGIN=false` and an empty `LOCAL_ADMIN_PROXY_TOKEN` for production. Python rejects conflicting production values; Compose does not override them.
 
 Public lists hide archived records; published archived permalinks retain their previous behavior. Unpublished detail reads require authentication. The public chatbot continues to retrieve published, active content only. Origin checks cover POST, PUT, PATCH and DELETE. Nginx limits admin chat requests and permits the bounded preparation deadline.
 
@@ -70,10 +70,16 @@ Three opt-in live Gemini checks use only synthetic test data: prepare and refine
 Run only against an explicitly disposable database whose name ends in `_test`:
 
 ```sh
-# backend: migrate a disposable database, not the portfolio runtime database
-DATABASE_URL="$PORTFOLIO_TEST_DATABASE_URL" GEMINI_MODELS=fixture alembic upgrade head
-DATABASE_URL="$PORTFOLIO_TEST_DATABASE_URL" GEMINI_MODELS=fixture alembic check
-RUN_POSTGRES_TESTS=1 RUN_ORDER_DB_TESTS=1 DATABASE_URL="$PORTFOLIO_TEST_DATABASE_URL" pytest -m 'not live'
+# backend: explicit synthetic component values for a disposable database only
+export APP_ENV=test DB_HOST=127.0.0.1 DB_PORT=5432
+export POSTGRES_USER=portfolio_test DB_PASSWORD=fixture-only POSTGRES_DB=portfolio_test
+export MIGRATION_DB_USER= MIGRATION_DB_PASSWORD=
+export ALLOW_DEV_ADMIN_LOGIN=false LOCAL_ADMIN_PROXY_TOKEN= GEMINI_API_KEY= GEMINI_MODELS=fixture
+# Test-only descriptor for reset safety/browser fixtures; not an application input.
+export PORTFOLIO_TEST_DATABASE_URL=postgresql+psycopg://portfolio_test:fixture-only@127.0.0.1:5432/portfolio_test
+alembic upgrade head
+alembic check
+RUN_POSTGRES_TESTS=1 RUN_ORDER_DB_TESTS=1 pytest -m 'not live'
 
 # frontend
 npm ci
@@ -90,7 +96,7 @@ No production deployment, production schema migration, remote Git publication or
 
 1. Back up the target database and verify current migration/role permissions.
 2. Build backend/frontend artifacts and apply `20261018_admin_workspace` with the migration role before replacing application containers. The deployment workflow now follows this order.
-3. Confirm the runtime role can access the new admin tables. The legacy local provisioner grants only SELECT. After migration, explicitly run `DATABASE_URL=<owner connection> python scripts/grant_runtime_access.py --role portfolio_app` for that limited role. The script grants only the required named-table operations and page-view sequence usage, never user-role edits or schema ownership. It does not revoke privileges already inherited from PUBLIC or an existing role; retain the provisioner's restricted public-schema baseline. Deployments with a different runtime role use its name; deployments using the schema owner do not need this step.
+3. Confirm the runtime role can access the new admin tables. The legacy local provisioner grants only SELECT. After migration, explicitly run `python -m scripts.grant_runtime_access --role portfolio_app` after configuring the root file's `MIGRATION_DB_USER`/`MIGRATION_DB_PASSWORD` pair for that limited role. The script grants only the required named-table operations and page-view sequence usage, never user-role edits or schema ownership. It does not revoke privileges already inherited from PUBLIC or an existing role; retain the provisioner's restricted public-schema baseline. Deployments with a different runtime role use its name; deployments using the schema owner do not need this step.
 4. Configure Google OAuth and, if wanted, S3/CDN/SNS. Repository-storage mode uses `/api/media/…` and a persistent upload volume. The current Docker application uses S3 and the configured `https://cdn.lbapps.dev` base URL. Existing `/images/…` references can be explicitly migrated to verified CDN URLs without changing article text. This local migration copied exact URLs from production; it did not download or republish images.
 5. Sign in again: previous process-local cookies and fixed tokens are deliberately invalid. Verify review/approve/reject on a designated nonpublic record before normal use.
 6. Verify live AWS receipt/status separately. CDN domain/certificate and external Grafana credentials remain deployment configuration, not assumed facts.
@@ -109,7 +115,7 @@ Approve records the exact reviewed candidate and queues a document-post operatio
 
 A storage failure produces `apply_failed`, with an explicit message that the article has not been saved. The wizard offers **Retry approved image upload**. Retrying uses the same approved bytes and content-addressed object names; S3 object metadata is checked before a retry can reuse an existing object. The dispatcher does not automatically retry an uncertain outcome. A concurrent article edit produces a conflict and requires a fresh review. An already-uploaded image may remain in storage after a later image or database conflict; no incomplete article is saved and receipts identify uploaded assets. SNS retains its separate no-automatic-replay policy.
 
-For local Docker S3 testing, set `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and optional `AWS_SESSION_TOKEN` in the ignored repository-root `.env`, then recreate the backend. Bucket, region and CDN settings use the existing environment fields. Credentials are runtime backend configuration, never frontend build variables or committed source. Production can use its normal AWS role credential chain; the local-only metadata-service disable flag is not applied to production Compose.
+For local Docker S3 testing, set `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and optional `AWS_SESSION_TOKEN` in the ignored repository-root `.env`, then recreate the backend. Bucket, region and CDN settings use the existing environment fields. Credentials are runtime backend configuration, never frontend build variables or committed source. Production can use its normal AWS role credential chain; `AWS_EC2_METADATA_DISABLED` is explicit in `.env`: normally true locally and false when using an EC2 role. No Compose override changes it.
 
 
 ## Publishing and responsive workspace controls

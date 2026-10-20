@@ -16,13 +16,14 @@ from app.adapters.outbound.persistence.models import (
 from app.application.ports.admin_agent import AdminAgentModelTurn, AdminAgentToolCall
 from app.bootstrap import create_app
 from app.config import Settings
+from tests.admin_helpers import database_settings
 
 url = os.environ["PORTFOLIO_TEST_DATABASE_URL"]
 assert url.split("?")[0].endswith("_test"), "E2E server only accepts a disposable test database"
 app = create_app(
     Settings(
         _env_file=None,
-        database_url=url,
+        **database_settings(url),
         gemini_models="fixture",
         gemini_api_key="",
         allow_dev_admin_login=True,

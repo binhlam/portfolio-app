@@ -4,17 +4,17 @@ services:
     container_name: portfolio-db
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-portfolio}
-      POSTGRES_USER: ${POSTGRES_USER:-portfolio_owner}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-portfolio_local_dev}
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
     ports:
-      - "${DB_HOST_PORT:-5433}:5432"
+      - "${DB_HOST_PORT:?Set DB_HOST_PORT in .env}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     networks:
       - portfolio_net
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-portfolio_owner} -d ${POSTGRES_DB:-portfolio}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:?Set POSTGRES_USER in .env} -d ${POSTGRES_DB:?Set POSTGRES_DB in .env}"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -30,18 +30,6 @@ services:
     # New runtime keys need only be added to this single ignored root .env.
     env_file:
       - ./.env
-    environment:
-      # Retain local connection/proxy settings and existing local-only defaults.
-      DATABASE_URL: ${DOCKER_DATABASE_URL:-postgresql+psycopg://${POSTGRES_USER:-portfolio_owner}:${DB_PASSWORD:-portfolio_local_dev}@db:5432/${POSTGRES_DB:-portfolio}}
-      GEMINI_MODELS: ${GEMINI_MODELS:-gemini-3.6-flash,gemini-3.7-flash,gemini-3.8-flash,gemini-flash-lite-latest}
-      MODEL_TIMEOUT_SECONDS: ${MODEL_TIMEOUT_SECONDS:-60}
-      LOCAL_ADMIN_PROXY_TOKEN: ${DOCKER_LOCAL_ADMIN_PROXY_TOKEN:-}
-      AWS_EC2_METADATA_DISABLED: "true"
-      MEDIA_STORAGE_MODE: ${MEDIA_STORAGE_MODE:-s3}
-      USE_S3_MEDIA: ${USE_S3_MEDIA:-true}
-      S3_BUCKET_NAME: ${S3_BUCKET_NAME:-portfolio-media-123456789012}
-      CDN_BASE_URL: ${CDN_BASE_URL:-https://cdn.lbapps.dev}
-      GRAFANA_PUBLIC_URL: ${GRAFANA_PUBLIC_URL:-http://localhost:3000/d/portfolio-central-hub/portfolio-and-postgresql-central-monitoring}
     tmpfs:
       - /tmp/portfolio-documents:rw,noexec,nosuid,size=64m,mode=1777
     volumes:
@@ -57,7 +45,7 @@ services:
       context: ./frontend
     container_name: portfolio-frontend
     environment:
-      - DOCKER_LOCAL_ADMIN_PROXY_TOKEN=${DOCKER_LOCAL_ADMIN_PROXY_TOKEN:-}
+      - LOCAL_ADMIN_PROXY_TOKEN=${LOCAL_ADMIN_PROXY_TOKEN}
     tmpfs:
       - /tmp/portfolio-request-body:rw,noexec,nosuid,size=64m,mode=1777
     restart: unless-stopped
@@ -75,7 +63,10 @@ services:
     container_name: central-postgres-exporter
     restart: unless-stopped
     environment:
-      DATA_SOURCE_NAME: "postgresql://${POSTGRES_USER:-portfolio_owner}:${DB_PASSWORD:-portfolio_local_dev}@db:5432/${POSTGRES_DB:-portfolio}?sslmode=disable"
+      # Keep credentials out of the exporter DSN (including whitespace passwords).
+      DATA_SOURCE_NAME: "host=${DB_HOST:?Set DB_HOST in .env} port=${DB_PORT:?Set DB_PORT in .env} dbname=${POSTGRES_DB:?Set POSTGRES_DB in .env} sslmode=disable"
+      PGUSER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
+      PGPASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
     depends_on:
       db:
         condition: service_healthy
@@ -104,11 +95,11 @@ services:
     ports:
       - "3000:3000"
     environment:
-      - GF_SECURITY_ADMIN_USER=${GRAFANA_ADMIN_USER:-admin}
-      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-admin}
-      - GF_AUTH_ANONYMOUS_ENABLED=true
-      - GF_AUTH_ANONYMOUS_ORG_ROLE=Admin
-      - GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH=/etc/grafana/provisioning/dashboards/portfolio-overview.json
+      - GF_SECURITY_ADMIN_USER=${GRAFANA_ADMIN_USER:?Set GRAFANA_ADMIN_USER in .env}
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD in .env}
+      - GF_AUTH_ANONYMOUS_ENABLED=${GRAFANA_ANONYMOUS_ENABLED:?Set GRAFANA_ANONYMOUS_ENABLED in .env}
+      - GF_AUTH_ANONYMOUS_ORG_ROLE=${GRAFANA_ANONYMOUS_ORG_ROLE:?Set GRAFANA_ANONYMOUS_ORG_ROLE in .env}
+      - GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH=${GRAFANA_HOME_DASHBOARD:?Set GRAFANA_HOME_DASHBOARD in .env}
     volumes:
       - ./infra/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
       - grafana_data:/var/lib/grafana

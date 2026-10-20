@@ -35,3 +35,16 @@ def authorize_test_app(app, client=None):
     )
     if client:
         client.cookies.set("portfolio_admin_session", "fixture-session")
+
+
+def database_settings(url):
+    """Describe a disposable database using application connection components."""
+    from sqlalchemy.engine import make_url
+
+    parsed = make_url(url)
+    assert parsed.database.endswith("_test"), "Only disposable databases are accepted"
+    return {
+        "app_env": "test", "db_host": parsed.host, "db_port": parsed.port,
+        "postgres_user": parsed.username, "db_password": parsed.password,
+        "postgres_db": parsed.database,
+    }

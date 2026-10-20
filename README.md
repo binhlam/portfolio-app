@@ -46,20 +46,27 @@ See the [MCP content and verification notes](docs/mcp-knowledge/2026-10-09/READM
 
 ## Running locally
 
-Docker Compose runs frontend, backend, PostgreSQL and local monitoring. For an existing database, set `DOCKER_DATABASE_URL` explicitly; do not assume a host-native database is the same as the Compose database.
+Docker Compose runs frontend, backend, PostgreSQL and local monitoring. The ignored
+repository-root `.env` is the configuration source for both Docker and native Python.
+For a fresh installation copy [`.env.example`](.env.example) to `.env` and configure
+actual values; for an existing installation merge missing keys without overwriting
+credentials. There are no separate backend/frontend env templates or active fallbacks.
 
-Create a root `.env` with your own configuration:
+Both Compose backend services read the whole file through `env_file` with no
+`environment` overrides. Python builds the database URL from `DB_HOST`, `DB_PORT`,
+`POSTGRES_USER`, `DB_PASSWORD` and `POSTGRES_DB`; no `DATABASE_URL` or
+`DOCKER_DATABASE_URL` is needed. Docker normally uses `db:5432`; an external database
+uses its actual reachable host/port. Models, timeout, storage/CDN, monitoring, AWS
+credential-provider settings and local-login values are explicitly listed in `.env`.
 
-```env
-POSTGRES_DB=portfolio
-POSTGRES_USER=portfolio_owner
-DB_PASSWORD=YOUR_LOCAL_DATABASE_PASSWORD
-GEMINI_API_KEY=YOUR_API_KEY
-GEMINI_MODELS=YOUR_ENABLED_MODEL_ID
-GOOGLE_CLIENT_ID=YOUR_GOOGLE_CLIENT_ID
-```
-
-`GEMINI_MODELS` accepts comma-separated model IDs. Keep credentials in local configuration. The login page reads the public `GOOGLE_CLIENT_ID` from the backend at runtime; no frontend environment file or build argument is needed. Both Compose stacks pass the single ignored root `.env` to backend through `env_file`, so new backend keys do not need YAML entries. Development login is disabled unless explicitly enabled for loopback requests. For Docker development, run `python3 backend/scripts/configure_docker_local_admin.py` from the repository root before starting the stack. This explicitly enables local login and creates a private proxy token in the ignored root `.env`; no Google localhost origin is required for that development-only flow. Frontend/API ports bind to loopback. Production Compose always disables development login and uses Google sign-in.
+Set `APP_ENV=local` for local use. Development login requires explicit opt-in through
+`python3 backend/scripts/configure_docker_local_admin.py`, which creates one shared
+`LOCAL_ADMIN_PROXY_TOKEN` in the ignored root file. Production must set
+`APP_ENV=production`, `ALLOW_DEV_ADMIN_LOGIN=false` and an empty proxy token; invalid
+combinations fail Python validation rather than being silently overridden in Compose.
+The login page obtains public Google Client ID from backend at runtime, so no frontend
+env file or client-ID build argument is needed. See the [configuration/migration
+runbook](docs/runtime-configuration.md) before the first rollout of this revision.
 
 ```bash
 docker compose up -d db
@@ -70,7 +77,7 @@ docker compose up -d
 
 Open the [website](http://localhost), [API documentation](http://localhost:8000/docs) or [MCP endpoint](http://localhost:8000/mcp/). Migrations prepare the schema; they do not populate project articles.
 
-For development without Docker, use Python 3.12+, Node.js 20+ and PostgreSQL. Put backend configuration in `backend/.env`, using `localhost` as the database host. Run migrations with `DATABASE_URL` set to the schema-owner connection, then use the runtime role for the application. If using the limited role created by the provisioner, apply `scripts/grant_runtime_access.py --role portfolio_app` with the owner connection after migration.
+For development without Docker, use Python 3.12+, Node.js 20+ and PostgreSQL. Keep configuration in the same root `.env`, using the actual reachable `DB_HOST`/`DB_PORT` (for a local Compose database from a native process, `127.0.0.1` and its published port). Optional `MIGRATION_DB_USER` and `MIGRATION_DB_PASSWORD` configure a separate schema owner for Alembic; runtime credentials stay unchanged. If using the limited role created by the provisioner, apply `scripts/grant_runtime_access.py --role portfolio_app` with the owner connection after migration.
 
 ```bash
 cd backend
