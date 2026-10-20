@@ -1,4 +1,4 @@
-from sqlalchemy import Boolean, DateTime, Integer, String, Text, false
+from sqlalchemy import BigInteger, Boolean, DateTime, Integer, String, Text, false
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 from sqlalchemy.sql import func
@@ -122,3 +122,10 @@ class AdminEffectRecord(Base):
     status: Mapped[str] = mapped_column(String(30), default="queued")
     started_at: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     result: Mapped[dict] = mapped_column(JSONB, default=dict)
+
+
+class CacheInvalidationRecord(Base):
+    """Committed content changes awaiting Redis invalidation and publication."""
+
+    __tablename__ = "cache_invalidations"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)

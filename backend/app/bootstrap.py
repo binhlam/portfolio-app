@@ -11,11 +11,10 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.adapters.inbound.http.routes import create_router
 from app.adapters.inbound.mcp.server import create_mcp_server
-from app.adapters.outbound.ai.gemini import GeminiLanguageModel
+from app.adapters.outbound.ai.resilient_gemini import PinnedGeminiLanguageModel
 from app.adapters.outbound.mcp.client import MCPToolGateway
 from app.adapters.outbound.metrics.process_metrics import BackendProcessCollector
 from app.adapters.outbound.metrics.request_timing import (
-    ObservedAsyncSession,
     ObservedPool,
     RequestTimingMiddleware,
     instrument_engine,
@@ -28,6 +27,7 @@ from app.adapters.outbound.persistence.repository import (
 from app.adapters.outbound.storage.media_storage import MediaStorageAdapter
 from app.application.use_cases.answer_project_question import AnswerProjectQuestion
 from app.application.use_cases.profile import GetProfile
+from app.application.use_cases.resilient_chat import ResilientChat
 from app.application.use_cases.projects import (
     GetProject,
     ListProjects,
@@ -46,23 +46,44 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         connect_args={"connect_timeout": 5, "options": "-c statement_timeout=5000"},
     )
     instrument_engine(engine)
-    repository = PostgresProjectRepository(async_sessionmaker(engine, expire_on_commit=False, class_=ObservedAsyncSession))
-    profile_repository = PostgresProfileRepository(
-        async_sessionmaker(engine, expire_on_commit=False, class_=ObservedAsyncSession)
-    )
+    from app.adapters.outbound.cache.redis_queries import RedisQueries
+    from app.adapters.outbound.persistence.cache_session import ContentSession
+    from app.application.ports.query_cache import UncachedQueries
+
+    cache = RedisQueries(settings.redis_url.get_secret_value(), engine, settings.cache_ttl_seconds) if settings.redis_url.get_secret_value() else None
+    sessions = async_sessionmaker(engine, expire_on_commit=False, class_=ContentSession,
+                                 info={"query_cache": cache})
+    repository = PostgresProjectRepository(sessions)
+    profile_repository = PostgresProfileRepository(sessions)
     get_profile = GetProfile(profile_repository)
     get_project = GetProject(repository)
     list_projects = ListProjects(repository)
     save_project = SaveProject(repository)
-    mcp = create_mcp_server(get_project, list_projects, get_profile)
+    mcp = create_mcp_server(get_project, list_projects, get_profile, cache=cache)
     mcp_http = mcp.http_app(path="/")
     models_list = [m.strip() for m in settings.gemini_models.split(",") if m.strip()]
-    model = GeminiLanguageModel(
-        settings.gemini_api_key.get_secret_value(),
-        models_list,
-        settings.model_timeout_seconds,
+    chat_model_names = [
+        m.strip()
+        for m in settings.gemini_models.split(",")
+        if m.strip()
+    ]
+    # Environment order defines primary and standbys; never choose a model by name here.
+    chat_models = [
+        (
+            name,
+            PinnedGeminiLanguageModel(
+                settings.gemini_api_key.get_secret_value(), name,
+                settings.chat_provider_timeout_seconds,
+            ),
+        )
+        for name in list(dict.fromkeys(chat_model_names))[:settings.chat_model_attempts]
+    ]
+    public_gateway = MCPToolGateway(mcp, cache_discovery=True)
+    answer = ResilientChat(
+        [(name, AnswerProjectQuestion(model, public_gateway)) for name, model in chat_models],
+        total_timeout=settings.chat_total_timeout_seconds,
+        cooldown_seconds=settings.chat_model_cooldown_seconds,
     )
-    answer = AnswerProjectQuestion(model, MCPToolGateway(mcp))
     media_storage = MediaStorageAdapter(
         use_s3=settings.is_s3_media_enabled,
         s3_bucket_name=settings.s3_bucket_name,
@@ -86,7 +107,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     from app.adapters.outbound.admin_effects import AdminEffectDispatcher
     from app.adapters.outbound.persistence.admin_workspace import PostgresAdminWorkspaceStore
 
-    sessions = async_sessionmaker(engine, expire_on_commit=False, class_=ObservedAsyncSession)
     admin_store = PostgresAdminWorkspaceStore(
         sessions,
         {
@@ -133,6 +153,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         async with mcp_http.lifespan(app):
+            if cache:
+                await cache.start()
             loop_observer = asyncio.create_task(observe_event_loop())
             try:
                 yield
@@ -141,7 +163,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 with suppress(asyncio.CancelledError):
                     await loop_observer
                 await admin_agent_model.close()
-                await model.close()
+                for _, chat_model in chat_models:
+                    await chat_model.close()
+                if cache:
+                    await cache.close()
                 await engine.dispose()
                 trace_provider.shutdown()
 
@@ -234,14 +259,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "database": "connected",
             "project_count": count,
             "chat": "configured" if configured else "missing_api_key",
-            "model": models_list[0] if models_list else "none",
+            "model": chat_model_names[0] if chat_model_names else "none",
             "mcp_transport": "in-process",
             "media_storage": media_storage.storage_mode,
         }
 
     from app.adapters.inbound.http.analytics_routes import router as analytics_router
 
-    app.state.sessions = async_sessionmaker(engine, expire_on_commit=False, class_=ObservedAsyncSession)
+    app.state.sessions = sessions
+    app.state.query_cache = cache
+    from app.application.use_cases.public_queries import PublicQueries
+    public_queries = PublicQueries(get_project, list_projects, cache or UncachedQueries(), media_storage.resolve_project_dict)
+    app.state.public_queries = public_queries
+    from app.adapters.inbound.http.content_events import create_content_events_router
+    app.include_router(create_content_events_router(cache))
     app.state.admin_session_store = PostgresAdminSessions(sessions)
     app.state.allow_dev_admin_login = settings.allow_dev_admin_login
     app.state.local_admin_proxy_token = settings.local_admin_proxy_token.get_secret_value()
@@ -263,6 +294,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             save_project,
             answer,
             ReorderProjects(repository),
+            public_queries=public_queries,
             media_storage=media_storage,
             grafana_public_url=settings.grafana_public_url,
         )

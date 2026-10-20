@@ -4,6 +4,7 @@ from dataclasses import asdict
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, File, HTTPException, Request, UploadFile
+from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from app.adapters.inbound.http.admin_schemas import ProjectCreate
@@ -50,6 +51,7 @@ def create_router(
     reorder_projects: ReorderProjects | None = None,
     media_storage: MediaStorageAdapter | None = None,
     grafana_public_url: str = "https://grafana.lbapps.dev",
+    public_queries=None,
 ) -> APIRouter:
     router = APIRouter(prefix="/api")
     chat_slots = asyncio.Semaphore(2)
@@ -86,6 +88,8 @@ def create_router(
         if status != "published" or include_archived:
             await require_admin_session(request)
 
+        if public_queries and status == "published" and not include_archived:
+            return Response(await public_queries.projects(), media_type="application/json")
         items = await list_projects.execute(status=status, include_archived=include_archived)
         return [storage.resolve_project_dict(project.to_dict()) for project in items]
 
@@ -106,6 +110,11 @@ def create_router(
     @router.get("/projects/{project_id}")
     async def project(request: Request, project_id: str):
         try:
+            if public_queries:
+                try:
+                    return Response(await public_queries.project(project_id), media_type="application/json")
+                except ProjectNotFound:
+                    pass
             item = await get_project.execute(project_id)
             if item.status != "published":
                 await require_admin_session(request)
@@ -210,7 +219,10 @@ def create_router(
     async def chat(body: ChatRequest):
         if body.project_id:
             try:
-                await get_project.execute(body.project_id)
+                if public_queries:
+                    await public_queries.project(body.project_id)
+                else:
+                    await get_project.execute(body.project_id)
             except ProjectNotFound as exc:
                 raise HTTPException(
                     404, detail={"code": "project_not_found", "message": "Project not found."}
@@ -229,11 +241,15 @@ def create_router(
             async with asyncio.timeout(80):
                 return asdict(await answer.execute(body.question, body.project_id))
         except ChatFailure as exc:
-            status = (
-                503
-                if exc.code in {"missing_api_key", "quota_exceeded", "tool_unavailable"}
-                else 502
-            )
+            if exc.code == "timeout":
+                status = 504
+            elif exc.code in {
+                "missing_api_key", "quota_exceeded", "tool_unavailable", "provider_unavailable",
+                "model_unavailable", "provider_error", "provider_timeout", "provider_unreachable",
+            }:
+                status = 503
+            else:
+                status = 502
             raise HTTPException(
                 status,
                 detail={

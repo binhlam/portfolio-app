@@ -30,8 +30,9 @@ class ChatResult:
 
 
 class ChatFailure(Exception):
-    def __init__(self, code: str, message: str, request_id: str, trace: list[TraceEvent]):
+    def __init__(self, code: str, message: str, request_id: str, trace: list[TraceEvent], *, retry_after: float = 0):
         self.code, self.request_id, self.trace = code, request_id, trace
+        self.retry_after = retry_after
         super().__init__(message)
 
 
@@ -99,7 +100,7 @@ class AnswerProjectQuestion:
             )
         except ModelUnavailable as exc:
             record("error", "The model request could not be completed", {"code": exc.code})
-            raise ChatFailure(exc.code, str(exc), request_id, trace) from exc
+            raise ChatFailure(exc.code, str(exc), request_id, trace, retry_after=exc.retry_after) from exc
         except ToolUnavailable as exc:
             record("error", "The project lookup could not be completed", {"code": "tool_unavailable"})
             raise ChatFailure("tool_unavailable", str(exc), request_id, trace) from exc

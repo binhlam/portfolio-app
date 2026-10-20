@@ -12,6 +12,7 @@ from sqlalchemy.pool import NullPool
 from app.config import Settings
 
 TABLE_PRIVILEGES = {
+    "cache_invalidations": "SELECT, UPDATE, DELETE",
     "projects": "SELECT, INSERT, UPDATE",
     "about_profile": "SELECT, INSERT, UPDATE",
     "page_views": "SELECT, INSERT",

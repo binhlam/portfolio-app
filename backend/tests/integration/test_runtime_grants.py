@@ -41,6 +41,11 @@ def test_runtime_grants_support_review_without_role_or_schema_writes():
                 connection.exec_driver_sql(
                     "INSERT INTO page_views (path,ip_address) VALUES ('/grant-test','127.0.0.1') RETURNING id"
                 )
+                # The runtime role may enqueue through the content trigger and drain,
+                # without owning the outbox sequence or trigger function.
+                connection.exec_driver_sql("UPDATE projects SET revision=revision WHERE false")
+                connection.exec_driver_sql("SELECT id FROM cache_invalidations FOR UPDATE")
+                connection.exec_driver_sql("DELETE FROM cache_invalidations")
                 for forbidden in [
                     "UPDATE users SET role='admin' WHERE false",
                     "DELETE FROM projects WHERE false",

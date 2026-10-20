@@ -32,7 +32,7 @@ def test_process_environment_overrides_env_file(monkeypatch, tmp_path):
     assert Settings(_env_file=env_file).gemini_models == "process-model"
 
 
-@pytest.mark.parametrize("value", [None, "", "   "])
+@pytest.mark.parametrize("value", ["", "   "])
 def test_missing_or_blank_model_is_rejected(monkeypatch, value):
     if value is None:
         monkeypatch.delenv("GEMINI_MODELS", raising=False)
@@ -231,3 +231,17 @@ def test_local_login_helper_respects_mode_and_reuses_quoted_token(tmp_path, mode
         assert result.returncode == 0
         assert "ALLOW_DEV_ADMIN_LOGIN=true" in env_file.read_text()
         assert f"LOCAL_ADMIN_PROXY_TOKEN={token}" in env_file.read_text()
+
+
+
+def test_default_model_order_and_environment_override(monkeypatch):
+    monkeypatch.delenv("GEMINI_MODELS", raising=False)
+    assert Settings(_env_file=None).gemini_models == "gemini-3.8-flash,gemini-3.6-flash"
+    monkeypatch.setenv("GEMINI_MODELS", "custom-primary,custom-standby")
+    assert Settings(_env_file=None).gemini_models == "custom-primary,custom-standby"
+
+
+def test_comma_only_model_configuration_rejected(monkeypatch):
+    monkeypatch.setenv("GEMINI_MODELS", ", ,")
+    with pytest.raises(ValueError):
+        Settings(_env_file=None)

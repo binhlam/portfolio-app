@@ -38,3 +38,9 @@ temp/
 .temp/
 .uploads/
 .document-cache/
+
+# Benchmark harnesses and measurement artifacts are maintained outside the repository.
+backend/scripts/cache_lab/
+frontend/scripts/cache-lab*
+compose.cache-lab.yml
+docs/optimization/

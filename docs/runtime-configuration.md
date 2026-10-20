@@ -18,8 +18,7 @@ Legacy ignored files are not automatically deleted or imported. Do not use them 
 configuration sources. Update existing files in place rather than replacing real
 passwords with example placeholders.
 
-`APP_ENV`, `DB_HOST`, `DB_PORT`, `POSTGRES_USER`, `DB_PASSWORD`, `POSTGRES_DB` and
-`GEMINI_MODELS` are required backend settings. Python Settings validates them and
+`APP_ENV`, `DB_HOST`, `DB_PORT`, `POSTGRES_USER`, `DB_PASSWORD` and `POSTGRES_DB` are required backend settings. `GEMINI_MODELS` defaults to `gemini-3.8-flash,gemini-3.6-flash` for both agents when omitted; an explicit environment order overrides that default. Blank or comma-only values are rejected. Python Settings validates them and
 constructs the PostgreSQL URL internally using SQLAlchemy URL construction, correctly
 escaping passwords/usernames with special characters. `DATABASE_URL`,
 `DOCKER_DATABASE_URL` and `MIGRATION_DATABASE_URL` are no longer application inputs;
