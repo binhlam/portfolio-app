@@ -1,4 +1,5 @@
-from contextlib import asynccontextmanager
+import asyncio
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -13,6 +14,13 @@ from app.adapters.inbound.mcp.server import create_mcp_server
 from app.adapters.outbound.ai.gemini import GeminiLanguageModel
 from app.adapters.outbound.mcp.client import MCPToolGateway
 from app.adapters.outbound.metrics.process_metrics import BackendProcessCollector
+from app.adapters.outbound.metrics.request_timing import (
+    ObservedAsyncSession,
+    ObservedPool,
+    RequestTimingMiddleware,
+    instrument_engine,
+    observe_event_loop,
+)
 from app.adapters.outbound.persistence.repository import (
     PostgresProfileRepository,
     PostgresProjectRepository,
@@ -34,11 +42,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     engine = create_async_engine(
         settings.database_url.get_secret_value(),
         pool_pre_ping=True,
+        poolclass=ObservedPool,
         connect_args={"connect_timeout": 5, "options": "-c statement_timeout=5000"},
     )
-    repository = PostgresProjectRepository(async_sessionmaker(engine, expire_on_commit=False))
+    instrument_engine(engine)
+    repository = PostgresProjectRepository(async_sessionmaker(engine, expire_on_commit=False, class_=ObservedAsyncSession))
     profile_repository = PostgresProfileRepository(
-        async_sessionmaker(engine, expire_on_commit=False)
+        async_sessionmaker(engine, expire_on_commit=False, class_=ObservedAsyncSession)
     )
     get_profile = GetProfile(profile_repository)
     get_project = GetProject(repository)
@@ -76,7 +86,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     from app.adapters.outbound.admin_effects import AdminEffectDispatcher
     from app.adapters.outbound.persistence.admin_workspace import PostgresAdminWorkspaceStore
 
-    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    sessions = async_sessionmaker(engine, expire_on_commit=False, class_=ObservedAsyncSession)
     admin_store = PostgresAdminWorkspaceStore(
         sessions,
         {
@@ -123,9 +133,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         async with mcp_http.lifespan(app):
+            loop_observer = asyncio.create_task(observe_event_loop())
             try:
                 yield
             finally:
+                loop_observer.cancel()
+                with suppress(asyncio.CancelledError):
+                    await loop_observer
                 await admin_agent_model.close()
                 await model.close()
                 await engine.dispose()
@@ -227,7 +241,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     from app.adapters.inbound.http.analytics_routes import router as analytics_router
 
-    app.state.sessions = async_sessionmaker(engine, expire_on_commit=False)
+    app.state.sessions = async_sessionmaker(engine, expire_on_commit=False, class_=ObservedAsyncSession)
     app.state.admin_session_store = PostgresAdminSessions(sessions)
     app.state.allow_dev_admin_login = settings.allow_dev_admin_login
     app.state.local_admin_proxy_token = settings.local_admin_proxy_token.get_secret_value()
@@ -268,4 +282,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(create_admin_resources_router(admin_store, settings, media_storage))
     app.mount("/mcp", mcp_http)
 
+    app.add_middleware(RequestTimingMiddleware)
     return app

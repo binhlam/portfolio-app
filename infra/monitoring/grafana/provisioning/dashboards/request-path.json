@@ -1,0 +1,817 @@
+{
+  "uid": "portfolio-request-path",
+  "title": "Portfolio \u2014 Request Path & Bottlenecks",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "5s",
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  },
+  "tags": [
+    "portfolio",
+    "performance"
+  ],
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      }
+    ]
+  },
+  "templating": {
+    "list": [
+      {
+        "type": "custom",
+        "name": "method",
+        "label": "Method",
+        "query": "GET,PUT",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "includeAll": true,
+        "allValue": ".*",
+        "multi": false,
+        "options": []
+      },
+      {
+        "type": "custom",
+        "name": "route",
+        "label": "Route",
+        "query": "/api/projects,/api/projects/{project_id},/api/analytics/profile,/api/analytics/public_stats,/api/health",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "includeAll": true,
+        "allValue": ".*",
+        "multi": false,
+        "options": []
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Requests per second at each boundary",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Counts represent completed requests at each boundary; small differences occur at scrape/window boundaries.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max"
+          ]
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(role)(rate(portfolio_proxy_requests_total{method=~\"$method\",route=~\"$route\"}[$__rate_interval]))",
+          "legendFormat": "{{role}}"
+        },
+        {
+          "refId": "B",
+          "expr": "sum(rate(http_requests_total{method=~\"$method\",handler=~\"$route\"}[$__rate_interval]))",
+          "legendFormat": "FastAPI"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Errors and active application requests",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max"
+          ]
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(role)(rate(portfolio_proxy_requests_total{method=~\"$method\",route=~\"$route\",status=\"5xx\"}[$__rate_interval]))",
+          "legendFormat": "{{role}} 5xx"
+        },
+        {
+          "refId": "B",
+          "expr": "portfolio_requests_inflight",
+          "legendFormat": "ASGI inflight"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Proxy total request latency \u00b7 p95 / p99",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "From reading request bytes to writing response; includes downstream/client effects.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max"
+          ]
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95,sum by(le,role)(rate(portfolio_proxy_stage_seconds_bucket{method=~\"$method\",route=~\"$route\",stage=\"request_seconds\"}[$__rate_interval])))",
+          "legendFormat": "{{role}} p95"
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.99,sum by(le,role)(rate(portfolio_proxy_stage_seconds_bucket{method=~\"$method\",route=~\"$route\",stage=\"request_seconds\"}[$__rate_interval])))",
+          "legendFormat": "{{role}} p99"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Proxy upstream header latency \u00b7 p95",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Nested upstream timing, not queue duration. Match request IDs in logs to locate residual time.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max"
+          ]
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95,sum by(le,role)(rate(portfolio_proxy_stage_seconds_bucket{method=~\"$method\",route=~\"$route\",stage=\"upstream_header_seconds\"}[$__rate_interval])))",
+          "legendFormat": "{{role}}"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Proxy upstream connection / full response \u00b7 p95",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max"
+          ]
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95,sum by(le,role)(rate(portfolio_proxy_stage_seconds_bucket{method=~\"$method\",route=~\"$route\",stage=\"upstream_connect_seconds\"}[$__rate_interval])))",
+          "legendFormat": "{{role}} connect"
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.95,sum by(le,role)(rate(portfolio_proxy_stage_seconds_bucket{method=~\"$method\",route=~\"$route\",stage=\"upstream_seconds\"}[$__rate_interval])))",
+          "legendFormat": "{{role}} response"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "FastAPI total \u00b7 p95 / p99",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Starts at ASGI entry. Does not directly measure queueing before ASGI entry.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max"
+          ]
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95,sum by(le)(rate(portfolio_stage_seconds_bucket{method=~\"$method\",route=~\"$route\",stage=\"app\"}[$__rate_interval])))",
+          "legendFormat": "p95"
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.99,sum by(le)(rate(portfolio_stage_seconds_bucket{method=~\"$method\",route=~\"$route\",stage=\"app\"}[$__rate_interval])))",
+          "legendFormat": "p99"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "Database acquisition and SQL \u00b7 p95",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Pool acquisition includes connection creation, excludes pre-ping. SQL includes request-label instrumentation. Per-operation quantiles, not per-request totals.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max"
+          ]
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95,sum by(le)(rate(portfolio_stage_seconds_bucket{method=~\"$method\",route=~\"$route\",stage=\"db_pool_acquire\"}[$__rate_interval])))",
+          "legendFormat": "Pool acquire"
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.95,sum by(le)(rate(portfolio_stage_seconds_bucket{method=~\"$method\",route=~\"$route\",stage=\"db_sql\"}[$__rate_interval])))",
+          "legendFormat": "SQL operation"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "title": "Write transaction / commit / advisory lock \u00b7 p95",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Nested durations; do not add. Flush+commit includes ORM flush. Advisory lock is measured SQL execution including wait.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max"
+          ]
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95,sum by(le)(rate(portfolio_stage_seconds_bucket{method=~\"$method\",route=~\"$route\",stage=\"db_transaction\"}[$__rate_interval])))",
+          "legendFormat": "db_transaction"
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.95,sum by(le)(rate(portfolio_stage_seconds_bucket{method=~\"$method\",route=~\"$route\",stage=\"db_flush_commit\"}[$__rate_interval])))",
+          "legendFormat": "db_flush_commit"
+        },
+        {
+          "refId": "C",
+          "expr": "histogram_quantile(0.95,sum by(le)(rate(portfolio_stage_seconds_bucket{method=~\"$method\",route=~\"$route\",stage=\"db_advisory_lock\"}[$__rate_interval])))",
+          "legendFormat": "db_advisory_lock"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "title": "Event-loop scheduling lag \u00b7 p95 / p99",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max"
+          ]
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95,sum by(le)(rate(portfolio_event_loop_lag_seconds_bucket[$__rate_interval])))",
+          "legendFormat": "p95"
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.99,sum by(le)(rate(portfolio_event_loop_lag_seconds_bucket[$__rate_interval])))",
+          "legendFormat": "p99"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "title": "Database connections",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 32,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "PostgreSQL backend count includes idle/exporter connections; it is not active query count.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max"
+          ]
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "portfolio_pool_checked_out",
+          "legendFormat": "App checked out"
+        },
+        {
+          "refId": "B",
+          "expr": "pg_stat_database_numbackends{datname=\"portfolio\"}",
+          "legendFormat": "PostgreSQL backends"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "title": "Worker CPU \u00b7 cores",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 40,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "1.0 = one fully used CPU core.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max"
+          ]
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(process_cpu_seconds_total{job=\"portfolio-backend\"}[$__rate_interval])",
+          "legendFormat": "PID {{pid}}"
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "title": "Host CPU by core",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 40,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max"
+          ]
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "100*(1-rate(node_cpu_seconds_total{mode=\"idle\"}[$__rate_interval]))",
+          "legendFormat": "CPU {{cpu}} busy"
+        },
+        {
+          "refId": "B",
+          "expr": "100*rate(node_cpu_seconds_total{mode=\"iowait\"}[$__rate_interval])",
+          "legendFormat": "CPU {{cpu}} iowait"
+        },
+        {
+          "refId": "C",
+          "expr": "100*rate(node_cpu_seconds_total{mode=\"steal\"}[$__rate_interval])",
+          "legendFormat": "CPU {{cpu}} steal"
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "title": "Available RAM",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 48,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max"
+          ]
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "node_memory_MemAvailable_bytes",
+          "legendFormat": "Available"
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "title": "Disk mean write time / TCP retransmits",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 48,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Whole private host; neither metric identifies public-network delay by itself.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max"
+          ]
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(node_disk_write_time_seconds_total[$__rate_interval])/rate(node_disk_writes_completed_total[$__rate_interval])",
+          "legendFormat": "Disk seconds"
+        },
+        {
+          "refId": "B",
+          "expr": "rate(node_netstat_Tcp_RetransSegs[$__rate_interval])",
+          "legendFormat": "Retransmits/s"
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "title": "Observability scrape health",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 56,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max"
+          ]
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "up{job=~\"portfolio-.*timing|portfolio-backend\"}",
+          "legendFormat": "{{job}}"
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "title": "Proxy log parser errors",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 56,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max"
+          ]
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "portfolio_proxy_parse_errors_total",
+          "legendFormat": "{{role}}"
+        }
+      ]
+    }
+  ]
+}
