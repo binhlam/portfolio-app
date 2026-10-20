@@ -24,14 +24,14 @@ describe('Projects home categories', () => {
     expect(screen.getByRole('region', { name: 'Research' })).toHaveTextContent('1 case study');
   });
 
-  it('places academic work first even when the API returns professional work first', () => {
-    render(view(projects));
+  it('places professional work first even when the API returns academic work first', () => {
+    render(view([...projects].reverse()));
     const sections = screen.getAllByRole('region');
     expect(sections.map(section => section.getAttribute('aria-labelledby'))).toEqual([
-      'category-Academic%20project', 'category-Professional%20project',
+      'category-Professional%20project', 'category-Academic%20project',
     ]);
-    expect(within(sections[0]).getByRole('heading', { name: 'study case study' })).toBeInTheDocument();
-    expect(within(sections[0]).queryByRole('heading', { name: 'work case study' })).not.toBeInTheDocument();
+    expect(within(sections[0]).getByRole('heading', { name: 'work case study' })).toBeInTheDocument();
+    expect(within(sections[0]).queryByRole('heading', { name: 'study case study' })).not.toBeInTheDocument();
   });
 
   it('renders the persisted category order, including after a reorder update', () => {
