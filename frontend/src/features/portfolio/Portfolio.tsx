@@ -6,6 +6,7 @@ import { GoogleOAuthProvider, GoogleLogin } from '@react-oauth/google';
 import { ArrowLeftOutlined, ArrowRightOutlined, DashboardOutlined, EyeOutlined, GithubOutlined, HomeOutlined, LinkedinOutlined, LogoutOutlined, MailOutlined, MessageOutlined, PhoneOutlined, UserOutlined } from '@ant-design/icons';
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ProjectCard } from './ProjectCard';
+import { ArticleReader } from './ArticleReader';
 import { request, type Health, type Project } from '../../shared/api/client';
 import { AdminProjects } from './AdminProjects';
 import { orderedProjects } from '../../shared/api/projectOrder';
@@ -138,9 +139,9 @@ function ProjectDetail({ onAsk }: { onAsk: () => void }) {
 
   const viewCount = stats?.paths[`/projects/${project.id}`] ?? 0;
 
-  return <article className="case-study">
+  return <ArticleReader key={project.id} contentKey={project}>
     <Link to="/" className="back-link"><ArrowLeftOutlined /> All projects</Link>
-    {project.thumbnail && <img src={project.thumbnail} alt="" style={{ width: '100%', maxHeight: '400px', objectFit: 'cover', borderRadius: '12px', marginBottom: '2rem' }} />}
+    {project.thumbnail && <img className="case-study-cover" src={project.thumbnail} alt="" style={{ width: '100%', maxHeight: '400px', objectFit: 'cover', borderRadius: '12px', marginBottom: '2rem' }} />}
     <header><p className="eyebrow">{project.project_type ? project.project_type.toUpperCase() : (project.context.includes('Academic') ? 'ACADEMIC PROJECT' : 'PROFESSIONAL EXPERIENCE')} / {project.year}</p><h1>{project.title}</h1><p className="case-summary">{project.summary}</p>
       <div className="case-byline"><Avatar size={40} src="/profile.jpg" alt="Thai Binh Lam" /><div><strong>Thai Binh Lam</strong><span>{project.context}</span></div>
         <EyeCount count={viewCount} />
@@ -161,7 +162,7 @@ function ProjectDetail({ onAsk }: { onAsk: () => void }) {
       <div><span className="small-label">END OF CASE STUDY</span><p>Thai Binh Lam</p></div>
       <Link to="/projects">All projects <ArrowRightOutlined /></Link>
     </footer>
-  </article>;
+  </ArticleReader>;
 }
 
 // ─── About ────────────────────────────────────────────────────────
