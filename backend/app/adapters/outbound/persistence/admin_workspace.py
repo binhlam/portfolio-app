@@ -90,9 +90,22 @@ class PostgresAdminWorkspaceStore:
         if resource == "statistics":
             from app.adapters.outbound.persistence.analytics import read_statistics
 
-            return await read_statistics(self.sessions)
+            return await read_statistics(self.sessions, target or None)
+        if resource == "system_status":
+            try:
+                async with self.sessions() as session:
+                    await session.execute(text("SELECT 1"))
+                database = "connected"
+            except Exception:
+                database = "unavailable"
+            return {
+                "database": database, "configuration": deepcopy(self.monitoring),
+                "grafana_api": "not_connected",
+                "external_provider_health": "not_probed",
+                "note": "Configuration flags do not verify provider credentials, S3 permissions, Gemini quota or Grafana availability.",
+            }
         if resource == "monitoring":
-            return self.monitoring
+            return deepcopy(self.monitoring)
         if resource == "diagrams":
             from app.config import BACKEND_ROOT
 
@@ -213,6 +226,23 @@ class PostgresAdminWorkspaceStore:
                 view = proposal_view(row)
                 view["lease_id"] = row.lease_id
                 view["messages"] = deepcopy(conv.messages)
+                # Receipts are trusted provider results, scoped to this owner AND conversation.
+                uploads = await session.scalars(
+                    select(AdminEffectRecord)
+                    .join(AdminProposalRecord, AdminEffectRecord.proposal_id == AdminProposalRecord.id)
+                    .where(
+                        AdminProposalRecord.owner == owner,
+                        AdminProposalRecord.conversation_id == conversation_id,
+                        AdminEffectRecord.resource == "media",
+                        AdminEffectRecord.status == "uploaded",
+                    )
+                    .order_by(AdminProposalRecord.expires_at.desc(), AdminEffectRecord.id)
+                    .limit(10)
+                )
+                view["uploaded_media"] = [
+                    {"filename": effect.payload.get("filename", "image"), "url": effect.result["url"]}
+                    for effect in uploads if effect.result.get("url")
+                ]
                 return view
         except IntegrityError as exc:
             raise ProposalConflict("Conversation changed. Reload and retry.") from exc
@@ -265,10 +295,10 @@ class PostgresAdminWorkspaceStore:
                                 + ". Reject and regenerate from current data."
                             )
                     if any(op.get("assets") for op in row.operations):
-                        if len(row.operations) != 1 or row.operations[0]["resource"] != "project":
-                            raise ProposalConflict("Review one document post with images at a time.")
+                        if len(row.operations) != 1 or row.operations[0]["resource"] not in {"project", "profile"}:
+                            raise ProposalConflict("Review one project or profile with images at a time.")
                         effect_id = str(uuid4())
-                        session.add(AdminEffectRecord(id=effect_id, proposal_id=row.id, resource="document_post", payload={"operation": deepcopy(row.operations[0])}, status="queued", result={}))
+                        session.add(AdminEffectRecord(id=effect_id, proposal_id=row.id, resource="document_post" if row.operations[0]["resource"] == "project" else "profile_photo", payload={"operation": deepcopy(row.operations[0])}, status="queued", result={}))
                         row.status = "applying"
                         row.idempotency_key = idempotency_key
                         row.result = {"changed": [], "effect_ids": [effect_id]}
@@ -346,26 +376,27 @@ class PostgresAdminWorkspaceStore:
                 raise ProposalConflict("Document approval is no longer active.")
             op = effect.payload["operation"]
             await lock_content(session)
-            current = await self._read(session, "project", op["target"])
+            resource = op["resource"]
+            current = await self._read(session, resource, op["target"])
             if current != op["before"]:
-                raise ProposalConflict("Live article changed during image upload. No article was saved; prepare a fresh review.")
-            record = await session.get(ProjectRecord, op["target"])
+                raise ProposalConflict("Live content changed during image upload. Nothing was saved; prepare a fresh review.")
+            record = await session.get(MODELS[resource], op["target"])
             new = record is None
             if new:
-                record = ProjectRecord(id=op["target"])
+                record = MODELS[resource](id=op["target"])
                 session.add(record)
             for key, value in resolved.items():
                 if key not in {"id", "revision", "display_order"}:
                     setattr(record, key, value)
             record.revision = 1 if new else record.revision + 1
-            if new or op["before"]["project_type"] != resolved["project_type"]:
+            if resource == "project" and (new or op["before"]["project_type"] != resolved["project_type"]):
                 from sqlalchemy import func
                 last = await session.scalar(select(func.max(ProjectRecord.display_order)).where(ProjectRecord.project_type == resolved["project_type"]))
                 record.display_order = (last if last is not None else -1) + 1
             effect.status = "uploaded"
-            effect.result = {"assets": receipts, "message": "All approved images uploaded. Article saved with resolved image URLs."}
+            effect.result = {"assets": receipts, "message": "All approved images uploaded. Content saved with resolved image URLs."}
             row.status = "applied"
-            row.result = {"changed": [{"resource": "project", "target": op["target"]}], "effect_ids": [effect.id]}
+            row.result = {"changed": [{"resource": resource, "target": op["target"]}], "effect_ids": [effect.id]}
 
     async def fail_document_effect(self, effect_id, status, message):
         async with self.sessions() as session, session.begin():

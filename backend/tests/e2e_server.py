@@ -44,7 +44,15 @@ class BrowserFixtureModel:
         def add(name, **args):
             calls.append(AdminAgentToolCall(str(uuid4()), name, args))
 
-        if message.startswith("title "):
+        if message == "thumbnail alpha":
+            add("prepare_project_thumbnail", project_id="alpha")
+        elif message == "profile photo":
+            add("navigate_admin_page", page="profile")
+            add("prepare_profile_photo")
+        elif message == "profile contact and experience":
+            add("update_account_profile", changes={"email": "requested@example.test", "linkedin": "linkedin.com/in/requested"})
+            add("edit_profile_entry", section="experience", action="add", changes={"company": "User supplied company", "role": "Requested role"})
+        elif message.startswith("title "):
             add("update_project", project_id="alpha", changes={"title": message[6:]})
         elif message == "archive alpha":
             add("update_project", project_id="alpha", changes={"archive": True})
@@ -89,6 +97,12 @@ app.state.admin_agent.model = BrowserFixtureModel()
 async def reset(request: Request):
     if request.client.host not in {"127.0.0.1", "::1"}:
         raise RuntimeError("Local test client only")
+    from tests.document_helpers import MemoryS3
+
+    app.state.media_storage.use_s3 = True
+    app.state.media_storage.s3_bucket_name = "fixture-bucket"
+    app.state.media_storage.cdn_base_url = "https://cdn.example.test"
+    app.state.media_storage._s3_client = MemoryS3()
     async with app.state.sessions() as session, session.begin():
         await session.execute(
             text(
@@ -162,3 +176,10 @@ async def reset(request: Request):
             )
         )
     return {"status": "reset"}
+
+
+@app.get("/__test__/image-uploads")
+async def image_upload_count(request: Request):
+    if request.client.host not in {"127.0.0.1", "::1"}:
+        raise RuntimeError("Local test client only")
+    return {"count": len(app.state.media_storage._s3_client.uploads)}

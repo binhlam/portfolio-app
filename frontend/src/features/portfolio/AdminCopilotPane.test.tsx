@@ -329,3 +329,55 @@ describe("Admin draft conversation", () => {
     expect((fetch as any).mock.calls[1][1].method).toBe("PATCH");
   });
 });
+
+
+it("moves an image to the transcript and clears the composer while upload is pending; releases its preview", async () => {
+  const create = vi.fn(() => "blob:thumbnail-preview");
+  const revoke = vi.fn();
+  Object.defineProperty(URL, "createObjectURL", {configurable: true, value: create});
+  Object.defineProperty(URL, "revokeObjectURL", {configurable: true, value: revoke});
+  let finish: (value: any) => void = () => {};
+  const fetcher = vi.fn().mockImplementation(() => new Promise(r => {finish = r;}));
+  vi.stubGlobal("fetch", fetcher);
+  const user = userEvent.setup();
+  const view = mount();
+  const file = new File(["synthetic"], "thumbnail.png", {type: "image/png"});
+  await user.upload(view.container.querySelector('input[type="file"]')!, file);
+  await user.type(screen.getByRole("textbox", {name: "Message Admin Agent"}), "Use as thumbnail{Enter}");
+  expect(screen.getByRole("textbox", {name: "Message Admin Agent"})).toHaveValue("");
+  expect(screen.queryByRole("button", {name: "Remove attachment"})).not.toBeInTheDocument();
+  const transcript = screen.getByRole("log");
+  expect(within(transcript).getByLabelText("Attached file: thumbnail.png")).toBeVisible();
+  expect(within(transcript).getByRole("img", {name: "thumbnail.png"})).toHaveAttribute("src", "blob:thumbnail-preview");
+  expect(fetcher.mock.calls[0][1].body.get("file")).toBe(file);
+  await user.keyboard("{Enter}");
+  expect(fetcher).toHaveBeenCalledOnce();
+  finish(response({answer: "Thumbnail ready", proposal: candidate()}));
+  await screen.findByRole("dialog");
+  await waitFor(() => expect(screen.getByLabelText("Attached file: thumbnail.png")).toBeVisible());
+  view.unmount();
+  expect(revoke).toHaveBeenCalledWith("blob:thumbnail-preview");
+});
+
+it("restores the file and command for retry after a failed upload", async () => {
+  const p = candidate();
+  const fetcher = vi.fn().mockResolvedValue(response({detail: {message: "Provider unavailable", proposal: p}}, 503));
+  vi.stubGlobal("fetch", fetcher);
+  const user = userEvent.setup();
+  const {container} = mount();
+  const file = new File(["synthetic"], "article.pdf", {type: "application/pdf"});
+  await user.upload(container.querySelector('input[type="file"]')!, file);
+  await send(user, "Read this document");
+  await screen.findByText(/Provider unavailable/);
+  expect(screen.getByRole("textbox", {name: "Message Admin Agent"})).toHaveValue("Read this document");
+  expect(screen.getByRole("button", {name: "Remove attachment"})).toBeVisible();
+  expect(within(screen.getByRole("log")).getByLabelText("Attached file: article.pdf")).toBeVisible();
+});
+
+it("recovers the persisted attachment card and private image preview after reload", async () => {
+  const p = {...candidate(), messages: [{role: "user", text: "Set thumbnail", attachment: {name: "photo.jpg", type: "image/jpeg", preview_url: "/api/admin/agent/proposals/proposal-1/images/abc"}}, {role: "assistant", text: "Review the image"}]};
+  sessionStorage.setItem("portfolio-admin-workspace", JSON.stringify({id: p.id}));
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response(p)));
+  mount();
+  expect(await screen.findByRole("img", {name: "photo.jpg"})).toHaveAttribute("src", "/api/admin/agent/proposals/proposal-1/images/abc");
+});

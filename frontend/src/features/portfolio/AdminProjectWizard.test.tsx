@@ -118,7 +118,7 @@ it("previews pinned document images and explains when the article will be saved"
   const state = agent("project", {title: "Document article", body_html: `<p>Source text</p><img src="${url}" alt="Source diagram">`});
   state.proposal!.operations[0].assets = [{sha256: "a".repeat(64), preview_url: url, label: "Source diagram"}];
   render(<AdminProjectWizard agent={state} />);
-  await waitFor(() => expect(screen.getByText(/1 embedded image/)).toBeVisible());
+  await waitFor(() => expect(screen.getByText(/1 image/)).toBeVisible());
   expect(screen.getByRole("img", {name: "Source diagram"})).toHaveAttribute("src", url);
   expect(screen.getByRole("button", {name: "Approve changes"})).toBeEnabled();
 });
@@ -162,4 +162,9 @@ it('switches narrow-screen review views while retaining the same draft and decis
   fireEvent.click(screen.getByRole('button', { name: 'Draft', exact: true }));
   expect(workspace).toHaveAttribute('data-mobile-view', 'preview');
   expect(state.decide).not.toHaveBeenCalled();
+});
+
+it("previews the proposed thumbnail before approval", async () => {
+  render(<AdminProjectWizard agent={agent("project", {title: "Thumbnail review", thumbnail: "/api/admin/agent/proposals/p/images/abc", body_html: "<p>Unchanged article</p>"})} />);
+  expect(await screen.findByRole("img", {name: "Thumbnail for Thumbnail review"})).toHaveAttribute("src", "/api/admin/agent/proposals/p/images/abc");
 });

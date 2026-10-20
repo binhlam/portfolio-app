@@ -22,9 +22,7 @@ export function AdminProfileEditor() {
           ...data,
           body: data.body ? data.body.join('\n\n') : '',
         });
-        if (data.photo_base64) {
-          setPhotoBase64(data.photo_base64);
-        }
+        setPhotoBase64(data.photo_base64 || null);
       });
   }, [form,refresh]);
 

@@ -57,6 +57,10 @@ function DraftResult({ operation }: { operation: Operation }) {
         <p className="eyebrow">
           {after.year} · {after.context}
         </p>
+        {after.thumbnail && <figure className="admin-draft-thumbnail">
+          <img src={after.thumbnail} alt={`Thumbnail for ${after.title}`} />
+          <figcaption>Project thumbnail</figcaption>
+        </figure>}
         <h1>{after.title}</h1>
         <p className="case-summary">{after.summary}</p>
         <p>{after.technologies?.join(" · ")}</p>
@@ -380,8 +384,8 @@ export function AdminProjectWizard({ agent }: { agent: AdminAgentState }) {
               title="Update or cancel your field edits before approving or continuing in chat."
             />
           )}
-          {!!operation?.assets?.length && pending && <Alert type="info" title={`${operation.assets.length} embedded image(s) will upload after approval. The article is saved only after every image upload succeeds.`} />}
-          {proposal.effects?.some((e) => e.resource === "document_post" && ["failed", "unknown"].includes(e.status)) && <Button disabled={agent.busy} onClick={() => void agent.completeEffects()}>Retry approved image upload</Button>}
+          {!!operation?.assets?.length && pending && <Alert type="info" title={`${operation.assets.length} image(s) will upload after approval. Changes are saved only after every image upload succeeds.`} />}
+          {proposal.effects?.some((e) => ["document_post", "profile_photo"].includes(e.resource) && ["failed", "unknown"].includes(e.status)) && <Button disabled={agent.busy} onClick={() => void agent.completeEffects()}>Retry approved image upload</Button>}
           {proposal.effects?.some((e) => e.status === "queued") && (
             <Button
               disabled={agent.busy}
@@ -398,10 +402,10 @@ export function AdminProjectWizard({ agent }: { agent: AdminAgentState }) {
                   ? "success"
                   : "warning"
               }
-              title={`${effect.resource}: ${effect.status}`}
+              title={`${({document_post: "Project images", profile_photo: "Profile photo", media: "Image upload", notification: "Notification"} as Record<string, string>)[effect.resource] || "Approved operation"} · ${effect.status.replaceAll("_", " ")}`}
               description={
-                <>
-                  {effect.result.message}
+                <div className="admin-effect-outcome">
+                  <p>{effect.result.message}</p>
                   {effect.result.assets?.map((asset, i) => <a key={asset.sha256} href={asset.url} target="_blank" rel="noreferrer">Open image {i + 1}</a>)}
                   {effect.result.url && (
                     <a
@@ -412,7 +416,7 @@ export function AdminProjectWizard({ agent }: { agent: AdminAgentState }) {
                       Open uploaded asset
                     </a>
                   )}
-                </>
+                </div>
               }
             />
           ))}
