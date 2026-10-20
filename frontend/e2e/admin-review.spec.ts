@@ -168,6 +168,13 @@ for (const width of [390, 768, 1024, 1440, 1920])
     await expect(
       page.getByRole("button", { name: "Approve changes" }),
     ).toBeInViewport();
+    if (width <= 900) {
+      const views = page.getByRole("navigation", { name: "Review workspace view" });
+      await expect(views.getByRole("button", { name: "Draft", exact: true })).toHaveAttribute("aria-pressed", "true");
+      await views.getByRole("button", { name: "Chat", exact: true }).click();
+      await expect(views.getByRole("button", { name: "Chat", exact: true })).toHaveAttribute("aria-pressed", "true");
+      await expect(page.getByRole("button", { name: "Approve changes" })).toBeInViewport();
+    }
     await expect(
       page.getByRole("textbox", { name: "Message Admin Agent" }),
     ).toBeInViewport();
@@ -229,10 +236,15 @@ test("720 by 500 CSS viewport reflows review with approval and chat operable", a
   await expect(
     page.getByRole("button", { name: "Approve changes" }),
   ).toBeInViewport();
+  const views = page.getByRole("navigation", { name: "Review workspace view" });
+  await views.getByRole("button", { name: "Chat", exact: true }).click();
+  await expect(page.getByRole("textbox", { name: "Message Admin Agent" })).toBeInViewport();
   await page
     .getByRole("textbox", { name: "Message Admin Agent" })
     .fill("title Zoom revised");
   await page.getByRole("button", { name: "Send message" }).click();
+  await expect(page.getByRole("button", { name: "Approve changes" })).toBeEnabled();
+  await views.getByRole("button", { name: "Draft", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Zoom revised", exact: true }),
   ).toBeVisible();

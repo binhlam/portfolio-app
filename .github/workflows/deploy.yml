@@ -52,7 +52,12 @@ jobs:
       run:
         working-directory: backend
     env:
-      DATABASE_URL: postgresql+psycopg://portfolio_user:portfolio_password@localhost:5432/portfolio_test
+      APP_ENV: test
+      DB_HOST: localhost
+      DB_PORT: "5432"
+      POSTGRES_USER: portfolio_user
+      DB_PASSWORD: portfolio_password
+      POSTGRES_DB: portfolio_test
       GEMINI_MODELS: gemini-3.6-flash,gemini-3.8-flash
       RUN_POSTGRES_TESTS: "1"
       RUN_ORDER_DB_TESTS: "1"

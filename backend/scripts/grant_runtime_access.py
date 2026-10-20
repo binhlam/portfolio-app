@@ -1,14 +1,15 @@
 """Explicit post-migration grants for an existing limited runtime role.
 
-Requires DATABASE_URL set to the schema owner. Does not create/change users,
+Reads the root .env; configure MIGRATION_DB_USER/PASSWORD for a separate schema owner. Does not create/change users,
 passwords or role membership. Use --role to name the existing runtime role.
 """
 
 import argparse
-import os
 
 from sqlalchemy import create_engine
 from sqlalchemy.pool import NullPool
+
+from app.config import Settings
 
 TABLE_PRIVILEGES = {
     "projects": "SELECT, INSERT, UPDATE",
@@ -37,9 +38,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--role", required=True)
     args = parser.parse_args()
-    url = os.environ.get("DATABASE_URL")
-    if not url:
-        parser.error("Set DATABASE_URL explicitly to the migration/owner connection")
+    url = Settings().migration_database_url.get_secret_value()
     engine = create_engine(url, poolclass=NullPool)
     try:
         with engine.begin() as connection:

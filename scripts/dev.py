@@ -24,7 +24,7 @@ def main():
     signal.signal(signal.SIGTERM, stop)
     try:
         children.append(subprocess.Popen(
-            [str(python), "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "8000", "--reload"],
+            [str(python), "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "8000", "--reload", "--env-file", str(ROOT / ".env")],
             cwd=ROOT / "backend", start_new_session=True,
         ))
         children.append(subprocess.Popen([npm, "run", "dev"], cwd=ROOT / "frontend", start_new_session=True))

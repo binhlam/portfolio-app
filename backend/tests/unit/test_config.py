@@ -5,7 +5,19 @@ import pytest
 from pydantic import ValidationError
 
 from app.adapters.outbound.storage.media_storage import MediaStorageAdapter
-from app.config import Settings
+from app.config import ENV_FILE, Settings
+
+
+@pytest.fixture(autouse=True)
+def connection_components(monkeypatch):
+    values = {
+        "APP_ENV": "test", "DB_HOST": "127.0.0.1", "DB_PORT": "5432",
+        "POSTGRES_USER": "fixture_user", "DB_PASSWORD": "fixture-password",
+        "POSTGRES_DB": "fixture_test", "ALLOW_DEV_ADMIN_LOGIN": "false",
+        "LOCAL_ADMIN_PROXY_TOKEN": "", "MIGRATION_DB_USER": "", "MIGRATION_DB_PASSWORD": "",
+    }
+    for key, value in values.items():
+        monkeypatch.setenv(key, value)
 
 
 def test_model_is_read_from_environment(monkeypatch):
@@ -110,3 +122,112 @@ def test_development_login_requires_loopback_or_private_local_proxy(enabled, hos
         headers={"x-portfolio-local-proxy": supplied, "x-forwarded-for": "127.0.0.1"},
     )
     assert local_dev_enabled(request) is expected
+
+
+def test_native_configuration_uses_the_single_root_file():
+    from pathlib import Path
+
+    assert ENV_FILE == Path(__file__).resolve().parents[3] / ".env"
+
+
+def test_python_builds_url_from_components_and_escapes_credentials(monkeypatch):
+    from sqlalchemy.engine import make_url
+
+    password = "fixture:@/$ #?%ü"
+    monkeypatch.setenv("DB_PASSWORD", password)
+    monkeypatch.setenv("POSTGRES_USER", "fixture@user")
+    monkeypatch.setenv("DB_HOST", "::1")
+    monkeypatch.setenv("DB_PORT", "5544")
+    monkeypatch.setenv("GEMINI_MODELS", "fixture")
+    # Retired URL variables cannot override the canonical connection components.
+    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://stale@wrong/stale")
+    monkeypatch.setenv("DOCKER_DATABASE_URL", "postgresql+psycopg://stale@wrong/stale")
+    settings = Settings(_env_file=None)
+    parsed = make_url(settings.database_url.get_secret_value())
+    assert (parsed.host, parsed.port, parsed.username, parsed.password, parsed.database) == (
+        "::1", 5544, "fixture@user", password, "fixture_test",
+    )
+    assert password not in repr(settings)
+    assert password not in str(settings.database_url)
+
+
+@pytest.mark.parametrize("key", ["APP_ENV", "DB_HOST", "DB_PORT", "POSTGRES_USER", "DB_PASSWORD", "POSTGRES_DB"])
+def test_connection_keys_are_required_without_hidden_compose_defaults(monkeypatch, key):
+    monkeypatch.setenv("GEMINI_MODELS", "fixture")
+    monkeypatch.delenv(key)
+    with pytest.raises(ValidationError) as captured:
+        Settings(_env_file=None)
+    assert key.lower() in {error["loc"][0] for error in captured.value.errors()}
+
+
+@pytest.mark.parametrize("port", ["0", "65536", "not-a-number"])
+def test_invalid_database_port_is_rejected(monkeypatch, port):
+    monkeypatch.setenv("GEMINI_MODELS", "fixture")
+    monkeypatch.setenv("DB_PORT", port)
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None)
+
+
+@pytest.mark.parametrize("flag,token", [("true", ""), ("false", "fixture-private-token")])
+def test_production_rejects_local_login_instead_of_overriding_env(monkeypatch, flag, token):
+    monkeypatch.setenv("GEMINI_MODELS", "fixture")
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.setenv("ALLOW_DEV_ADMIN_LOGIN", flag)
+    monkeypatch.setenv("LOCAL_ADMIN_PROXY_TOKEN", token)
+    with pytest.raises(ValidationError, match="Production requires") as captured:
+        Settings(_env_file=None)
+    assert "fixture-private-token" not in str(captured.value)
+    assert "fixture-password" not in str(captured.value)
+
+
+def test_production_preserves_explicit_env_values(monkeypatch):
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.setenv("GEMINI_MODELS", "my-production-model")
+    monkeypatch.setenv("MODEL_TIMEOUT_SECONDS", "77")
+    settings = Settings(_env_file=None)
+    assert settings.model_timeout_seconds == 77
+    assert settings.gemini_models == "my-production-model"
+    assert settings.allow_dev_admin_login is False
+
+
+def test_migrations_use_explicit_owner_components_without_changing_runtime(monkeypatch):
+    from sqlalchemy.engine import make_url
+
+    monkeypatch.setenv("GEMINI_MODELS", "fixture")
+    monkeypatch.setenv("MIGRATION_DB_USER", "owner")
+    monkeypatch.setenv("MIGRATION_DB_PASSWORD", "fixture-owner:@/")
+    settings = Settings(_env_file=None)
+    assert make_url(settings.database_url.get_secret_value()).username == "fixture_user"
+    migration = make_url(settings.migration_database_url.get_secret_value())
+    assert migration.username == "owner"
+    assert migration.password == "fixture-owner:@/"
+    monkeypatch.setenv("MIGRATION_DB_PASSWORD", "")
+    with pytest.raises(ValidationError, match="must be supplied together"):
+        Settings(_env_file=None)
+
+
+@pytest.mark.parametrize("mode", ["local", "production"])
+def test_local_login_helper_respects_mode_and_reuses_quoted_token(tmp_path, mode):
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    root = tmp_path
+    scripts = root / "backend/scripts"
+    scripts.mkdir(parents=True)
+    source = Path(__file__).resolve().parents[2] / "scripts/configure_docker_local_admin.py"
+    script = scripts / source.name
+    script.write_text(source.read_text())
+    token = "a" * 64
+    env_file = root / ".env"
+    original = f"APP_ENV='{mode}'\nLOCAL_ADMIN_PROXY_TOKEN='{token}'\nALLOW_DEV_ADMIN_LOGIN=false\n"
+    env_file.write_text(original)
+    result = subprocess.run([sys.executable, str(script)], capture_output=True, text=True)
+    assert token not in result.stdout + result.stderr
+    if mode == "production":
+        assert result.returncode != 0
+        assert env_file.read_text() == original
+    else:
+        assert result.returncode == 0
+        assert "ALLOW_DEV_ADMIN_LOGIN=true" in env_file.read_text()
+        assert f"LOCAL_ADMIN_PROXY_TOKEN={token}" in env_file.read_text()

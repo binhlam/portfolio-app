@@ -1,5 +1,7 @@
 # Technical Specification: Production AWS Deployment for Portfolio & Central Monitoring
 
+> Runtime configuration update (2026-10-20): [the current runbook](runtime-configuration.md) uses one ignored root `.env`, Compose `env_file` and manual Session Manager access. The earlier custom Apply/Parameter Store automation was removed before AWS activation. Backend has no environment overrides; Python builds its database URL from required root `.env` components. Prepare the existing production file before deploying this revision. Public Google Client ID is read at runtime.
+
 - **Version**: 2.0 (Production As-Built Master Blueprint — Updated for 2026 AWS Console UI)
 - **Live Domains**:
   - **Portfolio & MCP App**: `https://portfolio.lbapps.dev` (and `https://lbapps.dev`)
@@ -138,28 +140,38 @@ flowchart LR
 
 ## 2. Phase 1: Local Codebase Preparation & Production Enhancements
 
-### Step 1.1: Build-Time Frontend Environment Injection (`frontend/Dockerfile`)
-Because Vite bundles frontend code into static `.js` files during `npm run build`, any `VITE_*` variable (`VITE_GOOGLE_CLIENT_ID`) must be passed into the Docker build stage via `ARG` and `ENV`:
+### Step 1.1: Runtime Frontend Login Configuration (`frontend/Dockerfile`)
+
+Google Client ID is fetched from backend `/api/analytics/login-options` with
+`Cache-Control: no-store`. The frontend waits for runtime settings, so no
+`VITE_GOOGLE_CLIENT_ID` build argument or frontend environment file is needed.
+Deploy this runtime-capable code once; later client-ID changes require only backend
+recreation and a page reload. Generic future `VITE_*` values remain build-time unless
+explicitly implemented through a safe public runtime endpoint.
 
 ```dockerfile
-# Stage 1: Build the React application
+# Build stage
 FROM node:20-alpine as build
 
 WORKDIR /app
+
+# Install dependencies
 COPY package*.json ./
 RUN npm ci
+
+# Copy source and build
 COPY . .
-
-ARG VITE_GOOGLE_CLIENT_ID
-ENV VITE_GOOGLE_CLIENT_ID=$VITE_GOOGLE_CLIENT_ID
-
 RUN npm run build
 
-# Stage 2: Serve with Nginx
+# Serve stage
 FROM nginx:alpine
 COPY --from=build /app/dist /usr/share/nginx/html
 COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY docker-entrypoint-local-admin.sh /docker-entrypoint.d/40-local-admin.sh
+RUN chmod 755 /docker-entrypoint.d/40-local-admin.sh
+
 EXPOSE 80
+
 CMD ["nginx", "-g", "daemon off;"]
 ```
 
@@ -256,6 +268,11 @@ server {
 
 ### Step 1.4: Production Compose Stack (`docker-compose.prod.yml`)
 
+Both local and production backend services import the single ignored root `.env`
+using `env_file`, with no backend `environment` block. All deployment values live in
+`.env`; Python validates production settings and builds the database URL. See the runtime runbook for
+Session Manager setup, apply/rollback steps and the required Nginx reload.
+
 ```yaml
 services:
   db:
@@ -263,9 +280,9 @@ services:
     container_name: portfolio-db
     restart: always
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-portfolio}
-      POSTGRES_USER: ${POSTGRES_USER:-portfolio_owner}
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
     ports:
       - "127.0.0.1:5432:5432"
     volumes:
@@ -273,14 +290,14 @@ services:
     networks:
       - portfolio_internal
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-portfolio_owner} -d ${POSTGRES_DB:-portfolio}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:?Set POSTGRES_USER in .env} -d ${POSTGRES_DB:?Set POSTGRES_DB in .env}"]
       interval: 10s
       timeout: 5s
       retries: 5
     logging:
       driver: awslogs
       options:
-        awslogs-region: ${AWS_REGION:-eu-central-1}
+        awslogs-region: ${AWS_REGION:?Set AWS_REGION in .env}
         awslogs-group: /portfolio/production
         awslogs-stream: postgres-db
         awslogs-create-group: "true"
@@ -290,7 +307,10 @@ services:
     container_name: portfolio-pg-exporter
     restart: always
     environment:
-      DATA_SOURCE_NAME: "postgresql://${POSTGRES_USER:-portfolio_owner}:${DB_PASSWORD}@db:5432/${POSTGRES_DB:-portfolio}?sslmode=disable"
+      # Keep credentials out of the exporter DSN (including whitespace passwords).
+      DATA_SOURCE_NAME: "host=${DB_HOST:?Set DB_HOST in .env} port=${DB_PORT:?Set DB_PORT in .env} dbname=${POSTGRES_DB:?Set POSTGRES_DB in .env} sslmode=disable"
+      PGUSER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
+      PGPASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
     depends_on:
       db:
         condition: service_healthy
@@ -303,18 +323,13 @@ services:
       context: ./backend
     container_name: portfolio-backend
     restart: always
-    environment:
-      - DATABASE_URL=postgresql+psycopg://${POSTGRES_USER:-portfolio_owner}:${DB_PASSWORD}@db:5432/${POSTGRES_DB:-portfolio}
-      - GEMINI_API_KEY=${GEMINI_API_KEY}
-      - GEMINI_MODELS=${GEMINI_MODELS:-gemini-3.6-flash,gemini-3.8-flash}
-      - MODEL_TIMEOUT_SECONDS=${MODEL_TIMEOUT_SECONDS:-60}
-      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}
-      - MEDIA_STORAGE_MODE=${MEDIA_STORAGE_MODE:-repository}
-      - USE_S3_MEDIA=${USE_S3_MEDIA:-false}
-      - S3_BUCKET_NAME=${S3_BUCKET_NAME:-}
-      - AWS_REGION=${AWS_REGION:-eu-central-1}
-      - CDN_BASE_URL=${CDN_BASE_URL:-}
-      - GRAFANA_PUBLIC_URL=${GRAFANA_PUBLIC_URL:-https://grafana.lbapps.dev}
+    # Read all backend runtime keys from the single ignored root .env.
+    env_file:
+      - ./.env
+    tmpfs:
+      - /tmp/portfolio-documents:rw,noexec,nosuid,size=64m,mode=1777
+    volumes:
+      - media_uploads:/app/data/uploads
     depends_on:
       db:
         condition: service_healthy
@@ -325,7 +340,7 @@ services:
     logging:
       driver: awslogs
       options:
-        awslogs-region: ${AWS_REGION:-eu-central-1}
+        awslogs-region: ${AWS_REGION:?Set AWS_REGION in .env}
         awslogs-group: /portfolio/production
         awslogs-stream: fastapi-backend
         awslogs-create-group: "true"
@@ -333,9 +348,9 @@ services:
   frontend:
     build:
       context: ./frontend
-      args:
-        - VITE_GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}
     container_name: portfolio-frontend
+    tmpfs:
+      - /tmp/portfolio-request-body:rw,noexec,nosuid,size=64m,mode=1777
     restart: always
     ports:
       - "80:80"
@@ -346,12 +361,13 @@ services:
     logging:
       driver: awslogs
       options:
-        awslogs-region: ${AWS_REGION:-eu-central-1}
+        awslogs-region: ${AWS_REGION:?Set AWS_REGION in .env}
         awslogs-group: /portfolio/production
         awslogs-stream: nginx-frontend
         awslogs-create-group: "true"
 
 volumes:
+  media_uploads:
   pgdata:
 
 networks:
@@ -730,23 +746,16 @@ git clone git@github.com:binhlam/Portfolio.git /opt/Portfolio
 cd /opt/Portfolio
 ```
 
-Create `/opt/Portfolio/.env`:
-```dotenv
-DB_PASSWORD=YOUR_STRONG_DB_PASSWORD
-GEMINI_API_KEY=YOUR_ACTUAL_GEMINI_API_KEY
-GEMINI_MODELS=gemini-3.6-flash,gemini-3.8-flash
-MODEL_TIMEOUT_SECONDS=60
-GOOGLE_CLIENT_ID=510355737200-n7stj4m3qc55fuvclkc961doshdp0v20.apps.googleusercontent.com
+Create or update the single `/opt/Portfolio/.env` using the current root
+[`.env.example`](../.env.example). Preserve the existing PostgreSQL credentials.
+**Before deploying this revision**, add `APP_ENV=production`, the actual `DB_HOST`
+and `DB_PORT` (`db`/`5432` for the existing Compose database), `POSTGRES_USER` and
+`POSTGRES_DB`; keep `DB_PASSWORD` unchanged. Set `ALLOW_DEV_ADMIN_LOGIN=false`, empty
+`LOCAL_ADMIN_PROXY_TOKEN` and `AWS_EC2_METADATA_DISABLED=false` for instance-role use.
+Configure Gemini, Google, S3/CDN, region, SNS and monitoring values in that same file.
+Do not use retired full-URL variables or a second backend/frontend env file.
+Follow [the migration and Session Manager runbook](runtime-configuration.md).
 
-MEDIA_STORAGE_MODE=s3
-USE_S3_MEDIA=true
-S3_BUCKET_NAME=portfolio-media-123456789012
-AWS_REGION=eu-central-1
-S3_ENDPOINT_URL=
-CDN_BASE_URL=https://cdn.lbapps.dev
-
-GRAFANA_PUBLIC_URL=https://grafana.lbapps.dev
-```
 Launch the production containers:
 ```bash
 chmod 600 /opt/Portfolio/.env
@@ -983,7 +992,7 @@ In **GitHub Repository $\rightarrow$ Settings $\rightarrow$ Branches $\rightarro
 | # | Symptom / Issue | Root Cause | Production Fix |
 | :--- | :--- | :--- | :--- |
 | **1** | `dnf install -y git curl wget tar docker` failed on Amazon Linux 2023 | Amazon Linux 2023 pre-installs `curl-minimal`, which conflicts with the full `curl` package and aborts `dnf`. | Omit `curl` from `dnf install` (`sudo dnf install -y git wget tar docker`). |
-| **2** | Admin login showed `GOOGLE_CLIENT_ID is missing` in production Docker despite `.env` having `GOOGLE_CLIENT_ID` | Local `vite.config.ts` loads `../.env` on the host, whereas `frontend/Dockerfile` only copies `./frontend` and bundles static `.js` at build time (`import.meta.env.VITE_*`). | Pass `args: - VITE_GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}` in `docker-compose.prod.yml` and declare `ARG`/`ENV VITE_GOOGLE_CLIENT_ID` in `frontend/Dockerfile`. |
+| **2** | Admin login showed `GOOGLE_CLIENT_ID is missing` in production Docker despite `.env` having `GOOGLE_CLIENT_ID` | Local `vite.config.ts` loads `../.env` on the host, whereas `frontend/Dockerfile` only copies `./frontend` and bundles static `.js` at build time (`import.meta.env.VITE_*`). | Historical fix used a VITE build argument. Superseded on 20 October 2026: the login UI reads the public client ID from `/api/analytics/login-options`; backend recreation and page reload apply later client-ID changes. |
 | **3** | Admin Google Login returned `403 Origin not allowed` (`⛔ Unauthorized email`) on `https://portfolio.lbapps.dev` | Public Edge Nginx terminates SSL (`https`) and proxies plain `http` to Private Core EC2. FastAPI saw `request.url.scheme == "http"` while browser sent `Origin: https://portfolio.lbapps.dev`. | Allow both `http://{request.url.netloc}` and `https://{request.url.netloc}` in `local_origins` middleware in `backend/app/bootstrap.py`. |
 | **4** | Clicking an inline article diagram opened `portfolio.lbapps.dev/images/...` (`Page not found`) | `MediaStorageAdapter.resolve_html_media` originally rewrote `<img src="/images/...">` but missed `<a href="/images/...">` wrapping the diagrams. | Extended `resolve_html_media` regex to rewrite `<a href="/images/...">` to `CDN_BASE_URL`, plus added `location /images/` `302` redirect in `frontend/nginx.conf`. |
 | **5** | `aws sns publish` at the end of `ssh private-target << ENDSSH` never executed | `docker compose exec -T` inside an SSH heredoc attaches to `stdin` (`fd 0`) and consumes all remaining lines of the heredoc script. | Redirect stdin (`< /dev/null`) on every `docker compose` command inside `<< ENDSSH`. |
