@@ -54,7 +54,7 @@ export function Home({ projects }: { projects: Project[] }) {
   const projectTypes = Array.from(
     new Set(visibleProjects.map(p => p.project_type || 'Academic project'))
   ).sort((a, b) => {
-    const priority = ['Academic project', 'Professional project'];
+    const priority = ['Professional project', 'Academic project'];
     const rank = (type: string) => {
       const index = priority.indexOf(type);
       return index === -1 ? priority.length : index;

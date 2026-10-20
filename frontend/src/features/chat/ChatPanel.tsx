@@ -13,7 +13,6 @@ const PROJECT_EXAMPLES = [
 const EXAMPLES = [
   'Who is Thai Binh Lam?',
   'What is his tech stack and strengths?',
-  'What questions would a tech lead ask about his work?'
 ];
 type Exchange = { question: string; response?: ChatResponse; error?: ApiError };
 
