@@ -156,26 +156,32 @@ async def get_profile(request: Request):
 
     from app.adapters.outbound.persistence.models import AboutProfile
 
-    sessions = request.app.state.sessions
-    async with sessions() as session:
-        profile = await session.scalar(select(AboutProfile).where(AboutProfile.id == "main"))
-        if not profile:
-            return {}
-        return {
-            "revision": profile.revision,
-            "name": profile.name,
-            "title": profile.title,
-            "body": profile.body,
-            "resume_url": profile.resume_url,
-            "email": profile.email,
-            "phone": profile.phone,
-            "linkedin": profile.linkedin,
-            "github": profile.github,
-            "experience": profile.experience,
-            "education": profile.education,
-            "tech_stack": profile.tech_stack,
-            "photo_base64": profile.photo_base64,
-        }
+    async def load():
+        sessions = request.app.state.sessions
+        async with sessions() as session:
+            profile = await session.scalar(select(AboutProfile).where(AboutProfile.id == "main"))
+            if not profile:
+                return {}
+            return {
+                "revision": profile.revision,
+                "name": profile.name,
+                "title": profile.title,
+                "body": profile.body,
+                "resume_url": profile.resume_url,
+                "email": profile.email,
+                "phone": profile.phone,
+                "linkedin": profile.linkedin,
+                "github": profile.github,
+                "experience": profile.experience,
+                "education": profile.education,
+                "tech_stack": profile.tech_stack,
+                "photo_base64": profile.photo_base64,
+            }
+    queries = getattr(request.app.state, "public_queries", None)
+    if queries:
+        from fastapi.responses import Response
+        return Response(await queries.json("http.profile", {}, load), media_type="application/json")
+    return await load()
 
 
 @router.get("/session")

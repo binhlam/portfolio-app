@@ -38,6 +38,8 @@ class Settings(BaseSettings):
     cdn_base_url: str = ""
     grafana_public_url: str = ""
     sns_topic_arn: str = ""
+    redis_url: SecretStr = SecretStr("")
+    cache_ttl_seconds: int = Field(default=28800, ge=1, le=604800)
 
     @model_validator(mode="after")
     def validate_operating_mode(self):
