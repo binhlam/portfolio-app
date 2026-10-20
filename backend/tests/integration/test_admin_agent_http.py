@@ -51,6 +51,7 @@ class ScriptedModel:
     async def react_step(self, command, history, tools):
         self.commands.append(command)
         self.tools = tools
+        self.history = list(history)
         if not self.turns:
             return AdminAgentModelTurn("", (), "Draft ready for review.")
         turn = self.turns.pop(0)
@@ -1117,3 +1118,289 @@ async def test_manual_publish_unpublish_preserves_article_and_public_order(syste
     assert [p["id"] for p in public if p["project_type"] == "Academic project"] == ["alpha", "beta"]
     assert (await client.get("/api/projects/beta")).status_code == 200
     assert {k: v for k, v in published.items() if k not in {"status", "revision"}} == {k: v for k, v in before.items() if k not in {"status", "revision"}}
+
+
+async def prepare_attached_image(system, tool="prepare_project_thumbnail", *, fmt="PNG", previous=None, color="green", extra_calls=()):
+    import json
+
+    from PIL import Image
+
+    client, app, model, *_ = system
+    raw = io.BytesIO()
+    Image.new("RGB", (80, 40), color).save(raw, format=fmt)
+    args = {"project_id": "alpha"} if tool == "prepare_project_thumbnail" else {}
+    model.turns = [[call(tool, **args), *extra_calls], []]
+    ext, mime = {"PNG": ("png", "image/png"), "JPEG": ("jpg", "image/jpeg"), "WEBP": ("webp", "image/webp")}[fmt]
+    result = await client.post("/api/admin/agent/chat-upload", data={"payload": json.dumps({
+        "command": "Use the attached image; prepare a review, do not approve it",
+        "conversation_id": previous["conversation_id"] if previous else str(uuid4()),
+        "proposal_id": previous["id"] if previous else None,
+        "revision": previous["revision"] if previous else None,
+    })}, files={"file": ("photo." + ext, raw.getvalue(), mime)})
+    assert result.status_code == 200, result.text
+    return result.json()["proposal"]
+
+
+@pytest.mark.parametrize("fmt", ["PNG", "JPEG", "WEBP"])
+@pytest.mark.parametrize("resource", ["project", "profile"])
+async def test_attached_image_single_review_saves_cdn_only_after_approval(system, fmt, resource):
+    client, app, model, *_ = system
+    s3 = configure_document_s3(app)
+    target = "alpha" if resource == "project" else "main"
+    field = "thumbnail" if resource == "project" else "photo_base64"
+    original = await app.state.admin_store.read(resource, target)
+    p = await prepare_attached_image(system, "prepare_project_thumbnail" if resource == "project" else "prepare_profile_photo", fmt=fmt)
+    assert len(p["operations"]) == 1 and p["operations"][0]["resource"] == resource
+    op = p["operations"][0]
+    assert op["after"][field] == op["assets"][0]["preview_url"]
+    assert s3.uploads == [] and await app.state.admin_store.read(resource, target) == original
+    assert op["assets"][0]["data_base64"] not in model.commands[0]
+    preview = await client.get(op["after"][field])
+    assert preview.status_code == 200 and preview.headers["content-type"].startswith("image/")
+    cookies = dict(client.cookies)
+    client.cookies.clear()
+    assert (await client.get(op["after"][field])).status_code == 401
+    client.cookies.update(cookies)
+    reloaded = (await client.get(f"/api/admin/agent/proposals/{p['id']}")).json()
+    assert reloaded["messages"][-2]["attachment"]["name"].startswith("photo.")
+    assert reloaded["messages"][-2]["attachment"]["preview_url"] == op["after"][field]
+    key = str(uuid4())
+    result = await decide(client, p, key=key)
+    assert result.status_code == 200 and result.json()["status"] == "applied", result.text
+    saved = await app.state.admin_store.read(resource, target)
+    assert saved[field].startswith("https://cdn.example.test/images/")
+    assert "/api/admin/agent/" not in saved[field] and ".s3." not in saved[field]
+    assert {k: v for k, v in saved.items() if k not in {field, "revision"}} == {k: v for k, v in original.items() if k not in {field, "revision"}}
+    assert len(s3.uploads) == 1
+    assert (await decide(client, p, key=key)).json()["status"] == "applied"
+    assert len(s3.uploads) == 1
+
+
+@pytest.mark.parametrize("resource", ["project", "profile"])
+async def test_reject_image_and_refinements_never_upload_or_write(system, resource):
+    client, app, *_ = system
+    s3 = configure_document_s3(app)
+    target = "alpha" if resource == "project" else "main"
+    original = await app.state.admin_store.read(resource, target)
+    p = await prepare_attached_image(system, "prepare_project_thumbnail" if resource == "project" else "prepare_profile_photo")
+    revised = (await prepare(system, [call("update_project", project_id="alpha", changes={"summary": "Refined summary"})] if resource == "project" else [call("update_account_profile", changes={"email": "new@example.test", "linkedin": "linkedin.com/in/example"})], previous=p))["proposal"]
+    assert revised["operations"][0]["assets"][0]["sha256"] == p["operations"][0]["assets"][0]["sha256"]
+    assert (await decide(client, p)).status_code == 409
+    assert (await decide(client, revised, False)).json()["status"] == "rejected"
+    assert s3.uploads == [] and await app.state.admin_store.read(resource, target) == original
+
+
+async def test_replace_thumbnail_image_and_refine_text_before_approval(system):
+    client, app, *_ = system
+    s3 = configure_document_s3(app)
+    original = await app.state.admin_store.read("project", "alpha")
+    first = await prepare_attached_image(system)
+    second = await prepare_attached_image(system, previous=first, color="blue")
+    final = (await prepare(system, [call("update_project", project_id="alpha", changes={"summary": "Only this summary changes"})], previous=second))["proposal"]
+    assert len(final["operations"][0]["assets"]) == 1
+    asset = final["operations"][0]["assets"][0]
+    assert asset["sha256"] != first["operations"][0]["assets"][0]["sha256"]
+    assert s3.uploads == []
+    assert (await decide(client, final)).json()["status"] == "applied"
+    saved = await app.state.admin_store.read("project", "alpha")
+    assert saved["summary"] == "Only this summary changes" and asset["sha256"] in saved["thumbnail"]
+    assert saved["body_html"] == original["body_html"] and saved["sections"] == original["sections"]
+    assert len(s3.uploads) == 1
+
+
+async def test_profile_photo_refines_every_profile_field_preserving_unmentioned_values(system):
+    client, app, *_ = system
+    configure_document_s3(app)
+    original = await app.state.admin_store.read("profile", "main")
+    first = await prepare_attached_image(system, "prepare_profile_photo")
+    patch = {"name": "Requested Name", "title": "Requested Title", "body": ["Requested introduction"], "email": "contact@example.test", "phone": "+49 123", "linkedin": "linkedin.com/in/requested", "github": "github.com/requested", "resume_url": "https://example.test/resume.pdf"}
+    second = (await prepare(system, [call("update_account_profile", changes=patch), call("edit_profile_entry", section="experience", action="add", changes={"company": "Requested Company", "role": "Engineer"}), call("edit_profile_entry", section="education", action="add", changes={"institution": "Requested University", "degree": "M.Sc.", "achievement": "User supplied achievement"}), call("edit_profile_entry", section="tech_stack", action="add", changes={"category": "Programming", "items": ["Python", "SQL"]})], previous=first))["proposal"]
+    assert await app.state.admin_store.read("profile", "main") == original
+    assert (await decide(client, second)).json()["status"] == "applied"
+    saved = await app.state.admin_store.read("profile", "main")
+    for key, value in patch.items():
+        assert saved[key] == ("https://" + value if key in {"linkedin", "github"} else value)
+    assert saved["experience"][0] == original["experience"][0]
+    assert saved["experience"][1]["company"] == "Requested Company"
+    assert saved["education"][0]["achievement"] == "User supplied achievement"
+    assert saved["tech_stack"][0]["items"] == ["Python", "SQL"]
+    assert saved["photo_base64"].startswith("https://cdn.example.test/")
+
+
+@pytest.mark.parametrize("resource", ["project", "profile"])
+async def test_approved_image_failed_storage_is_retryable_without_partial_db_save(system, monkeypatch, resource):
+    from botocore.exceptions import NoCredentialsError
+    client, app, *_ = system
+    s3 = configure_document_s3(app)
+    target = "alpha" if resource == "project" else "main"
+    original = await app.state.admin_store.read(resource, target)
+    store_image = app.state.media_storage.store_document_image
+    monkeypatch.setattr(app.state.media_storage, "store_document_image", lambda _: (_ for _ in ()).throw(NoCredentialsError()))
+    p = await prepare_attached_image(system, "prepare_project_thumbnail" if resource == "project" else "prepare_profile_photo")
+    assert (await decide(client, p)).json()["status"] == "apply_failed"
+    assert await app.state.admin_store.read(resource, target) == original
+    monkeypatch.setattr(app.state.media_storage, "store_document_image", store_image)
+    result = await client.post(f"/api/admin/agent/proposals/{p['id']}/complete-effects")
+    assert result.json()["status"] == "applied", result.text
+    assert len(s3.uploads) == 1
+
+
+async def test_s3_image_review_requires_cdn_configuration_before_upload(system):
+    client, app, *_ = system
+    s3 = configure_document_s3(app)
+    app.state.media_storage.cdn_base_url = ""
+    original = await app.state.admin_store.read("project", "alpha")
+    p = await prepare_attached_image(system)
+    assert (await decide(client, p)).json()["status"] == "apply_failed"
+    assert await app.state.admin_store.read("project", "alpha") == original
+    assert s3.uploads == []
+
+
+async def test_followup_after_standalone_upload_can_read_actual_receipt_in_same_conversation(system):
+    import json
+    client, app, model, *_ = system
+    configure_document_s3(app)
+    p = await prepare_attached_image(system, "prepare_media_upload")
+    uploaded = (await decide(client, p)).json()["effects"][0]["result"]["url"]
+    model.turns = [[call("read_uploaded_media"), call("update_project", project_id="alpha", changes={"thumbnail": uploaded})], []]
+    response = await client.post("/api/admin/agent/chat", json={"command": "Set the uploaded image as thumbnail", "conversation_id": p["conversation_id"]})
+    assert response.status_code == 200, response.text
+    context = json.loads(model.commands[-1])
+    assert context["uploaded_media"] == [{"filename": "photo.png", "url": uploaded}]
+    other = (await prepare(system, [call("read_uploaded_media")]))["proposal"]
+    assert other["operations"] == [] and json.loads(model.commands[-1])["uploaded_media"] == []
+
+
+async def test_missing_attachment_tool_preserves_previous_draft(system):
+    client, app, model, *_ = system
+    p = (await prepare(system, [call("update_project", project_id="alpha", changes={"title": "Keep draft"})]))["proposal"]
+    model.turns = [[call("prepare_project_thumbnail", project_id="alpha", image_id="f" * 64)], []]
+    result = await client.post("/api/admin/agent/chat", json={"command": "Use nonexistent image", "conversation_id": p["conversation_id"], "proposal_id": p["id"], "revision": p["revision"]})
+    assert result.status_code == 503
+    assert result.json()["detail"]["proposal"]["operations"] == p["operations"]
+
+
+async def test_all_menus_have_discoverable_search_diagnostics_and_validated_entry_tools(system):
+    import json
+    client, app, model, *_ = system
+    result = await prepare(system, [call("describe_admin_capabilities"), call("search_admin_resources", resource="projects", query="alpha"), call("search_admin_resources", resource="diagrams", query="technical"), call("inspect_system_monitoring"), call("read_analytics", path_filter="/projects/alpha")])
+    assert result["proposal"]["operations"] == []
+    tools = {t["name"] for t in model.tools}
+    assert {"prepare_profile_photo", "prepare_project_thumbnail", "search_admin_resources", "describe_admin_capabilities", "edit_profile_entry", "edit_dashboard_widget", "use_diagram_in_project", "inspect_system_monitoring", "read_analytics"} <= tools
+    assert "approve" not in tools
+    outcomes = {h["name"]: h["result"] for h in model.history if h["role"] == "tool"}
+    assert set(outcomes["describe_admin_capabilities"]["menus"]) == {"projects", "profile", "dashboard", "diagrams", "monitoring", "workspace"}
+    assert outcomes["search_admin_resources"]["total"] > 0
+    assert outcomes["inspect_system_monitoring"]["database"] == "connected"
+    assert outcomes["read_analytics"]["total_views"] == 0
+    assert "gemini_api_key" not in json.dumps(await app.state.admin_store.read("system_status"))
+    assert (await app.state.admin_store.read("system_status"))["grafana_api"] == "not_connected"
+
+
+async def test_targeted_profile_entries_preserve_other_fields_and_validate_indices(system):
+    client, app, *_ = system
+    original = await app.state.admin_store.read("profile", "main")
+    p = (await prepare(system, [call("edit_profile_entry", section="experience", action="add", changes={"company": "Second", "role": "Engineer"}), call("edit_profile_entry", section="experience", action="update", index=0, changes={"role": "Requested role"}), call("edit_profile_entry", section="experience", action="move", index=1, destination=0), call("edit_profile_entry", section="experience", action="remove", index=1)]))["proposal"]
+    assert p["operations"][0]["after"]["experience"] == [{"company": "Second", "role": "Engineer"}]
+    assert await app.state.admin_store.read("profile", "main") == original
+    assert (await decide(client, p)).json()["status"] == "applied"
+    assert (await app.state.admin_store.read("profile", "main"))["title"] == original["title"]
+
+
+async def test_targeted_dashboard_widget_changes_preserve_settings_until_approval(system):
+    client, app, *_ = system
+    original = await app.state.admin_store.read("dashboard", "access")
+    p = (await prepare(system, [call("edit_dashboard_widget", dashboard_id="access", action="add", widget_id="countries", changes={"title": "Countries", "metric": "countries", "chart": "bar", "width": "full"}), call("edit_dashboard_widget", dashboard_id="access", action="update", widget_id="views", changes={"title": "Requested Views"}), call("edit_dashboard_widget", dashboard_id="access", action="move", widget_id="countries", destination=0)]))["proposal"]
+    assert await app.state.admin_store.read("dashboard", "access") == original
+    assert (await decide(client, p)).json()["status"] == "applied"
+    saved = await app.state.admin_store.read("dashboard", "access")
+    assert [w["id"] for w in saved["widgets"]] == ["countries", "views"]
+    assert saved["widgets"][1]["title"] == "Requested Views" and saved["title"] == original["title"]
+
+
+async def test_diagram_reuse_uses_real_catalog_asset_and_waits_for_approval(system):
+    client, app, *_ = system
+    catalog = await app.state.admin_store.read("diagrams")
+    group = catalog["catalogs"][0]
+    diagram = group["items"][0]
+    p = (await prepare(system, [call("use_diagram_in_project", project_id="alpha", diagram_name=diagram["name"], catalog_path=group["path"], placement="thumbnail")]))["proposal"]
+    assert p["operations"][0]["after"]["thumbnail"] == diagram["png_asset"]
+    assert (await app.state.admin_store.read("project", "alpha"))["thumbnail"] == ""
+    assert (await decide(client, p, False)).json()["status"] == "rejected"
+
+
+@pytest.mark.live
+@pytest.mark.skipif(os.getenv("RUN_LIVE_ADMIN_IMAGE_TESTS") != "1", reason="Explicit live image-model opt-in only")
+@pytest.mark.parametrize("resource", ["project", "profile"])
+async def test_live_gemini_attached_image_and_refinement_remain_one_private_review(system, resource):
+    import json
+
+    from dotenv import dotenv_values
+
+    from app.adapters.outbound.ai.admin_agent_gemini import AdminAgentGeminiAdapter
+    from app.config import ENV_FILE
+    from tests.document_helpers import picture
+
+    # Explicit opt-in only: credentials stay in memory and are never printed.
+    local = dotenv_values(ENV_FILE)
+    key = local.get("GEMINI_API_KEY", "")
+    models = [m.strip() for m in local.get("GEMINI_MODELS", "").split(",") if m.strip()]
+    if not key or not models:
+        pytest.skip("No configured local Gemini key/models")
+    client, app, *_ = system
+    s3 = configure_document_s3(app)
+    live = AdminAgentGeminiAdapter(key, models, 45)
+    app.state.admin_agent.model = live
+    target = "alpha" if resource == "project" else "main"
+    original = await app.state.admin_store.read(resource, target)
+    try:
+        command = (
+            "Use this attached image as the thumbnail for the Alpha project (ID alpha). Keep the article and publication status unchanged. Prepare it for my review in one wizard."
+            if resource == "project" else
+            "Use the attached image as my Account Profile photo and update only my contact email to reviewed@example.test. Prepare one review; do not change other profile information."
+        )
+        response = await client.post("/api/admin/agent/chat-upload", data={"payload": json.dumps({"command": command, "conversation_id": str(uuid4())})}, files={"file": ("synthetic.png", picture(), "image/png")})
+        assert response.status_code == 200, response.text
+        p = response.json()["proposal"]
+        assert len(p["operations"]) == 1 and p["operations"][0]["resource"] == resource
+        assert len(p["operations"][0]["assets"]) == 1
+        assert await app.state.admin_store.read(resource, target) == original
+        response = await client.post("/api/admin/agent/chat", json={
+            "conversation_id": p["conversation_id"], "proposal_id": p["id"], "revision": p["revision"],
+            "command": "Keep the same selected image. Change only the summary to 'Reviewed image example.'" if resource == "project" else "Keep the selected photo and contact email. Add one skill category named Tools with the single skill Docker. Keep all other fields and entries unchanged.",
+        })
+        assert response.status_code == 200, response.text
+        refined = response.json()["proposal"]
+        assert len(refined["operations"]) == 1 and len(refined["operations"][0]["assets"]) == 1
+        assert refined["operations"][0]["assets"][0]["sha256"] == p["operations"][0]["assets"][0]["sha256"]
+        after = refined["operations"][0]["after"]
+        if resource == "project":
+            assert after["summary"] == "Reviewed image example." and after["body_html"] == original["body_html"]
+        else:
+            assert after["email"] == "reviewed@example.test"
+            assert after["tech_stack"][-1] == {"category": "Tools", "items": ["Docker"]}
+            assert after["experience"] == original["experience"]
+        assert (await decide(client, refined, False)).json()["status"] == "rejected"
+        assert s3.uploads == [] and await app.state.admin_store.read(resource, target) == original
+    finally:
+        await live.close()
+
+
+async def test_reviewed_thumbnail_does_not_overwrite_legacy_upload_without_digest_metadata(system):
+    import hashlib
+
+    from tests.document_helpers import picture
+
+    client, app, *_ = system
+    s3 = configure_document_s3(app)
+    raw = picture()
+    # Match prepare_attached_image's bytes exactly (both use an 80x40 green PNG).
+    sha = hashlib.sha256(raw).hexdigest()
+    legacy_key = "images/" + sha + ".png"
+    s3.objects[("fixture-bucket", legacy_key)] = (raw, {"ContentType": "image/png"})
+    p = await prepare_attached_image(system)
+    asset = p["operations"][0]["assets"][0]
+    assert asset["sha256"] == sha and asset["storage_filename"] == "review-" + sha + ".png"
+    assert (await decide(client, p)).json()["status"] == "applied"
+    assert s3.objects[("fixture-bucket", legacy_key)] == (raw, {"ContentType": "image/png"})
+    assert s3.uploads == ["images/review-" + sha + ".png"]

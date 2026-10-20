@@ -103,12 +103,18 @@ class MediaStorageAdapter:
 
         raw = base64.b64decode(asset["data_base64"], validate=True)
         sha = hashlib.sha256(raw).hexdigest()
-        if sha != asset["sha256"] or asset["storage_filename"] != f"document-{sha}.png":
-            raise ValueError("Approved document image digest does not match.")
+        expected_type = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp"}.get(asset["mime_type"])
+        allowed_names = {f"{sha}.{expected_type}", f"review-{sha}.{expected_type}"} if expected_type else set()
+        if asset["mime_type"] == "image/png":
+            allowed_names.add(f"document-{sha}.png")
+        if sha != asset["sha256"] or asset["storage_filename"] not in allowed_names:
+            raise ValueError("Approved image digest, filename or type does not match.")
         if not self.use_s3:
             return self.store_media(asset["storage_filename"], asset["mime_type"], io.BytesIO(raw))
         if not self.s3_bucket_name:
             raise ValueError("S3 bucket is not configured.")
+        if not self.cdn_base_url.startswith("https://"):
+            raise ValueError("An HTTPS CDN_BASE_URL is required for approved project images.")
         client = self._build_s3_client()
         key = "images/" + asset["storage_filename"]
         try:

@@ -23,7 +23,10 @@ export function AdminCopilotPane({
   const end = useRef<HTMLDivElement>(null);
   const upload = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    end.current?.scrollIntoView({ block: "nearest" });
+    end.current?.scrollIntoView({
+      block: "nearest",
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+    });
   }, [agent.messages, agent.busy]);
   return (
     <section className="admin-chat" aria-label="Admin Agent conversation">
@@ -48,11 +51,16 @@ export function AdminCopilotPane({
       <div className="admin-chat-messages" role="log" aria-live="polite" aria-busy={agent.busy}>
         {agent.messages.map((m, i) => (
           <div key={i} className={`admin-message admin-message--${m.role}${i === agent.messages.length - 1 ? " admin-message--latest" : ""}`}>
+            {m.attachment && <div className="admin-message-attachment" aria-label={`Attached file: ${m.attachment.name}`}>
+              {m.attachment.preview_url ? <img src={m.attachment.preview_url} alt={m.attachment.name} onLoad={() => end.current?.scrollIntoView({ block: "nearest" })} /> : <PaperClipOutlined aria-hidden="true" />}
+              <span>{m.attachment.name}</span>
+            </div>}
             {m.role === "assistant" ? <AdminMessage text={m.text} /> : m.text}
           </div>
         ))}
         {agent.busy && (
           <p className="admin-chat-working" role="status">
+            <span className="admin-working-dots" aria-hidden="true"><i /><i /><i /></span>
             Preparing your request…
           </p>
         )}

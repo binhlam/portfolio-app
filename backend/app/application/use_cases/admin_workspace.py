@@ -19,18 +19,19 @@ class PreparationWorkspace:
         self.store = store
         self.operations = deepcopy(proposal.get("operations", []))
         self.navigation = None
+        self.uploaded_media = deepcopy(proposal.get("uploaded_media", []))
         self.document_images = {asset["sha256"]: deepcopy(asset) for op in self.operations for asset in op.get("assets", [])}
         self.new_document_images = False
 
-    def add_document_images(self, images, proposal_id):
-        self.new_document_images = True
+    def add_document_images(self, images, proposal_id, *, append_to_article=True):
+        self.new_document_images = self.new_document_images or append_to_article
         for source in images:
             asset = deepcopy(source)
             asset["preview_url"] = f"/api/admin/agent/proposals/{proposal_id}/images/{asset['sha256']}"
             self.document_images[asset["sha256"]] = asset
 
     def article_assets(self, candidate):
-        body = candidate.get("body_html", "") + " " + candidate.get("thumbnail", "")
+        body = " ".join((candidate.get(field) or "") for field in ("body_html", "thumbnail", "photo_base64"))
         assets = [deepcopy(asset) for asset in self.document_images.values() if asset["preview_url"] in body]
         # Only server-pinned URLs may be published through a document import.
         import re
@@ -96,7 +97,7 @@ class PreparationWorkspace:
             "before": before,
             "after": deepcopy(candidate),
         }
-        if resource == "project" and candidate:
+        if resource in {"project", "profile"} and candidate:
             assets = self.article_assets(candidate)
             if assets:
                 op["assets"] = assets
@@ -105,8 +106,8 @@ class PreparationWorkspace:
         ]
         if before != candidate:
             operations.append(op)
-        if any(o.get("assets") for o in operations) and (len(operations) != 1 or operations[0]["resource"] != "project"):
-            raise ValueError("Review a document post with embedded images separately from other actions.")
+        if any(o.get("assets") for o in operations) and (len(operations) != 1 or operations[0]["resource"] not in {"project", "profile"}):
+            raise ValueError("Review one project or profile with images separately from other actions.")
         self._replace_operations(operations)
         return {
             "status": "prepared",

@@ -768,3 +768,21 @@
   .admin-post-editor .ql-toolbar button { width: 44px; height: 44px; min-height: 44px; padding: 12px; }
   .admin-post-editor .ql-toolbar .ql-picker, .admin-post-editor .ql-toolbar .ql-picker-label { height: 44px; }
 }
+
+/* Attachment cards move into the transcript immediately on send. */
+.admin-message-attachment { display: flex; flex-direction: column; gap: 6px; padding: 8px; margin-bottom: 10px; border: 1px solid currentColor; border-radius: 8px; font-size: 12px; }
+.admin-message-attachment img { display: block; width: 100%; max-height: 200px; object-fit: contain; border-radius: 5px; background: #fff; }
+.admin-message-attachment span { overflow-wrap: anywhere; }
+.admin-draft-thumbnail { margin: 16px 0; }
+.admin-draft-thumbnail img { display: block; width: 100%; max-height: 320px; object-fit: contain; border-radius: 10px; }
+.admin-draft-thumbnail figcaption { margin-top: 6px; color: #6a7464; font-size: 12px; }
+.admin-chat-working { display: flex; align-items: center; gap: 8px; }
+.admin-working-dots { display: inline-flex; gap: 3px; }
+.admin-working-dots i { width: 4px; height: 4px; border-radius: 50%; background: currentColor; animation: admin-working-pulse 1.2s ease-in-out infinite; }
+.admin-working-dots i:nth-child(2) { animation-delay: 150ms; }
+.admin-working-dots i:nth-child(3) { animation-delay: 300ms; }
+@keyframes admin-working-pulse { 0%, 80%, 100% { opacity: .35; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-2px); } }
+@media (prefers-reduced-motion: reduce) { .admin-working-dots i { animation: none; } }
+
+.admin-effect-outcome p { margin: 0 0 6px; }
+.admin-effect-outcome a { display: inline-block; margin-right: 12px; }

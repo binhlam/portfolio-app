@@ -81,6 +81,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         {
             "grafana_url": settings.grafana_public_url,
             "media_storage_mode": media_storage.storage_mode,
+            "cdn_configured": bool(settings.cdn_base_url),
+            "s3_bucket_configured": bool(settings.s3_bucket_name),
+            "gemini_configured": bool(settings.gemini_api_key.get_secret_value().strip()),
+            "google_login_configured": bool(settings.google_client_id),
+            "sns_configured": bool(settings.sns_topic_arn),
         },
     )
     dispatcher = AdminEffectDispatcher(sessions, media_storage, sns_alert_adapter, admin_store)

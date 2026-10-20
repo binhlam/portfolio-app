@@ -249,3 +249,78 @@ test("720 by 500 CSS viewport reflows review with approval and chat operable", a
     page.getByRole("heading", { name: "Zoom revised", exact: true }),
   ).toBeVisible();
 });
+
+
+const uploadedImage = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAFAAAAAoCAIAAADmAupWAAAAV0lEQVR4nOXOMQEAMAyAMIbySp+L9iAK8hhSJEZiJEZiJEZiJEZiJEZiJEZiJEZiJEZiJEZiJEZiJEZiJEZiJEZiJEZiJEZiJEZiJEZiJEZiJEZivA5s+9xQANBBxwvEAAAAAElFTkSuQmCC", "base64");
+for (const width of [390, 1440]) {
+  test(`attached thumbnail enters transcript, can be refined and approved at ${width}px`, async ({page, request}) => {
+    await page.setViewportSize({width, height: 900});
+    await page.route("https://cdn.example.test/**", route => route.fulfill({body: uploadedImage, contentType: "image/png"}));
+    const original = await project(request);
+    let release: () => void = () => {};
+    const gate = new Promise<void>(r => {release = r;});
+    await page.route("**/api/admin/agent/chat-upload", async route => {await gate; await route.continue();});
+    await page.locator('input[type="file"]').setInputFiles({name: "thumbnail.png", mimeType: "image/png", buffer: uploadedImage});
+    await send(page, "thumbnail alpha");
+    await expect(page.getByRole("textbox", {name: "Message Admin Agent"})).toHaveValue("");
+    await expect(page.getByRole("button", {name: "Remove attachment"})).toHaveCount(0);
+    await expect(page.getByLabel("Attached file: thumbnail.png")).toBeVisible();
+    release();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    const preview = page.getByRole("img", {name: "Thumbnail for Alpha project"});
+    await expect(preview).toBeVisible();
+    await expect(preview).toHaveJSProperty("naturalWidth", 80);
+    expect((await project(request)).thumbnail).toBe(original.thumbnail);
+    if (width < 900) await page.getByRole("button", {name: "Chat", exact: true}).click();
+    await expect(page.getByLabel("Attached file: thumbnail.png")).toBeVisible();
+    await send(page, "title Refined thumbnail project");
+    if (width < 900) await page.getByRole("button", {name: "Draft", exact: true}).click();
+    await expect(page.getByRole("heading", {name: "Refined thumbnail project", exact: true})).toBeVisible();
+    await page.getByRole("button", {name: "Approve changes"}).click();
+    await expect(page.getByRole("heading", {name: "Changes saved"})).toBeVisible();
+    const saved = await project(request);
+    expect(saved.thumbnail).toMatch(/^https:\/\/cdn\.example\.test\/images\//);
+    expect(saved.body_html).toBe(original.body_html);
+    expect(saved.sections).toEqual(original.sections);
+    expect(saved.title).toBe("Refined thumbnail project");
+    expect((await (await request.get("http://127.0.0.1:8848/__test__/image-uploads")).json()).count).toBe(1);
+    await page.screenshot({path: `/tmp/portfolio-thumbnail-review-${width}.png`, fullPage: true});
+  });
+
+  test(`profile photo and contact/experience refinements share one approval at ${width}px`, async ({page, request}) => {
+    await page.setViewportSize({width, height: 900});
+    await page.route("https://cdn.example.test/**", route => route.fulfill({body: uploadedImage, contentType: "image/png"}));
+    await page.locator('input[type="file"]').setInputFiles({name: "profile.png", mimeType: "image/png", buffer: uploadedImage});
+    await send(page, "profile photo");
+    await expect(page).toHaveURL(/\/admin\/profile$/);
+    await expect(page.getByRole("dialog").getByRole("img", {name: "Profile", exact: true})).toBeVisible();
+    if (width < 900) await page.getByRole("button", {name: "Chat", exact: true}).click();
+    await send(page, "profile contact and experience");
+    if (width < 900) await page.getByRole("button", {name: "Draft", exact: true}).click();
+    await expect(page.getByRole("dialog").getByText("requested@example.test", {exact: true})).toBeVisible();
+    expect((await (await request.get("http://127.0.0.1:8848/api/analytics/profile")).json()).email).not.toBe("requested@example.test");
+    await page.getByRole("button", {name: "Approve changes"}).click();
+    await expect(page.getByRole("heading", {name: "Changes saved"})).toBeVisible();
+    const saved = await (await request.get("http://127.0.0.1:8848/api/analytics/profile")).json();
+    expect(saved.photo_base64).toMatch(/^https:\/\/cdn\.example\.test\/images\//);
+    expect(saved.linkedin).toBe("https://linkedin.com/in/requested");
+    expect(saved.experience.map((e: any) => e.company)).toEqual(["Existing team", "User supplied company"]);
+    await page.screenshot({path: `/tmp/portfolio-profile-photo-review-${width}.png`, fullPage: true});
+    await page.getByRole("button", {name: "Done", exact: true}).click();
+    await expect(page.locator('.admin-profile-editor img[alt="Profile"]')).toHaveAttribute("src", saved.photo_base64);
+  });
+}
+
+test("attached thumbnail survives reload and rejection never uploads", async ({page, request}) => {
+  const original = await project(request);
+  await page.locator('input[type="file"]').setInputFiles({name: "reject.png", mimeType: "image/png", buffer: uploadedImage});
+  await send(page, "thumbnail alpha");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("img", {name: "Thumbnail for Alpha project"})).toBeVisible();
+  await expect(page.getByLabel("Attached file: reject.png")).toBeVisible();
+  await page.getByRole("button", {name: "Reject", exact: true}).click();
+  await expect(page.getByRole("heading", {name: "Draft rejected"})).toBeVisible();
+  expect((await project(request)).thumbnail).toBe(original.thumbnail);
+  expect((await (await request.get("http://127.0.0.1:8848/__test__/image-uploads")).json()).count).toBe(0);
+});

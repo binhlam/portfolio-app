@@ -25,7 +25,11 @@ export type Proposal = {
   }[];
   result?: { changed?: { resource: string; target: string }[] };
 };
-export type ChatMessage = { role: "user" | "assistant"; text: string };
+export type ChatMessage = {
+  role: "user" | "assistant";
+  text: string;
+  attachment?: { name: string; type: string; preview_url?: string };
+};
 const STORAGE = "portfolio-admin-workspace";
 const welcome: ChatMessage = {
   role: "assistant",
@@ -67,6 +71,11 @@ export function useAdminAgent() {
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const flight = useRef(false);
+  const attachmentUrls = useRef(new Set<string>());
+  useEffect(() => () => {
+    attachmentUrls.current.forEach(url => URL.revokeObjectURL(url));
+    attachmentUrls.current.clear();
+  }, []);
   const [error, setError] = useState("");
   const [open, setOpen] = useState(true);
   const [wizardOpen, setWizardOpen] = useState(false);
@@ -166,8 +175,19 @@ export function useAdminAgent() {
     setBusy(true);
     setError("");
     const command = input.trim();
+    const sentFile = file;
+    let preview: string | undefined;
+    if (sentFile && /^image\/(png|jpeg|webp)$/.test(sentFile.type)) {
+      preview = URL.createObjectURL(sentFile);
+      attachmentUrls.current.add(preview);
+    }
+    const sentMessage: ChatMessage = {
+      role: "user", text: command,
+      ...(sentFile ? { attachment: { name: sentFile.name, type: sentFile.type, preview_url: preview } } : {}),
+    };
     setInput("");
-    setMessages((m) => [...m, { role: "user", text: command }]);
+    setFile(null);
+    setMessages((m) => [...m, sentMessage]);
     sessionStorage.setItem(
       STORAGE,
       JSON.stringify({
@@ -184,16 +204,15 @@ export function useAdminAgent() {
     };
     try {
       let response;
-      if (file) {
+      if (sentFile) {
         const form = new FormData();
         form.append("payload", JSON.stringify(payload));
-        form.append("file", file);
+        form.append("file", sentFile);
         response = await api("/chat-upload", { method: "POST", body: form });
       } else
         response = await api("/chat", { method: "POST", ...json(payload) });
       if (!mounted.current) return;
       remember(response.proposal);
-      setFile(null);
       setMessages((m) => [...m, { role: "assistant", text: response.answer }]);
       if (response.proposal.operations.length) {
         setWizardOpen(true);
@@ -213,6 +232,7 @@ export function useAdminAgent() {
       if (mounted.current) {
         await recover(e);
         setInput(command);
+        setFile(sentFile);
       }
     } finally {
       flight.current = false;
@@ -247,7 +267,7 @@ export function useAdminAgent() {
           text: approve
             ? p.status === "applied"
               ? "Approved changes have been saved. Review the operation outcomes below."
-              : "Approval recorded. The article is saved only after all approved images upload successfully. Review the operation outcomes below."
+              : "Approval recorded. Changes are saved only after all approved images upload successfully. Review the operation outcomes below."
             : "Draft rejected. Live data was not changed.",
         },
       ]);
@@ -303,7 +323,7 @@ export function useAdminAgent() {
       const p: Proposal = await api(`/proposals/${proposal.id}/complete-effects`, {method: "POST"});
       remember(p);
       notifyChanges(p);
-      setMessages(m => [...m, {role: "assistant", text: p.status === "applied" ? "Approved operations completed. The affected page has refreshed." : "The article has not been saved. Review the image upload outcome before retrying."}]);
+      setMessages(m => [...m, {role: "assistant", text: p.status === "applied" ? "Approved operations completed. The affected page has refreshed." : "Changes have not been saved. Review the image upload outcome before retrying."}]);
     } catch (e) {
       await recover(e);
     } finally {

@@ -52,12 +52,26 @@ class AdminAgentUseCase:
         workspace = PreparationWorkspace(self.store, proposal)
         if attached_document and attached_document.images:
             workspace.add_document_images(attached_document.images, proposal["id"])
-        messages = proposal["messages"] + [{"role": "user", "text": user_command}]
+        user_message = {"role": "user", "text": user_command}
+        if attachment:
+            workspace.add_document_images(
+                [{**attachment, "label": attachment["filename"], "storage_filename": "review-" + attachment["storage_filename"]}],
+                proposal["id"], append_to_article=False,
+            )
+            user_message["attachment"] = {
+                "name": attachment["filename"], "type": attachment["mime_type"],
+            }
+        elif attached_document:
+            user_message["attachment"] = {
+                "name": attached_document.filename, "type": attached_document.mime_type,
+            }
+        messages = proposal["messages"] + [user_message]
         # Source text and prior transcript are data, not additional tool permissions.
         import json
 
         context = {
             "page": page,
+            "uploaded_media": workspace.uploaded_media,
             "conversation": [{**m, "text": m["text"][:8000]} for m in messages[-20:]],
             "pending_changes": [
                 {
@@ -143,7 +157,7 @@ class AdminAgentUseCase:
                             "tool": call.name,
                             "status": "prepared"
                             if call.name
-                            not in {"read_admin_page", "get_project", "navigate_admin_page"}
+                            not in {"read_admin_page", "get_project", "navigate_admin_page", "read_uploaded_media", "describe_admin_capabilities", "search_admin_resources", "read_analytics", "inspect_system_monitoring"}
                             else "read",
                             "duration_ms": int((time.perf_counter() - before) * 1000),
                         }
@@ -156,6 +170,10 @@ class AdminAgentUseCase:
                 )
             if workspace.operations:
                 final += "\n\nThe draft is ready for review. Live data has not changed."
+            if attachment:
+                pinned = next((a for op in workspace.operations for a in op.get("assets", []) if a["sha256"] == attachment["sha256"]), None)
+                if pinned:
+                    user_message["attachment"]["preview_url"] = pinned["preview_url"]
             messages.append({"role": "assistant", "text": final})
             reviewed = await self.store.finish(user_email, proposal, workspace.operations, messages)
             logger.info(

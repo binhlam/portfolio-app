@@ -1,6 +1,6 @@
 # Admin review workspace — implementation and verification
 
-Implemented on `feat/admin-ai-agent`, 19 October 2026. This document describes the current code. The original architectural proposal remains historical context; its immediate-execution behavior is superseded by the explicit review boundary below.
+Baseline implemented on `feat/admin-ai-agent`, 19 October 2026; attachment and all-menu MCP coverage revised on branch `fix/admin-thumbnail-attachments`, 20 October 2026. This document describes the current code. The original architectural proposal remains historical context; its immediate-execution behavior is superseded by the explicit review boundary below.
 
 ## User-visible behavior
 
@@ -23,11 +23,11 @@ All tools are registered on a private FastMCP server, discovered and invoked wit
 | Dashboards | Read definitions and analytics; `create_dashboard`, `update_dashboard`, `delete_dashboard`. Supported metrics: total views, unique visitors, daily views, per-post views and countries. Supported displays: stat, line, bar and table, ordered half/full-width widgets and optional exact page filter. Deleting a dashboard retains analytics history. |
 | Navigation | `navigate_admin_page` accepts only dashboard, projects, profile, diagrams and monitoring. Navigation changes no data and retains the pending review. |
 | Diagram Library / Monitoring | Inspect the existing private diagram catalogs and monitoring configuration; navigate to their admin pages and open the existing library/Grafana. |
-| Media | `prepare_media_upload` stages validated PNG/JPEG/WebP attachment bytes. Approval uploads the exact pinned bytes under an immutable digest filename. Standalone attachments upload separately before later article edits. Embedded PDF/Word figures are pinned to the article review and upload as part of that approved document operation. Arbitrary remote URL fetching is intentionally unavailable. |
+| Media | `prepare_media_upload` stages validated PNG/JPEG/WebP attachment bytes. Approval uploads the exact pinned bytes under an immutable digest filename. Requested thumbnail/profile-photo changes use `prepare_project_thumbnail` / `prepare_profile_photo` to pin the image and target in one review; upload and CDN persistence occur only after approval. Only explicit standalone uploads remain separate, and `read_uploaded_media` supplies their real receipts to later conversation turns. Embedded PDF/Word figures are pinned to the article review and upload as part of that approved document operation. Arbitrary remote URL fetching is intentionally unavailable. |
 | Notifications | `send_admin_alert` prepares the exact subject/message for review. Publication happens only after approval. Missing configuration, published receipt and ambiguous provider failure remain distinct outcomes. |
 | Refinement | Update the same candidate or `remove_draft_change`; both invalidate the previous review revision. |
 
-External Grafana dashboard authoring and arbitrary diagram-source editing are not implemented. The requested dashboard creation/editing applies to the portfolio's own admin analytics dashboards. The current diagram library remains an inspection/open-source workflow plus reviewed image uploads.
+External Grafana dashboard authoring and arbitrary diagram-source editing are not implemented. The requested dashboard creation/editing applies to the portfolio's own admin analytics dashboards. The current diagram library supports catalog search, inspected source links, reuse in articles/thumbnails and reviewed image uploads. See [the full menu/use-case matrix](admin-agent-use-cases.md) for all editable fields, search, targeted profile/widget functions and monitoring limits.
 
 ## Approval and persistence contract
 
@@ -136,3 +136,13 @@ Implementation references: [WAI separator guidance](https://www.w3.org/WAI/ARIA/
 The post editor toolbar uses centered 32px desktop controls, 18px SVG icons and a centered picker. At mobile widths the 44px controls wrap as groups without horizontal overflow. Native Brave checked Bold and the Normal picker without saving the temporary editor text, and verified the complete wrapped toolbar at 393×852. The corrected Enter Admin Portal button fits the phone login card, and local sign-in returned to the protected dashboard. Docker TypeScript/build checks pass for this final CSS/class change.
 
 The canonical Obsidian document was replaced with an implementation-based version 4.0 on 19 October 2026. It explicitly records the approval boundary, current tools/APIs, PDF/Word raster limits, public CDN media despite an unpublished article, retained private review data, Docker operations and unverified production/device/provider boundaries. The old version is backed up outside the repository with the manual evidence.
+
+## 20 October attachment and capability follow-up
+
+The authoritative current capability matrix is [Admin Agent use cases](admin-agent-use-cases.md), including explicit unsupported operations. New private tools cover capability discovery, scoped resource search, filtered analytics, monitoring diagnostics, targeted profile entries/dashboard widgets, actual catalog-diagram reuse, pinned project thumbnails/profile photos and conversation-scoped upload receipts.
+
+Image-backed profile changes use the same approval/outbox/snapshot protection as image-backed articles. They upload to the configured HTTPS CDN before saving; one review can also include other edits to the same profile. No schema migration is required. The profile editor reloads the saved photo URL, including clearing a removed photo.
+
+Attachments move to submitted message cards immediately on Send/Enter; the composer clears while processing, errors restore file/text for retry, and persisted metadata/private previews survive reload. Smooth scrolling/working dots respect reduced-motion preferences. Model responses are not token-streamed.
+
+Exact evidence and deployment limits: [coverage verification](admin-agent-coverage-verification.md). Existing local/production containers are not replaced by these source changes.

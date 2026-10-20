@@ -104,3 +104,14 @@ def test_profile_cv_blocks_match_public_and_editor_fields():
     assert profile["tech_stack"][0]["items"] == ["Python"]
     with pytest.raises(ValidationError):
         ProfilePatch.model_validate({"tech_stack": [{"category": "Programming", "skills": ["Python"]}]})
+
+
+def test_pinned_image_lookup_accepts_nullable_legacy_article_fields():
+    from unittest.mock import Mock
+
+    from app.application.use_cases.admin_workspace import PreparationWorkspace
+
+    asset = {"sha256": "a" * 64, "preview_url": "/api/admin/agent/proposals/review/images/" + "a" * 64}
+    workspace = PreparationWorkspace(Mock(), {"operations": [{"assets": [asset]}]})
+    assert workspace.article_assets({"body_html": None, "thumbnail": None, "photo_base64": None}) == []
+    assert workspace.article_assets({"body_html": None, "thumbnail": asset["preview_url"]}) == [asset]
