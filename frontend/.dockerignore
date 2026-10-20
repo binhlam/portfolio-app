@@ -14,3 +14,7 @@ temp/
 .temp/
 .uploads/
 .document-cache/
+
+# Local benchmarks and test-only artifacts are not runtime inputs.
+scripts/cache-lab*
+.local/

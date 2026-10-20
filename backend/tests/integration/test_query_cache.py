@@ -1,27 +1,50 @@
-"""Run with CACHE_LAB=1 only against the disposable cache_lab compose network."""
+"""Redis/PostgreSQL regression checks with explicit disposable test services."""
 
 import asyncio
 import os
+from dataclasses import replace
 from uuid import uuid4
 
 import pytest
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import create_async_engine
+from sqlalchemy.engine import make_url
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.adapters.outbound.cache.redis_queries import RedisQueries
 
-pytestmark = pytest.mark.skipif(
-    os.getenv("CACHE_LAB") != "1", reason="isolated Redis/PostgreSQL lab only"
-)
+DATABASE_URL = os.getenv("PORTFOLIO_TEST_DATABASE_URL", "")
+REDIS_URL = os.getenv("PORTFOLIO_TEST_REDIS_URL", "")
+pytestmark = [
+    pytest.mark.postgres,
+    pytest.mark.skipif(
+        not DATABASE_URL or not REDIS_URL,
+        reason="Requires explicit disposable PostgreSQL and Redis test services",
+    ),
+]
 
 
 @pytest.fixture
-async def cache():
-    engine = create_async_engine("postgresql+psycopg://lab:local-lab-only@db:5432/cache_lab")
-    c = RedisQueries("redis://redis:6379/0", engine, prefix="test:" + uuid4().hex)
-    yield c
-    await c.close()
-    await engine.dispose()
+async def cache(project):
+    from app.adapters.outbound.persistence.repository import PostgresProjectRepository
+
+    assert (make_url(DATABASE_URL).database or "").endswith("_test"), "Refuse a non-test database"
+    engine = create_async_engine(DATABASE_URL)
+    c = RedisQueries(REDIS_URL, engine, prefix="test:" + uuid4().hex)
+    try:
+        async with engine.begin() as connection:
+            await connection.execute(text("TRUNCATE projects, about_profile, cache_invalidations"))
+        repository = PostgresProjectRepository(async_sessionmaker(engine, expire_on_commit=False))
+        for id, changes in [
+            ("cache-test-public", {}),
+            ("cache-test-draft", {"status": "draft"}),
+            ("cache-test-archived", {"archive": True}),
+        ]:
+            await repository.save(replace(project, id=id, **changes))
+        await c.synchronize()
+        yield c
+    finally:
+        await c.close()
+        await engine.dispose()
 
 
 async def test_hit_avoids_loader_and_failed_fills_not_cached(cache):
@@ -84,14 +107,14 @@ async def test_rollback_does_not_enqueue_but_commit_does(cache):
     async with cache.engine.connect() as connection:
         tx = await connection.begin()
         await connection.execute(
-            text("UPDATE projects SET revision=revision+1 WHERE id='lab-project-00'")
+            text("UPDATE projects SET revision=revision+1 WHERE id='cache-test-public'")
         )
         assert await connection.scalar(text("SELECT count(*) FROM cache_invalidations")) >= 1
         await tx.rollback()
         assert await connection.scalar(text("SELECT count(*) FROM cache_invalidations")) == 0
     async with cache.engine.begin() as connection:
         await connection.execute(
-            text("UPDATE projects SET revision=revision+1 WHERE id='lab-project-00'")
+            text("UPDATE projects SET revision=revision+1 WHERE id='cache-test-public'")
         )
     await cache.synchronize()
     async with cache.engine.connect() as connection:
@@ -114,7 +137,7 @@ async def test_redis_unavailable_falls_back_without_losing_committed_invalidatio
     assert await cache.read("x", load) == "database"
     async with cache.engine.begin() as connection:
         await connection.execute(
-            text("UPDATE projects SET revision=revision+1 WHERE id='lab-project-00'")
+            text("UPDATE projects SET revision=revision+1 WHERE id='cache-test-public'")
         )
     await cache.synchronize()
     async with cache.engine.connect() as connection:
@@ -152,10 +175,10 @@ async def test_public_http_and_mcp_warm_hits_execute_no_sql(cache):
 
     event.listen(cache.engine.sync_engine, "before_cursor_execute", sql)
     try:
-        first = await queries.project("lab-project-00")
+        first = await queries.project("cache-test-public")
         assert statements
         statements.clear()
-        assert await queries.project("lab-project-00") == first
+        assert await queries.project("cache-test-public") == first
         assert statements == []
         async with Client(server) as client:
             result = await client.call_tool("get_skill_evidence", {"skill": "Python"})
@@ -164,7 +187,7 @@ async def test_public_http_and_mcp_warm_hits_execute_no_sql(cache):
             cached = await client.call_tool("get_skill_evidence", {"skill": "Python", "limit": 5})
             assert cached.data == result.data
             assert statements == []  # Omitted and explicit defaults share a key.
-            for hidden in ["lab-project-22", "lab-project-23"]:
+            for hidden in ["cache-test-draft", "cache-test-archived"]:
                 with pytest.raises(Exception, match="No public project"):
                     await client.call_tool("get_project", {"project_id": hidden})
     finally:
@@ -183,15 +206,15 @@ async def test_content_session_invalidates_immediately_after_commit(cache):
 
     async def title():
         async with sessions() as session:
-            return (await session.get(ProjectRecord, "lab-project-00")).title
+            return (await session.get(ProjectRecord, "cache-test-public")).title
 
     original = await cache.read("title", title)
     try:
         async with sessions() as session, session.begin():
-            row = await session.get(ProjectRecord, "lab-project-00")
+            row = await session.get(ProjectRecord, "cache-test-public")
             row.title = original + " updated"
         assert await cache.read("title", title) == original + " updated"
     finally:
         async with sessions() as session, session.begin():
-            row = await session.get(ProjectRecord, "lab-project-00")
+            row = await session.get(ProjectRecord, "cache-test-public")
             row.title = original

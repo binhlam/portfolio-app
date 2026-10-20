@@ -39,5 +39,8 @@ temp/
 .uploads/
 .document-cache/
 
-# Raw measurement bundles stay in the local lab and Obsidian; retain curated summaries.
-docs/optimization/evidence/
+# Benchmark harnesses and measurement artifacts are maintained outside the repository.
+backend/scripts/cache_lab/
+frontend/scripts/cache-lab*
+compose.cache-lab.yml
+docs/optimization/
