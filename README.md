@@ -59,7 +59,7 @@ GEMINI_MODELS=YOUR_ENABLED_MODEL_ID
 GOOGLE_CLIENT_ID=YOUR_GOOGLE_CLIENT_ID
 ```
 
-`GEMINI_MODELS` accepts comma-separated model IDs. Keep credentials in local configuration. Compose passes `GOOGLE_CLIENT_ID` to the frontend build. For native Vite development, set matching `VITE_GOOGLE_CLIENT_ID` in `frontend/.env`. Development login is disabled unless explicitly enabled for loopback requests. For Docker development, run `python3 backend/scripts/configure_docker_local_admin.py` from the repository root before starting the stack. This explicitly enables local login and creates a private proxy token in the ignored root `.env`; no Google localhost origin is required for that development-only flow. Frontend/API ports bind to loopback. Production Compose always disables development login and uses Google sign-in.
+`GEMINI_MODELS` accepts comma-separated model IDs. Keep credentials in local configuration. The login page reads the public `GOOGLE_CLIENT_ID` from the backend at runtime; no frontend environment file or build argument is needed. Both Compose stacks pass the single ignored root `.env` to backend through `env_file`, so new backend keys do not need YAML entries. Development login is disabled unless explicitly enabled for loopback requests. For Docker development, run `python3 backend/scripts/configure_docker_local_admin.py` from the repository root before starting the stack. This explicitly enables local login and creates a private proxy token in the ignored root `.env`; no Google localhost origin is required for that development-only flow. Frontend/API ports bind to loopback. Production Compose always disables development login and uses Google sign-in.
 
 ```bash
 docker compose up -d db
@@ -100,3 +100,7 @@ npm run build
 Set `PORTFOLIO_TEST_DATABASE_URL` to a separately migrated database ending in `_test` for admin integration/browser tests. Never point it at runtime content. Enable the other PostgreSQL checks with `RUN_POSTGRES_TESTS=1 RUN_ORDER_DB_TESTS=1`. `npm run test:e2e` starts isolated API/frontend test servers. Live Gemini checks additionally require `RUN_LIVE_ADMIN_TESTS=1` and configured access/quota. Exact commands and boundaries are in the admin workspace document.
 
 The [GitHub Actions workflow](.github/workflows/deploy.yml) runs frontend, backend, PostgreSQL migration and Terraform checks. Browser acceptance tests remain available locally through `npm run test:e2e`; they are not part of the GitHub workflow. Pushes to `main` or `production` can trigger the configured AWS deployment after these jobs pass; missing SSH settings cause an explicit skip. The workflow builds and migrates before replacing application containers. Editing this repository does not itself deploy it. Limited local database roles need the explicit post-migration grants described in the admin workspace checklist.
+
+### AWS configuration without manual SSH
+
+Use [the single-file runtime configuration runbook](docs/runtime-configuration.md): edit the ignored root `.env` through AWS Session Manager, recreate backend using the existing image, reload Nginx and check health. No custom Apply script, Parameter Store automation or configuration-specific Terraform resources are required. Production activation has not been performed.

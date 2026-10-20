@@ -132,3 +132,15 @@ async def test_missing_google_audience_fails_closed(private_library):
     client, app, _, _ = private_library
     app.state.google_client_id = ""
     assert (await sign_in(client)).status_code == 503
+
+
+async def test_login_options_expose_only_public_runtime_settings(private_library):
+    client, app, _, _ = private_library
+    app.state.gemini_api_key = "fixture-secret-never-public"
+    response = await client.get("/api/analytics/login-options")
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    assert response.json() == {"dev_login": False, "google_client_id": "configured-audience"}
+    app.state.google_client_id = "updated-audience"
+    assert (await client.get("/api/analytics/login-options")).json()["google_client_id"] == "updated-audience"
+    assert "fixture-secret" not in response.text

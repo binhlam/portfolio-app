@@ -44,20 +44,17 @@ services:
       context: ./backend
     container_name: portfolio-backend
     restart: always
+    # Read all backend runtime keys from the single ignored root .env.
+    env_file:
+      - ./.env
     environment:
-      - DATABASE_URL=postgresql+psycopg://${POSTGRES_USER:-portfolio_owner}:${DB_PASSWORD}@db:5432/${POSTGRES_DB:-portfolio}
-      - GEMINI_API_KEY=${GEMINI_API_KEY}
-      - GEMINI_MODELS=${GEMINI_MODELS:-gemini-3.6-flash,gemini-3.8-flash}
-      - MODEL_TIMEOUT_SECONDS=${MODEL_TIMEOUT_SECONDS:-60}
-      - SNS_TOPIC_ARN=${SNS_TOPIC_ARN:-}
-      - ALLOW_DEV_ADMIN_LOGIN=false
-      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}
-      - MEDIA_STORAGE_MODE=${MEDIA_STORAGE_MODE:-repository}
-      - USE_S3_MEDIA=${USE_S3_MEDIA:-false}
-      - S3_BUCKET_NAME=${S3_BUCKET_NAME:-}
-      - AWS_REGION=${AWS_REGION:-eu-central-1}
-      - CDN_BASE_URL=${CDN_BASE_URL:-}
-      - GRAFANA_PUBLIC_URL=${GRAFANA_PUBLIC_URL:-https://grafana.lbapps.dev}
+      # Keep derived values, existing Compose defaults and production auth guards.
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-portfolio_owner}:${DB_PASSWORD}@db:5432/${POSTGRES_DB:-portfolio}
+      GEMINI_MODELS: ${GEMINI_MODELS:-gemini-3.6-flash,gemini-3.8-flash}
+      MODEL_TIMEOUT_SECONDS: ${MODEL_TIMEOUT_SECONDS:-60}
+      ALLOW_DEV_ADMIN_LOGIN: "false"
+      LOCAL_ADMIN_PROXY_TOKEN: ""
+      AWS_EC2_METADATA_DISABLED: "false"
     tmpfs:
       - /tmp/portfolio-documents:rw,noexec,nosuid,size=64m,mode=1777
     volumes:
@@ -80,8 +77,6 @@ services:
   frontend:
     build:
       context: ./frontend
-      args:
-        - VITE_GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}
     container_name: portfolio-frontend
     tmpfs:
       - /tmp/portfolio-request-body:rw,noexec,nosuid,size=64m,mode=1777

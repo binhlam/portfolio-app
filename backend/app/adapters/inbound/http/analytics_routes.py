@@ -88,10 +88,15 @@ async def get_stats(request: Request, path: str = None, token: str = None):
 
 
 @router.get("/login-options")
-async def login_options(request: Request):
+async def login_options(request: Request, response: Response):
     from app.adapters.inbound.http.admin_session import local_dev_enabled
 
-    return {"dev_login": local_dev_enabled(request)}
+    response.headers["Cache-Control"] = "no-store"
+    # Explicit public allowlist. Never serialize Settings or environment values.
+    return {
+        "dev_login": local_dev_enabled(request),
+        "google_client_id": getattr(request.app.state, "google_client_id", ""),
+    }
 
 
 @router.post("/login")

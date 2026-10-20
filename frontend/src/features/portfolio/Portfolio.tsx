@@ -449,7 +449,29 @@ function SideNav() {
 export function Login() {
   const [errorMsg, setErrorMsg] = useState('');
   const [devLogin,setDevLogin]=useState(false);
-  useEffect(()=>{fetch('/api/analytics/login-options').then(r=>r.json()).then(d=>setDevLogin(d.dev_login===true)).catch(()=>{});},[]);
+  const [googleClientId, setGoogleClientId] = useState('');
+  const [loadingOptions, setLoadingOptions] = useState(true);
+  const [optionsError, setOptionsError] = useState('');
+  useEffect(() => {
+    let active = true;
+    fetch('/api/analytics/login-options', { cache: 'no-store', signal: AbortSignal.timeout(10000) })
+      .then(async response => {
+        if (!response.ok) throw new Error('Login settings unavailable');
+        const options = await response.json();
+        if (typeof options.dev_login !== 'boolean' || typeof options.google_client_id !== 'string') {
+          throw new Error('Invalid login settings');
+        }
+        if (active) {
+          setDevLogin(options.dev_login);
+          setGoogleClientId(options.google_client_id);
+        }
+      })
+      .catch(() => {
+        if (active) setOptionsError('Sign-in settings could not be loaded. Please refresh the page to try again.');
+      })
+      .finally(() => { if (active) setLoadingOptions(false); });
+    return () => { active = false; };
+  }, []);
 
   const submitToServer = async (payload: { credential?: string }) => {
     setErrorMsg('');
@@ -476,10 +498,7 @@ export function Login() {
     submitToServer({ credential: credentialResponse.credential });
   };
   
-  const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || "YOUR_CLIENT_ID.apps.googleusercontent.com";
-  
-  return (
-    <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>
+  const content = (<>
       <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '60vh' }}>
         <div className="admin-login-card" style={{ width: '100%', maxWidth: '500px', padding: '48px', background: 'white', borderRadius: '16px', boxShadow: '0 12px 32px rgba(0,0,0,0.1)', textAlign: 'center' }}>
           <h2 style={{ fontSize: '28px', marginBottom: '16px', color: '#1f2937' }}>Welcome Back</h2>
@@ -491,7 +510,9 @@ export function Login() {
             </p>
           )}
 
-          {devLogin ? (
+          {loadingOptions ? <p role="status">Loading sign-in settings…</p> : optionsError ? (
+            <p role="alert">{optionsError}</p>
+          ) : devLogin ? (
             <div style={{ marginTop: '16px' }}>
               <p style={{ color: '#4b5563', marginBottom: '16px', fontSize: '14px' }}>
                 Local development sign-in is enabled on this server.
@@ -505,7 +526,7 @@ export function Login() {
                 Enter Admin Portal
               </Button>
             </div>
-          ) : (
+          ) : googleClientId ? (
             <div style={{ display: 'flex', justifyContent: 'center' }}>
               <GoogleLogin 
                 onSuccess={handleGoogleSuccess} 
@@ -515,17 +536,19 @@ export function Login() {
                 size="large"
               />
             </div>
-          )}
+          ) : null}
           
-          {!devLogin && GOOGLE_CLIENT_ID.includes('YOUR_CLIENT_ID') && (
+          {!loadingOptions && !optionsError && !devLogin && !googleClientId && (
             <div style={{ marginTop: '24px', fontSize: '14px', color: '#ef4444', lineHeight: 1.5, background: '#fef2f2', padding: '12px', borderRadius: '8px' }}>
-              ⚠️ Missing Google Client ID in .env. Please configure it to use Google Sign-In.
+              <span role="alert">Google sign-in is not configured. Please contact the administrator.</span>
             </div>
           )}
         </div>
       </div>
-    </GoogleOAuthProvider>
-  );
+    </>);
+  return googleClientId && !devLogin && !loadingOptions && !optionsError
+    ? <GoogleOAuthProvider key={googleClientId} clientId={googleClientId}>{content}</GoogleOAuthProvider>
+    : content;
 
 }
 
