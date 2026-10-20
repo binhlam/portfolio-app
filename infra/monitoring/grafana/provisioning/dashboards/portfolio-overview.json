@@ -260,6 +260,7 @@
         "textMode": "auto"
       },
       "title": "FastAPI Current RAM (RSS)",
+      "description": "Sum of live Gunicorn master and backend descendant process RSS. Shared memory pages can be counted more than once; this is not container/cgroup memory usage.",
       "type": "stat",
       "targets": [
         {
@@ -449,16 +450,16 @@
         }
       },
       "title": "Application & Stack Memory Consumption (RAM / RSS)",
-      "description": "Real-time RAM resident set size (RSS) and virtual memory tracking across FastAPI, PostgreSQL shared buffers, and Prometheus to detect memory leaks and spikes under load.",
+      "description": "Backend totals include the live Gunicorn master and descendant processes. RSS/VMS sums can count shared pages more than once and are not container memory usage. PostgreSQL shared memory is a configured allocation, not total database RSS.",
       "type": "timeseries",
       "targets": [
         {
-          "expr": "process_resident_memory_bytes{job=\"portfolio-backend\"}",
+          "expr": "sum(process_resident_memory_bytes{job=\"portfolio-backend\"})",
           "legendFormat": "FastAPI RSS (Resident Memory)",
           "refId": "A"
         },
         {
-          "expr": "process_virtual_memory_bytes{job=\"portfolio-backend\"}",
+          "expr": "sum(process_virtual_memory_bytes{job=\"portfolio-backend\"})",
           "legendFormat": "FastAPI Virtual Memory (VMS)",
           "refId": "B"
         },
@@ -508,12 +509,12 @@
       "type": "timeseries",
       "targets": [
         {
-          "expr": "rate(process_cpu_seconds_total{job=\"portfolio-backend\"}[1m])",
+          "expr": "sum(rate(process_cpu_seconds_total{job=\"portfolio-backend\"}[1m]))",
           "legendFormat": "Backend CPU Cores Used",
           "refId": "A"
         },
         {
-          "expr": "process_open_fds{job=\"portfolio-backend\"}",
+          "expr": "sum(process_open_fds{job=\"portfolio-backend\"})",
           "legendFormat": "Open File Descriptors (Sockets/Files)",
           "refId": "B"
         }
