@@ -1,0 +1,177 @@
+
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+
+     execution: local
+        script: /scripts/read.js
+        output: -
+
+     scenarios: (100.00%) 1 scenario, 1000 max VUs, 1m0s max duration (incl. graceful stop):
+              * reads: 600.00 iterations/s for 30s (maxVUs: 1000, gracefulStop: 30s)
+
+
+running (0m00.7s), 0002/1000 VUs, 377 complete and 0 interrupted iterations
+reads   [   2% ] 0002/1000 VUs  00.6s/30s  600.00 iters/s
+
+running (0m01.7s), 0002/1000 VUs, 977 complete and 0 interrupted iterations
+reads   [   5% ] 0002/1000 VUs  01.6s/30s  600.00 iters/s
+
+running (0m02.7s), 0058/1000 VUs, 1521 complete and 0 interrupted iterations
+reads   [   9% ] 0058/1000 VUs  02.6s/30s  600.00 iters/s
+
+running (0m03.7s), 0001/1000 VUs, 2178 complete and 0 interrupted iterations
+reads   [  12% ] 0001/1000 VUs  03.6s/30s  600.00 iters/s
+
+running (0m04.7s), 0001/1000 VUs, 2778 complete and 0 interrupted iterations
+reads   [  15% ] 0001/1000 VUs  04.6s/30s  600.00 iters/s
+
+running (0m05.7s), 0001/1000 VUs, 3378 complete and 0 interrupted iterations
+reads   [  19% ] 0001/1000 VUs  05.6s/30s  600.00 iters/s
+
+running (0m06.7s), 0002/1000 VUs, 3978 complete and 0 interrupted iterations
+reads   [  22% ] 0002/1000 VUs  06.6s/30s  600.00 iters/s
+
+running (0m07.7s), 0002/1000 VUs, 4577 complete and 0 interrupted iterations
+reads   [  25% ] 0002/1000 VUs  07.6s/30s  600.00 iters/s
+
+running (0m08.7s), 0040/1000 VUs, 5140 complete and 0 interrupted iterations
+reads   [  29% ] 0040/1000 VUs  08.6s/30s  600.00 iters/s
+
+running (0m09.7s), 0092/1000 VUs, 5686 complete and 0 interrupted iterations
+reads   [  32% ] 0092/1000 VUs  09.6s/30s  600.00 iters/s
+
+running (0m10.7s), 0002/1000 VUs, 6378 complete and 0 interrupted iterations
+reads   [  35% ] 0002/1000 VUs  10.6s/30s  600.00 iters/s
+
+running (0m11.7s), 0064/1000 VUs, 6915 complete and 0 interrupted iterations
+reads   [  39% ] 0064/1000 VUs  11.6s/30s  600.00 iters/s
+
+running (0m12.7s), 0016/1000 VUs, 7565 complete and 0 interrupted iterations
+reads   [  42% ] 0016/1000 VUs  12.6s/30s  600.00 iters/s
+
+running (0m13.7s), 0001/1000 VUs, 8178 complete and 0 interrupted iterations
+reads   [  45% ] 0001/1000 VUs  13.6s/30s  600.00 iters/s
+
+running (0m14.7s), 0000/1000 VUs, 8778 complete and 0 interrupted iterations
+reads   [  49% ] 0001/1000 VUs  14.6s/30s  600.00 iters/s
+
+running (0m15.7s), 0001/1000 VUs, 9378 complete and 0 interrupted iterations
+reads   [  52% ] 0001/1000 VUs  15.6s/30s  600.00 iters/s
+
+running (0m16.7s), 0001/1000 VUs, 9976 complete and 0 interrupted iterations
+reads   [  55% ] 0001/1000 VUs  16.6s/30s  600.00 iters/s
+
+running (0m17.7s), 0002/1000 VUs, 10578 complete and 0 interrupted iterations
+reads   [  59% ] 0002/1000 VUs  17.6s/30s  600.00 iters/s
+
+running (0m18.7s), 0118/1000 VUs, 11063 complete and 0 interrupted iterations
+reads   [  62% ] 0118/1000 VUs  18.6s/30s  600.00 iters/s
+
+running (0m19.7s), 0001/1000 VUs, 11778 complete and 0 interrupted iterations
+reads   [  65% ] 0001/1000 VUs  19.6s/30s  600.00 iters/s
+
+running (0m20.7s), 0000/1000 VUs, 12379 complete and 0 interrupted iterations
+reads   [  69% ] 0000/1000 VUs  20.6s/30s  600.00 iters/s
+
+running (0m21.7s), 0002/1000 VUs, 12978 complete and 0 interrupted iterations
+reads   [  72% ] 0002/1000 VUs  21.6s/30s  600.00 iters/s
+
+running (0m22.7s), 0001/1000 VUs, 13578 complete and 0 interrupted iterations
+reads   [  75% ] 0001/1000 VUs  22.6s/30s  600.00 iters/s
+
+running (0m23.7s), 0002/1000 VUs, 14177 complete and 0 interrupted iterations
+reads   [  79% ] 0002/1000 VUs  23.6s/30s  600.00 iters/s
+
+running (0m24.7s), 0000/1000 VUs, 14779 complete and 0 interrupted iterations
+reads   [  82% ] 0000/1000 VUs  24.6s/30s  600.00 iters/s
+
+running (0m25.7s), 0057/1000 VUs, 15321 complete and 0 interrupted iterations
+reads   [  85% ] 0057/1000 VUs  25.6s/30s  600.00 iters/s
+
+running (0m26.7s), 0030/1000 VUs, 15948 complete and 0 interrupted iterations
+reads   [  89% ] 0030/1000 VUs  26.6s/30s  600.00 iters/s
+
+running (0m27.7s), 0164/1000 VUs, 16400 complete and 0 interrupted iterations
+reads   [  92% ] 0164/1000 VUs  27.6s/30s  600.00 iters/s
+
+running (0m28.8s), 0454/1000 VUs, 16401 complete and 0 interrupted iterations
+reads   [  96% ] 0454/1000 VUs  28.7s/30s  600.00 iters/s
+time="2026-10-20T22:32:25Z" level=warning msg="Insufficient VUs, reached 1000 active VUs and cannot initialize more" executor=constant-arrival-rate scenario=reads
+
+running (0m29.7s), 1000/1000 VUs, 16402 complete and 0 interrupted iterations
+reads   [  99% ] 1000/1000 VUs  29.6s/30s  600.00 iters/s
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects\": request timeout"
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-02\": request timeout"
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-03\": request timeout"
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-00\": request timeout"
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-19\": request timeout"
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-04\": request timeout"
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-06\": request timeout"
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-07\": request timeout"
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-10\": request timeout"
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-11\": request timeout"
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-12\": request timeout"
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-15\": request timeout"
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-16\": request timeout"
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects\": request timeout"
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-14\": request timeout"
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-17\": request timeout"
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-20\": request timeout"
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-00\": request timeout"
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-21\": request timeout"
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects\": request timeout"
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-01\": request timeout"
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-04\": request timeout"
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-05\": request timeout"
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects\": request timeout"
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-02\": request timeout"
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-08\": request timeout"
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-09\": request timeout"
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-11\": request timeout"
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-13\": request timeout"
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-14\": request timeout"
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-15\": request timeout"
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-18\": request timeout"
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects\": request timeout"
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-12\": request timeout"
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-19\": request timeout"
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-20\": request timeout"
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-00\": request timeout"
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-01\": request timeout"
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-13\": request timeout"
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects\": request timeout"
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-10\": request timeout"
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-17\": request timeout"
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-20\": request timeout"
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-10\": request timeout"
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-07\": request timeout"
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-10\": request timeout"
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-16\": request timeout"
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-15\": request timeout"
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-17\": request timeout"
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-14\": request timeout"
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-04\": request timeout"
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-02\": request timeout"
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-21\": request timeout"
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-08\": request timeout"
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-20\": request timeout"
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-19\": request timeout"
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-09\": request timeout"
+time="2026-10-20T22:32:26Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-06\": request timeout"
+
+running (0m30.7s), 0431/1000 VUs, 16975 complete and 0 interrupted iterations
+reads ↓ [ 100% ] 1000/1000 VUs  30s  600.00 iters/s
+
+running (0m31.6s), 0000/1000 VUs, 17406 complete and 0 interrupted iterations
+reads ✓ [ 100% ] 0000/1000 VUs  30s  600.00 iters/s
+time="2026-10-20T22:32:27Z" level=error msg="thresholds on metrics 'dropped_iterations, http_req_duration{phase:measured}' have been crossed"

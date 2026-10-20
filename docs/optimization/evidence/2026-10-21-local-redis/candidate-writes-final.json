@@ -1,0 +1,1 @@
+{"target": "http://candidate:8000", "samples": 30, "warm_median_ms": 12.301313021453097, "warm_p95_ms": 22.401916969101876, "errors": 0}

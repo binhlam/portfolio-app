@@ -1,0 +1,1 @@
+{"target": "http://baseline:8000", "samples": 30, "warm_median_ms": 9.882312006084248, "warm_p95_ms": 11.975750036071986, "errors": 0}

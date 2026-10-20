@@ -1,0 +1,8 @@
+{
+  "redis_actually_stopped": true,
+  "database_fallback_read": true,
+  "write_committed_during_outage": true,
+  "pending_invalidations": 1,
+  "retry_drained": true,
+  "recovery_ms": 1669.79
+}

@@ -1,0 +1,224 @@
+
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+
+     execution: local
+        script: /scripts/read.js
+        output: -
+
+     scenarios: (100.00%) 1 scenario, 1000 max VUs, 1m30s max duration (incl. graceful stop):
+              * reads: 400.00 iterations/s for 1m0s (maxVUs: 1000, gracefulStop: 30s)
+
+time="2026-10-20T22:30:49Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-00\": dial tcp 172.26.0.4:8000: connect: connection refused"
+time="2026-10-20T22:30:49Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-01\": dial tcp 172.26.0.4:8000: connect: connection refused"
+time="2026-10-20T22:30:49Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-02\": dial tcp 172.26.0.4:8000: connect: connection refused"
+time="2026-10-20T22:30:49Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-03\": dial tcp 172.26.0.4:8000: connect: connection refused"
+time="2026-10-20T22:30:49Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-04\": dial tcp 172.26.0.4:8000: connect: connection refused"
+time="2026-10-20T22:30:49Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-05\": dial tcp 172.26.0.4:8000: connect: connection refused"
+time="2026-10-20T22:30:49Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-06\": dial tcp 172.26.0.4:8000: connect: connection refused"
+time="2026-10-20T22:30:49Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-07\": dial tcp 172.26.0.4:8000: connect: connection refused"
+time="2026-10-20T22:30:49Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-08\": dial tcp 172.26.0.4:8000: connect: connection refused"
+time="2026-10-20T22:30:49Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-09\": dial tcp 172.26.0.4:8000: connect: connection refused"
+time="2026-10-20T22:30:49Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-10\": dial tcp 172.26.0.4:8000: connect: connection refused"
+time="2026-10-20T22:30:49Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-11\": dial tcp 172.26.0.4:8000: connect: connection refused"
+time="2026-10-20T22:30:49Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-12\": dial tcp 172.26.0.4:8000: connect: connection refused"
+time="2026-10-20T22:30:49Z" level=warning msg="Request Failed" error="Get \"http://candidate:8000/api/projects/lab-project-13\": dial tcp 172.26.0.4:8000: connect: connection refused"
+
+Run     [ 100% ] setup()
+reads   [   0% ]
+
+Run     [ 100% ] setup()
+reads   [   0% ]
+
+Run     [ 100% ] setup()
+reads   [   0% ]
+
+Run     [ 100% ] setup()
+reads   [   0% ]
+
+running (0m04.7s), 0001/1000 VUs, 375 complete and 0 interrupted iterations
+reads   [   2% ] 0001/1000 VUs  0m00.9s/1m0s  400.00 iters/s
+
+running (0m05.7s), 0004/1000 VUs, 772 complete and 0 interrupted iterations
+reads   [   3% ] 0004/1000 VUs  0m01.9s/1m0s  400.00 iters/s
+
+running (0m06.7s), 0001/1000 VUs, 1175 complete and 0 interrupted iterations
+reads   [   5% ] 0001/1000 VUs  0m02.9s/1m0s  400.00 iters/s
+
+running (0m07.7s), 0001/1000 VUs, 1575 complete and 0 interrupted iterations
+reads   [   7% ] 0001/1000 VUs  0m03.9s/1m0s  400.00 iters/s
+
+running (0m08.7s), 0001/1000 VUs, 1975 complete and 0 interrupted iterations
+reads   [   8% ] 0001/1000 VUs  0m04.9s/1m0s  400.00 iters/s
+
+running (0m09.7s), 0014/1000 VUs, 2362 complete and 0 interrupted iterations
+reads   [  10% ] 0014/1000 VUs  0m05.9s/1m0s  400.00 iters/s
+
+running (0m10.7s), 0064/1000 VUs, 2708 complete and 0 interrupted iterations
+reads   [  12% ] 0064/1000 VUs  0m06.9s/1m0s  400.00 iters/s
+
+running (0m11.7s), 0000/1000 VUs, 3176 complete and 0 interrupted iterations
+reads   [  13% ] 0000/1000 VUs  0m07.9s/1m0s  400.00 iters/s
+
+running (0m12.7s), 0002/1000 VUs, 3575 complete and 0 interrupted iterations
+reads   [  15% ] 0002/1000 VUs  0m08.9s/1m0s  400.00 iters/s
+
+running (0m13.7s), 0004/1000 VUs, 3970 complete and 0 interrupted iterations
+reads   [  17% ] 0004/1000 VUs  0m09.9s/1m0s  400.00 iters/s
+
+running (0m14.8s), 0012/1000 VUs, 4363 complete and 0 interrupted iterations
+reads   [  18% ] 0012/1000 VUs  0m11.0s/1m0s  400.00 iters/s
+
+running (0m15.7s), 0023/1000 VUs, 4752 complete and 0 interrupted iterations
+reads   [  20% ] 0023/1000 VUs  0m11.9s/1m0s  400.00 iters/s
+
+running (0m16.7s), 0001/1000 VUs, 5175 complete and 0 interrupted iterations
+reads   [  22% ] 0001/1000 VUs  0m12.9s/1m0s  400.00 iters/s
+
+running (0m17.7s), 0000/1000 VUs, 5575 complete and 0 interrupted iterations
+reads   [  23% ] 0001/1000 VUs  0m13.9s/1m0s  400.00 iters/s
+
+running (0m18.7s), 0001/1000 VUs, 5976 complete and 0 interrupted iterations
+reads   [  25% ] 0001/1000 VUs  0m14.9s/1m0s  400.00 iters/s
+
+running (0m19.7s), 0000/1000 VUs, 6376 complete and 0 interrupted iterations
+reads   [  27% ] 0000/1000 VUs  0m15.9s/1m0s  400.00 iters/s
+
+running (0m20.7s), 0001/1000 VUs, 6775 complete and 0 interrupted iterations
+reads   [  28% ] 0001/1000 VUs  0m16.9s/1m0s  400.00 iters/s
+
+running (0m21.7s), 0001/1000 VUs, 7175 complete and 0 interrupted iterations
+reads   [  30% ] 0001/1000 VUs  0m17.9s/1m0s  400.00 iters/s
+
+running (0m22.7s), 0000/1000 VUs, 7576 complete and 0 interrupted iterations
+reads   [  32% ] 0000/1000 VUs  0m18.9s/1m0s  400.00 iters/s
+
+running (0m23.7s), 0000/1000 VUs, 7975 complete and 0 interrupted iterations
+reads   [  33% ] 0001/1000 VUs  0m19.9s/1m0s  400.00 iters/s
+
+running (0m24.7s), 0003/1000 VUs, 8374 complete and 0 interrupted iterations
+reads   [  35% ] 0003/1000 VUs  0m20.9s/1m0s  400.00 iters/s
+
+running (0m25.7s), 0001/1000 VUs, 8775 complete and 0 interrupted iterations
+reads   [  37% ] 0001/1000 VUs  0m21.9s/1m0s  400.00 iters/s
+
+running (0m26.7s), 0001/1000 VUs, 9175 complete and 0 interrupted iterations
+reads   [  38% ] 0001/1000 VUs  0m22.9s/1m0s  400.00 iters/s
+
+running (0m27.7s), 0001/1000 VUs, 9575 complete and 0 interrupted iterations
+reads   [  40% ] 0001/1000 VUs  0m23.9s/1m0s  400.00 iters/s
+
+running (0m28.7s), 0001/1000 VUs, 9975 complete and 0 interrupted iterations
+reads   [  42% ] 0001/1000 VUs  0m24.9s/1m0s  400.00 iters/s
+
+running (0m29.7s), 0001/1000 VUs, 10375 complete and 0 interrupted iterations
+reads   [  43% ] 0001/1000 VUs  0m25.9s/1m0s  400.00 iters/s
+
+running (0m30.7s), 0000/1000 VUs, 10776 complete and 0 interrupted iterations
+reads   [  45% ] 0000/1000 VUs  0m26.9s/1m0s  400.00 iters/s
+
+running (0m31.7s), 0001/1000 VUs, 11175 complete and 0 interrupted iterations
+reads   [  47% ] 0001/1000 VUs  0m27.9s/1m0s  400.00 iters/s
+
+running (0m32.7s), 0000/1000 VUs, 11576 complete and 0 interrupted iterations
+reads   [  48% ] 0000/1000 VUs  0m28.9s/1m0s  400.00 iters/s
+
+running (0m33.7s), 0001/1000 VUs, 11975 complete and 0 interrupted iterations
+reads   [  50% ] 0001/1000 VUs  0m29.9s/1m0s  400.00 iters/s
+
+running (0m34.7s), 0001/1000 VUs, 12375 complete and 0 interrupted iterations
+reads   [  52% ] 0001/1000 VUs  0m30.9s/1m0s  400.00 iters/s
+
+running (0m35.7s), 0001/1000 VUs, 12775 complete and 0 interrupted iterations
+reads   [  53% ] 0001/1000 VUs  0m31.9s/1m0s  400.00 iters/s
+
+running (0m36.7s), 0001/1000 VUs, 13176 complete and 0 interrupted iterations
+reads   [  55% ] 0001/1000 VUs  0m32.9s/1m0s  400.00 iters/s
+
+running (0m37.7s), 0000/1000 VUs, 13575 complete and 0 interrupted iterations
+reads   [  57% ] 0000/1000 VUs  0m33.9s/1m0s  400.00 iters/s
+
+running (0m38.7s), 0008/1000 VUs, 13969 complete and 0 interrupted iterations
+reads   [  58% ] 0008/1000 VUs  0m34.9s/1m0s  400.00 iters/s
+
+running (0m39.7s), 0001/1000 VUs, 14375 complete and 0 interrupted iterations
+reads   [  60% ] 0001/1000 VUs  0m35.9s/1m0s  400.00 iters/s
+
+running (0m40.7s), 0005/1000 VUs, 14772 complete and 0 interrupted iterations
+reads   [  62% ] 0005/1000 VUs  0m36.9s/1m0s  400.00 iters/s
+
+running (0m41.7s), 0001/1000 VUs, 15175 complete and 0 interrupted iterations
+reads   [  63% ] 0001/1000 VUs  0m37.9s/1m0s  400.00 iters/s
+
+running (0m42.7s), 0001/1000 VUs, 15575 complete and 0 interrupted iterations
+reads   [  65% ] 0001/1000 VUs  0m38.9s/1m0s  400.00 iters/s
+
+running (0m43.7s), 0001/1000 VUs, 15975 complete and 0 interrupted iterations
+reads   [  67% ] 0001/1000 VUs  0m39.9s/1m0s  400.00 iters/s
+
+running (0m44.7s), 0001/1000 VUs, 16375 complete and 0 interrupted iterations
+reads   [  68% ] 0001/1000 VUs  0m40.9s/1m0s  400.00 iters/s
+
+running (0m45.7s), 0001/1000 VUs, 16775 complete and 0 interrupted iterations
+reads   [  70% ] 0001/1000 VUs  0m41.9s/1m0s  400.00 iters/s
+
+running (0m46.7s), 0001/1000 VUs, 17175 complete and 0 interrupted iterations
+reads   [  72% ] 0001/1000 VUs  0m42.9s/1m0s  400.00 iters/s
+
+running (0m47.7s), 0001/1000 VUs, 17575 complete and 0 interrupted iterations
+reads   [  73% ] 0001/1000 VUs  0m43.9s/1m0s  400.00 iters/s
+
+running (0m48.7s), 0008/1000 VUs, 17968 complete and 0 interrupted iterations
+reads   [  75% ] 0008/1000 VUs  0m44.9s/1m0s  400.00 iters/s
+
+running (0m49.7s), 0016/1000 VUs, 18360 complete and 0 interrupted iterations
+reads   [  77% ] 0016/1000 VUs  0m45.9s/1m0s  400.00 iters/s
+
+running (0m50.7s), 0001/1000 VUs, 18775 complete and 0 interrupted iterations
+reads   [  78% ] 0001/1000 VUs  0m46.9s/1m0s  400.00 iters/s
+
+running (0m51.7s), 0000/1000 VUs, 19175 complete and 0 interrupted iterations
+reads   [  80% ] 0000/1000 VUs  0m47.9s/1m0s  400.00 iters/s
+
+running (0m52.7s), 0001/1000 VUs, 19575 complete and 0 interrupted iterations
+reads   [  82% ] 0001/1000 VUs  0m48.9s/1m0s  400.00 iters/s
+
+running (0m53.7s), 0000/1000 VUs, 19975 complete and 0 interrupted iterations
+reads   [  83% ] 0000/1000 VUs  0m49.9s/1m0s  400.00 iters/s
+
+running (0m54.7s), 0000/1000 VUs, 20376 complete and 0 interrupted iterations
+reads   [  85% ] 0000/1000 VUs  0m50.9s/1m0s  400.00 iters/s
+
+running (0m55.7s), 0000/1000 VUs, 20776 complete and 0 interrupted iterations
+reads   [  87% ] 0000/1000 VUs  0m51.9s/1m0s  400.00 iters/s
+
+running (0m56.7s), 0000/1000 VUs, 21175 complete and 0 interrupted iterations
+reads   [  88% ] 0000/1000 VUs  0m52.9s/1m0s  400.00 iters/s
+
+running (0m57.7s), 0011/1000 VUs, 21565 complete and 0 interrupted iterations
+reads   [  90% ] 0011/1000 VUs  0m53.9s/1m0s  400.00 iters/s
+
+running (0m58.7s), 0000/1000 VUs, 21976 complete and 0 interrupted iterations
+reads   [  92% ] 0000/1000 VUs  0m54.9s/1m0s  400.00 iters/s
+
+running (0m59.7s), 0001/1000 VUs, 22375 complete and 0 interrupted iterations
+reads   [  93% ] 0001/1000 VUs  0m55.9s/1m0s  400.00 iters/s
+
+running (1m00.7s), 0001/1000 VUs, 22775 complete and 0 interrupted iterations
+reads   [  95% ] 0001/1000 VUs  0m56.9s/1m0s  400.00 iters/s
+
+running (1m01.7s), 0000/1000 VUs, 23176 complete and 0 interrupted iterations
+reads   [  97% ] 0000/1000 VUs  0m57.9s/1m0s  400.00 iters/s
+
+running (1m02.7s), 0001/1000 VUs, 23575 complete and 0 interrupted iterations
+reads   [  98% ] 0001/1000 VUs  0m58.9s/1m0s  400.00 iters/s
+
+running (1m03.7s), 0001/1000 VUs, 23975 complete and 0 interrupted iterations
+reads   [ 100% ] 0001/1000 VUs  0m59.9s/1m0s  400.00 iters/s
+
+running (1m03.8s), 0000/1000 VUs, 24001 complete and 0 interrupted iterations
+reads ✓ [ 100% ] 0000/1000 VUs  1m0s  400.00 iters/s

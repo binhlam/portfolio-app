@@ -1,0 +1,386 @@
+{
+  "started": 1792534070.5291278,
+  "finished": 1792534104.389842,
+  "samples": [
+    {
+      "time": 1792534073.2282062,
+      "containers": [
+        {
+          "BlockIO": "11.3MB / 41kB",
+          "CPUPerc": "27.60%",
+          "Container": "portfolio-cache-lab-baseline-1",
+          "ID": "eb8da377ee43",
+          "MemPerc": "38.81%",
+          "MemUsage": "298.1MiB / 768MiB",
+          "Name": "portfolio-cache-lab-baseline-1",
+          "NetIO": "16.5kB / 13.1kB",
+          "PIDs": "14"
+        },
+        {
+          "BlockIO": "19.9MB / 55.3MB",
+          "CPUPerc": "61.55%",
+          "Container": "portfolio-cache-lab-db-1",
+          "ID": "1935e447eb0c",
+          "MemPerc": "11.91%",
+          "MemUsage": "60.99MiB / 512MiB",
+          "Name": "portfolio-cache-lab-db-1",
+          "NetIO": "1MB / 16.5MB",
+          "PIDs": "16"
+        },
+        {
+          "BlockIO": "3.92MB / 0B",
+          "CPUPerc": "0.47%",
+          "Container": "portfolio-cache-lab-redis-1",
+          "ID": "e7b9f7a87bde",
+          "MemPerc": "5.82%",
+          "MemUsage": "7.445MiB / 128MiB",
+          "Name": "portfolio-cache-lab-redis-1",
+          "NetIO": "31.6kB / 10.9kB",
+          "PIDs": "6"
+        }
+      ]
+    },
+    {
+      "time": 1792534076.849801,
+      "containers": [
+        {
+          "BlockIO": "11.3MB / 270kB",
+          "CPUPerc": "138.43%",
+          "Container": "portfolio-cache-lab-baseline-1",
+          "ID": "eb8da377ee43",
+          "MemPerc": "41.92%",
+          "MemUsage": "321.9MiB / 768MiB",
+          "Name": "portfolio-cache-lab-baseline-1",
+          "NetIO": "61.2MB / 58.4MB",
+          "PIDs": "14"
+        },
+        {
+          "BlockIO": "19.9MB / 55.7MB",
+          "CPUPerc": "66.13%",
+          "Container": "portfolio-cache-lab-db-1",
+          "ID": "1935e447eb0c",
+          "MemPerc": "18.04%",
+          "MemUsage": "92.38MiB / 512MiB",
+          "Name": "portfolio-cache-lab-db-1",
+          "NetIO": "1.74MB / 60.4MB",
+          "PIDs": "36"
+        },
+        {
+          "BlockIO": "3.92MB / 0B",
+          "CPUPerc": "0.56%",
+          "Container": "portfolio-cache-lab-redis-1",
+          "ID": "e7b9f7a87bde",
+          "MemPerc": "5.82%",
+          "MemUsage": "7.445MiB / 128MiB",
+          "Name": "portfolio-cache-lab-redis-1",
+          "NetIO": "31.6kB / 10.9kB",
+          "PIDs": "6"
+        }
+      ]
+    },
+    {
+      "time": 1792534079.410938,
+      "containers": [
+        {
+          "BlockIO": "11.3MB / 401kB",
+          "CPUPerc": "54.31%",
+          "Container": "portfolio-cache-lab-baseline-1",
+          "ID": "eb8da377ee43",
+          "MemPerc": "42.11%",
+          "MemUsage": "323.4MiB / 768MiB",
+          "Name": "portfolio-cache-lab-baseline-1",
+          "NetIO": "101MB / 101MB",
+          "PIDs": "14"
+        },
+        {
+          "BlockIO": "19.9MB / 55.7MB",
+          "CPUPerc": "12.63%",
+          "Container": "portfolio-cache-lab-db-1",
+          "ID": "1935e447eb0c",
+          "MemPerc": "11.93%",
+          "MemUsage": "61.08MiB / 512MiB",
+          "Name": "portfolio-cache-lab-db-1",
+          "NetIO": "2.36MB / 101MB",
+          "PIDs": "16"
+        },
+        {
+          "BlockIO": "3.92MB / 0B",
+          "CPUPerc": "0.32%",
+          "Container": "portfolio-cache-lab-redis-1",
+          "ID": "e7b9f7a87bde",
+          "MemPerc": "5.82%",
+          "MemUsage": "7.445MiB / 128MiB",
+          "Name": "portfolio-cache-lab-redis-1",
+          "NetIO": "31.6kB / 10.9kB",
+          "PIDs": "6"
+        }
+      ]
+    },
+    {
+      "time": 1792534082.963864,
+      "containers": [
+        {
+          "BlockIO": "11.3MB / 401kB",
+          "CPUPerc": "47.81%",
+          "Container": "portfolio-cache-lab-baseline-1",
+          "ID": "eb8da377ee43",
+          "MemPerc": "42.68%",
+          "MemUsage": "327.8MiB / 768MiB",
+          "Name": "portfolio-cache-lab-baseline-1",
+          "NetIO": "151MB / 151MB",
+          "PIDs": "14"
+        },
+        {
+          "BlockIO": "19.9MB / 55.9MB",
+          "CPUPerc": "12.59%",
+          "Container": "portfolio-cache-lab-db-1",
+          "ID": "1935e447eb0c",
+          "MemPerc": "11.93%",
+          "MemUsage": "61.07MiB / 512MiB",
+          "Name": "portfolio-cache-lab-db-1",
+          "NetIO": "2.88MB / 136MB",
+          "PIDs": "16"
+        },
+        {
+          "BlockIO": "3.92MB / 0B",
+          "CPUPerc": "0.34%",
+          "Container": "portfolio-cache-lab-redis-1",
+          "ID": "e7b9f7a87bde",
+          "MemPerc": "5.82%",
+          "MemUsage": "7.445MiB / 128MiB",
+          "Name": "portfolio-cache-lab-redis-1",
+          "NetIO": "31.6kB / 10.9kB",
+          "PIDs": "6"
+        }
+      ]
+    },
+    {
+      "time": 1792534086.5438468,
+      "containers": [
+        {
+          "BlockIO": "11.3MB / 401kB",
+          "CPUPerc": "68.64%",
+          "Container": "portfolio-cache-lab-baseline-1",
+          "ID": "eb8da377ee43",
+          "MemPerc": "42.52%",
+          "MemUsage": "326.6MiB / 768MiB",
+          "Name": "portfolio-cache-lab-baseline-1",
+          "NetIO": "188MB / 187MB",
+          "PIDs": "14"
+        },
+        {
+          "BlockIO": "19.9MB / 56.2MB",
+          "CPUPerc": "16.40%",
+          "Container": "portfolio-cache-lab-db-1",
+          "ID": "1935e447eb0c",
+          "MemPerc": "11.99%",
+          "MemUsage": "61.36MiB / 512MiB",
+          "Name": "portfolio-cache-lab-db-1",
+          "NetIO": "3.65MB / 187MB",
+          "PIDs": "16"
+        },
+        {
+          "BlockIO": "3.92MB / 0B",
+          "CPUPerc": "0.34%",
+          "Container": "portfolio-cache-lab-redis-1",
+          "ID": "e7b9f7a87bde",
+          "MemPerc": "5.82%",
+          "MemUsage": "7.445MiB / 128MiB",
+          "Name": "portfolio-cache-lab-redis-1",
+          "NetIO": "31.6kB / 10.9kB",
+          "PIDs": "6"
+        }
+      ]
+    },
+    {
+      "time": 1792534090.103424,
+      "containers": [
+        {
+          "BlockIO": "11.3MB / 401kB",
+          "CPUPerc": "49.80%",
+          "Container": "portfolio-cache-lab-baseline-1",
+          "ID": "eb8da377ee43",
+          "MemPerc": "44.17%",
+          "MemUsage": "339.3MiB / 768MiB",
+          "Name": "portfolio-cache-lab-baseline-1",
+          "NetIO": "252MB / 252MB",
+          "PIDs": "14"
+        },
+        {
+          "BlockIO": "19.9MB / 56.2MB",
+          "CPUPerc": "16.98%",
+          "Container": "portfolio-cache-lab-db-1",
+          "ID": "1935e447eb0c",
+          "MemPerc": "11.92%",
+          "MemUsage": "61.02MiB / 512MiB",
+          "Name": "portfolio-cache-lab-db-1",
+          "NetIO": "4.41MB / 236MB",
+          "PIDs": "16"
+        },
+        {
+          "BlockIO": "3.92MB / 0B",
+          "CPUPerc": "0.34%",
+          "Container": "portfolio-cache-lab-redis-1",
+          "ID": "e7b9f7a87bde",
+          "MemPerc": "5.82%",
+          "MemUsage": "7.445MiB / 128MiB",
+          "Name": "portfolio-cache-lab-redis-1",
+          "NetIO": "31.6kB / 10.9kB",
+          "PIDs": "6"
+        }
+      ]
+    },
+    {
+      "time": 1792534093.657324,
+      "containers": [
+        {
+          "BlockIO": "11.3MB / 532kB",
+          "CPUPerc": "53.50%",
+          "Container": "portfolio-cache-lab-baseline-1",
+          "ID": "eb8da377ee43",
+          "MemPerc": "44.61%",
+          "MemUsage": "342.6MiB / 768MiB",
+          "Name": "portfolio-cache-lab-baseline-1",
+          "NetIO": "303MB / 302MB",
+          "PIDs": "14"
+        },
+        {
+          "BlockIO": "19.9MB / 56.2MB",
+          "CPUPerc": "12.32%",
+          "Container": "portfolio-cache-lab-db-1",
+          "ID": "1935e447eb0c",
+          "MemPerc": "11.98%",
+          "MemUsage": "61.33MiB / 512MiB",
+          "Name": "portfolio-cache-lab-db-1",
+          "NetIO": "5.15MB / 286MB",
+          "PIDs": "16"
+        },
+        {
+          "BlockIO": "3.92MB / 0B",
+          "CPUPerc": "0.34%",
+          "Container": "portfolio-cache-lab-redis-1",
+          "ID": "e7b9f7a87bde",
+          "MemPerc": "5.82%",
+          "MemUsage": "7.445MiB / 128MiB",
+          "Name": "portfolio-cache-lab-redis-1",
+          "NetIO": "31.6kB / 10.9kB",
+          "PIDs": "6"
+        }
+      ]
+    },
+    {
+      "time": 1792534097.227856,
+      "containers": [
+        {
+          "BlockIO": "11.3MB / 532kB",
+          "CPUPerc": "54.39%",
+          "Container": "portfolio-cache-lab-baseline-1",
+          "ID": "eb8da377ee43",
+          "MemPerc": "45.60%",
+          "MemUsage": "350.2MiB / 768MiB",
+          "Name": "portfolio-cache-lab-baseline-1",
+          "NetIO": "353MB / 353MB",
+          "PIDs": "14"
+        },
+        {
+          "BlockIO": "19.9MB / 56.2MB",
+          "CPUPerc": "11.15%",
+          "Container": "portfolio-cache-lab-db-1",
+          "ID": "1935e447eb0c",
+          "MemPerc": "12.00%",
+          "MemUsage": "61.44MiB / 512MiB",
+          "Name": "portfolio-cache-lab-db-1",
+          "NetIO": "5.89MB / 337MB",
+          "PIDs": "16"
+        },
+        {
+          "BlockIO": "3.92MB / 0B",
+          "CPUPerc": "0.36%",
+          "Container": "portfolio-cache-lab-redis-1",
+          "ID": "e7b9f7a87bde",
+          "MemPerc": "5.82%",
+          "MemUsage": "7.445MiB / 128MiB",
+          "Name": "portfolio-cache-lab-redis-1",
+          "NetIO": "31.6kB / 10.9kB",
+          "PIDs": "6"
+        }
+      ]
+    },
+    {
+      "time": 1792534100.774039,
+      "containers": [
+        {
+          "BlockIO": "11.3MB / 532kB",
+          "CPUPerc": "63.27%",
+          "Container": "portfolio-cache-lab-baseline-1",
+          "ID": "eb8da377ee43",
+          "MemPerc": "45.84%",
+          "MemUsage": "352MiB / 768MiB",
+          "Name": "portfolio-cache-lab-baseline-1",
+          "NetIO": "387MB / 386MB",
+          "PIDs": "14"
+        },
+        {
+          "BlockIO": "19.9MB / 56.2MB",
+          "CPUPerc": "24.72%",
+          "Container": "portfolio-cache-lab-db-1",
+          "ID": "1935e447eb0c",
+          "MemPerc": "11.95%",
+          "MemUsage": "61.18MiB / 512MiB",
+          "Name": "portfolio-cache-lab-db-1",
+          "NetIO": "6.86MB / 401MB",
+          "PIDs": "16"
+        },
+        {
+          "BlockIO": "3.92MB / 0B",
+          "CPUPerc": "0.33%",
+          "Container": "portfolio-cache-lab-redis-1",
+          "ID": "e7b9f7a87bde",
+          "MemPerc": "5.82%",
+          "MemUsage": "7.445MiB / 128MiB",
+          "Name": "portfolio-cache-lab-redis-1",
+          "NetIO": "31.6kB / 10.9kB",
+          "PIDs": "6"
+        }
+      ]
+    },
+    {
+      "time": 1792534104.3893042,
+      "containers": [
+        {
+          "BlockIO": "11.3MB / 659kB",
+          "CPUPerc": "0.64%",
+          "Container": "portfolio-cache-lab-baseline-1",
+          "ID": "eb8da377ee43",
+          "MemPerc": "44.85%",
+          "MemUsage": "344.5MiB / 768MiB",
+          "Name": "portfolio-cache-lab-baseline-1",
+          "NetIO": "421MB / 421MB",
+          "PIDs": "14"
+        },
+        {
+          "BlockIO": "19.9MB / 56.2MB",
+          "CPUPerc": "0.07%",
+          "Container": "portfolio-cache-lab-db-1",
+          "ID": "1935e447eb0c",
+          "MemPerc": "11.93%",
+          "MemUsage": "61.06MiB / 512MiB",
+          "Name": "portfolio-cache-lab-db-1",
+          "NetIO": "7.12MB / 419MB",
+          "PIDs": "16"
+        },
+        {
+          "BlockIO": "3.92MB / 0B",
+          "CPUPerc": "0.98%",
+          "Container": "portfolio-cache-lab-redis-1",
+          "ID": "e7b9f7a87bde",
+          "MemPerc": "5.82%",
+          "MemUsage": "7.445MiB / 128MiB",
+          "Name": "portfolio-cache-lab-redis-1",
+          "NetIO": "31.6kB / 10.9kB",
+          "PIDs": "6"
+        }
+      ]
+    }
+  ]
+}

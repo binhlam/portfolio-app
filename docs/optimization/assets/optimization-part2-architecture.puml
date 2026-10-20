@@ -1,0 +1,53 @@
+@startuml
+!theme plain
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName Arial
+skinparam defaultFontSize 15
+skinparam roundCorner 12
+skinparam ArrowColor #596574
+skinparam packageBorderColor #9AA6B2
+skinparam shadowing false
+left to right direction
+title Optimization Part 2: CQRS with one database\nLocal implementation; production deployment pending
+actor "Visitor" as visitor
+actor "Admin" as admin
+rectangle "Open article view\nExisting browser tab" as reader #F1ECFA
+rectangle "Public gateway\nNginx + upstream keepalive" as edge #EDF3FA
+package "Private application host" {
+ rectangle "Frontend Nginx\nSPA + API proxy" as web #EDF3FA
+ package "FastAPI · 2 workers" {
+  rectangle "Public HTTP queries\nArticle / list / profile" as query #E9F4EF
+  rectangle "Gemini agent\nMCP client → MCP read tools" as tools #E9F4EF
+  rectangle "Commands\nAdmin form / approved proposal" as commands #FFF1DF
+  rectangle "Query cache adapter\nDeterministic result + arguments" as cache #E9F4EF
+  rectangle "Post-commit delivery\nRetry pending changes" as delivery #FFF1DF
+  rectangle "SSE stream\nContent-change notification" as sse #F1ECFA
+ }
+ database "Redis container\nShared cache + Pub/Sub\n8-hour TTL · bounded memory" as redis #FBE9E8
+ database "PostgreSQL container\nSource of truth\nContent + pending invalidations" as pg #E8F0FA
+}
+visitor --> edge : HTTPS
+admin --> edge : authenticated HTTPS
+edge --> web : reused upstream connection
+web --> query
+web --> tools
+web --> commands
+query --> cache
+tools --> cache
+cache --> redis : hit: return cached data
+cache --> pg : miss: load current data
+cache --> redis : fill after miss
+commands --> pg : transactional write + commit
+delivery --> pg : committed changes only
+delivery --> redis : invalidate + publish
+redis --> sse : worker subscriptions
+sse --> reader : refetch + centered toast
+note bottom of pg
+One database. CQRS separates application paths.
+No replica and no gRPC in this iteration.
+end note
+note bottom of sse
+Chat history and existing answers stay unchanged.
+No full-page reload.
+end note
+@enduml

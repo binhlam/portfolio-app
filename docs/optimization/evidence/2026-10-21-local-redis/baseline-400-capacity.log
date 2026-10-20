@@ -1,0 +1,892 @@
+
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+
+     execution: local
+        script: /scripts/read.js
+        output: -
+
+     scenarios: (100.00%) 1 scenario, 1000 max VUs, 1m30s max duration (incl. graceful stop):
+              * reads: 400.00 iterations/s for 1m0s (maxVUs: 1000, gracefulStop: 30s)
+
+
+Run     [ 100% ] setup()
+reads   [   0% ]
+
+Run     [ 100% ] setup()
+reads   [   0% ]
+
+running (0m02.8s), 0091/1000 VUs, 0 complete and 0 interrupted iterations
+reads   [   0% ] 0091/1000 VUs  0m00.2s/1m0s  400.00 iters/s
+
+running (0m03.8s), 0298/1000 VUs, 173 complete and 0 interrupted iterations
+reads   [   2% ] 0298/1000 VUs  0m01.2s/1m0s  400.00 iters/s
+
+running (0m04.8s), 0468/1000 VUs, 423 complete and 0 interrupted iterations
+reads   [   4% ] 0468/1000 VUs  0m02.2s/1m0s  400.00 iters/s
+
+running (0m05.8s), 0421/1000 VUs, 870 complete and 0 interrupted iterations
+reads   [   5% ] 0421/1000 VUs  0m03.2s/1m0s  400.00 iters/s
+
+running (0m06.8s), 0566/1000 VUs, 1126 complete and 0 interrupted iterations
+reads   [   7% ] 0566/1000 VUs  0m04.2s/1m0s  400.00 iters/s
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-00\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-04\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-11\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-18\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-03\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-06\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-09\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-05\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-08\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-07\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-10\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-11\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-02\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-09\": request timeout"
+
+running (0m07.8s), 0709/1000 VUs, 1382 complete and 0 interrupted iterations
+reads   [   9% ] 0709/1000 VUs  0m05.2s/1m0s  400.00 iters/s
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-13\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-14\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-16\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-00\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-05\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-07\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-11\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-12\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-13\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-14\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-16\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-17\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-20\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-21\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-00\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-01\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-02\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-04\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-05\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-09\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-10\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-15\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-20\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-21\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-00\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-01\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-02\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-03\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-07\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-08\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-09\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-10\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-12\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-17\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-19\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-20\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-21\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-00\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-01\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-04\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-05\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-06\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-07\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-09\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-10\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-11\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-16\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-18\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-21\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-04\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-06\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-07\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-08\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-13\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-14\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-15\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-16\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-19\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-00\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-01\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-02\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-03\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-04\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-06\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-05\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-07\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-11\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-12\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-13\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-14\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-15\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-16\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-17\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-21\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-00\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-01\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-02\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-03\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-04\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-05\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-08\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-09\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-10\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-11\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-12\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-14\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-15\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-13\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-18\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-19\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-20\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-21\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-00\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-01\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-02\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-03\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-06\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-07\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-09\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-08\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-10\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-11\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-12\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-13\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-16\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-17\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-19\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-21\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-00\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-01\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-04\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-05\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-06\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-07\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-08\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-09\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-10\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-11\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-14\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-15\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-16\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-17\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-19\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-18\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-20\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-21\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-02\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-03\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-04\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-05\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-07\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-06\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-08\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-09\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-12\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-14\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-15\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-16\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-17\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-18\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-19\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-00\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-01\": request timeout"
+time="2026-10-20T22:29:48Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-02\": request timeout"
+time="2026-10-20T22:29:49Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-03\": request timeout"
+time="2026-10-20T22:29:49Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-04\": request timeout"
+time="2026-10-20T22:29:49Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-05\": request timeout"
+time="2026-10-20T22:29:49Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-06\": request timeout"
+time="2026-10-20T22:29:49Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-07\": request timeout"
+time="2026-10-20T22:29:49Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:49Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:49Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-10\": request timeout"
+time="2026-10-20T22:29:49Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-11\": request timeout"
+time="2026-10-20T22:29:49Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-12\": request timeout"
+time="2026-10-20T22:29:49Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-13\": request timeout"
+time="2026-10-20T22:29:49Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-14\": request timeout"
+time="2026-10-20T22:29:49Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-15\": request timeout"
+time="2026-10-20T22:29:49Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-16\": request timeout"
+time="2026-10-20T22:29:49Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-17\": request timeout"
+time="2026-10-20T22:29:49Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:49Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-20\": request timeout"
+time="2026-10-20T22:29:49Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-08\": request timeout"
+time="2026-10-20T22:29:49Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-00\": request timeout"
+time="2026-10-20T22:29:49Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-12\": request timeout"
+time="2026-10-20T22:29:49Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-09\": request timeout"
+
+running (0m08.8s), 0538/1000 VUs, 1953 complete and 0 interrupted iterations
+reads   [  10% ] 0538/1000 VUs  0m06.2s/1m0s  400.00 iters/s
+time="2026-10-20T22:29:49Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-18\": request timeout"
+time="2026-10-20T22:29:49Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-07\": request timeout"
+time="2026-10-20T22:29:49Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-10\": request timeout"
+time="2026-10-20T22:29:49Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-15\": request timeout"
+time="2026-10-20T22:29:49Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-14\": request timeout"
+time="2026-10-20T22:29:49Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-18\": request timeout"
+time="2026-10-20T22:29:49Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-19\": request timeout"
+time="2026-10-20T22:29:49Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-21\": request timeout"
+time="2026-10-20T22:29:49Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-13\": request timeout"
+time="2026-10-20T22:29:49Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-21\": request timeout"
+time="2026-10-20T22:29:49Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-20\": request timeout"
+time="2026-10-20T22:29:49Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-01\": request timeout"
+time="2026-10-20T22:29:49Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-05\": request timeout"
+time="2026-10-20T22:29:49Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-08\": request timeout"
+time="2026-10-20T22:29:49Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-21\": request timeout"
+time="2026-10-20T22:29:49Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:49Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-01\": request timeout"
+time="2026-10-20T22:29:50Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-06\": request timeout"
+time="2026-10-20T22:29:50Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-17\": request timeout"
+time="2026-10-20T22:29:50Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-19\": request timeout"
+time="2026-10-20T22:29:50Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-20\": request timeout"
+time="2026-10-20T22:29:50Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:50Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-07\": request timeout"
+time="2026-10-20T22:29:50Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-18\": request timeout"
+time="2026-10-20T22:29:50Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-07\": request timeout"
+time="2026-10-20T22:29:50Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-10\": request timeout"
+time="2026-10-20T22:29:50Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:50Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:50Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:50Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-03\": request timeout"
+time="2026-10-20T22:29:50Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:50Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:50Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-10\": request timeout"
+time="2026-10-20T22:29:50Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-11\": request timeout"
+time="2026-10-20T22:29:50Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-14\": request timeout"
+time="2026-10-20T22:29:50Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-17\": request timeout"
+
+running (0m09.8s), 0541/1000 VUs, 2350 complete and 0 interrupted iterations
+reads   [  12% ] 0541/1000 VUs  0m07.2s/1m0s  400.00 iters/s
+time="2026-10-20T22:29:50Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-02\": request timeout"
+time="2026-10-20T22:29:50Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-05\": request timeout"
+time="2026-10-20T22:29:50Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-15\": request timeout"
+time="2026-10-20T22:29:50Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:50Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-17\": request timeout"
+time="2026-10-20T22:29:50Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-18\": request timeout"
+time="2026-10-20T22:29:50Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-19\": request timeout"
+time="2026-10-20T22:29:50Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-20\": request timeout"
+time="2026-10-20T22:29:50Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-21\": request timeout"
+time="2026-10-20T22:29:50Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-00\": request timeout"
+time="2026-10-20T22:29:50Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-01\": request timeout"
+time="2026-10-20T22:29:50Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:50Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-04\": request timeout"
+time="2026-10-20T22:29:50Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-05\": request timeout"
+time="2026-10-20T22:29:50Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-06\": request timeout"
+time="2026-10-20T22:29:50Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-20\": request timeout"
+time="2026-10-20T22:29:50Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-03\": request timeout"
+time="2026-10-20T22:29:50Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-17\": request timeout"
+time="2026-10-20T22:29:50Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:50Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:50Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:50Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-03\": request timeout"
+time="2026-10-20T22:29:50Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:51Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:51Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:51Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-07\": request timeout"
+time="2026-10-20T22:29:51Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:51Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:51Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-16\": request timeout"
+time="2026-10-20T22:29:51Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-21\": request timeout"
+time="2026-10-20T22:29:51Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-00\": request timeout"
+
+running (0m10.8s), 0423/1000 VUs, 2869 complete and 0 interrupted iterations
+reads   [  14% ] 0423/1000 VUs  0m08.2s/1m0s  400.00 iters/s
+time="2026-10-20T22:29:51Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-13\": request timeout"
+time="2026-10-20T22:29:51Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-14\": request timeout"
+time="2026-10-20T22:29:51Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-19\": request timeout"
+time="2026-10-20T22:29:51Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:51Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-13\": request timeout"
+time="2026-10-20T22:29:51Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-12\": request timeout"
+time="2026-10-20T22:29:51Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:51Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:51Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-20\": request timeout"
+time="2026-10-20T22:29:51Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-07\": request timeout"
+time="2026-10-20T22:29:51Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-10\": request timeout"
+time="2026-10-20T22:29:51Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-13\": request timeout"
+time="2026-10-20T22:29:51Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:51Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-16\": request timeout"
+time="2026-10-20T22:29:51Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:52Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:52Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-08\": request timeout"
+time="2026-10-20T22:29:52Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-13\": request timeout"
+time="2026-10-20T22:29:52Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:52Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-20\": request timeout"
+time="2026-10-20T22:29:52Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-21\": request timeout"
+time="2026-10-20T22:29:52Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-00\": request timeout"
+time="2026-10-20T22:29:52Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-06\": request timeout"
+time="2026-10-20T22:29:52Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-08\": request timeout"
+time="2026-10-20T22:29:52Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-19\": request timeout"
+time="2026-10-20T22:29:52Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-21\": request timeout"
+time="2026-10-20T22:29:52Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-01\": request timeout"
+time="2026-10-20T22:29:52Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:52Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-17\": request timeout"
+time="2026-10-20T22:29:52Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-04\": request timeout"
+time="2026-10-20T22:29:52Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:52Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-12\": request timeout"
+time="2026-10-20T22:29:52Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-20\": request timeout"
+time="2026-10-20T22:29:52Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-05\": request timeout"
+time="2026-10-20T22:29:52Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+
+running (0m11.8s), 0607/1000 VUs, 3084 complete and 0 interrupted iterations
+reads   [  15% ] 0607/1000 VUs  0m09.2s/1m0s  400.00 iters/s
+time="2026-10-20T22:29:52Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:52Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:52Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-17\": request timeout"
+time="2026-10-20T22:29:52Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:52Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-04\": request timeout"
+time="2026-10-20T22:29:52Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-05\": request timeout"
+time="2026-10-20T22:29:52Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:52Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-17\": request timeout"
+time="2026-10-20T22:29:52Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-04\": request timeout"
+time="2026-10-20T22:29:52Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-01\": request timeout"
+time="2026-10-20T22:29:52Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:52Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:52Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-20\": request timeout"
+time="2026-10-20T22:29:52Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-21\": request timeout"
+time="2026-10-20T22:29:52Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-08\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-12\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-12\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-14\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-13\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-15\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-20\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-00\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-13\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-17\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-12\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-13\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-14\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-15\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-03\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-06\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+
+running (0m12.8s), 0611/1000 VUs, 3480 complete and 0 interrupted iterations
+reads   [  17% ] 0611/1000 VUs  0m10.2s/1m0s  400.00 iters/s
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-10\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-13\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-14\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-15\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-00\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-01\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-02\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-03\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-10\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-11\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-12\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-13\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-02\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-04\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-08\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-01\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-02\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-03\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-04\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-13\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-18\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-19\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-20\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-01\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-06\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-10\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-11\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-12\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-13\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-00\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-01\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-04\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-06\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-07\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-05\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-06\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-07\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-17\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-00\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-07\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-13\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-16\": request timeout"
+time="2026-10-20T22:29:53Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:54Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-02\": request timeout"
+time="2026-10-20T22:29:54Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-04\": request timeout"
+time="2026-10-20T22:29:54Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-11\": request timeout"
+time="2026-10-20T22:29:54Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-12\": request timeout"
+time="2026-10-20T22:29:54Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-13\": request timeout"
+time="2026-10-20T22:29:54Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-15\": request timeout"
+time="2026-10-20T22:29:54Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:54Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-08\": request timeout"
+time="2026-10-20T22:29:54Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-21\": request timeout"
+time="2026-10-20T22:29:54Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-14\": request timeout"
+time="2026-10-20T22:29:54Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-07\": request timeout"
+time="2026-10-20T22:29:54Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-15\": request timeout"
+time="2026-10-20T22:29:54Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-17\": request timeout"
+time="2026-10-20T22:29:54Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:54Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+
+running (0m13.8s), 0581/1000 VUs, 3910 complete and 0 interrupted iterations
+reads   [  19% ] 0581/1000 VUs  0m11.2s/1m0s  400.00 iters/s
+time="2026-10-20T22:29:54Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:54Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:54Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-02\": request timeout"
+time="2026-10-20T22:29:54Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-16\": request timeout"
+time="2026-10-20T22:29:54Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-17\": request timeout"
+time="2026-10-20T22:29:54Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-18\": request timeout"
+time="2026-10-20T22:29:54Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-19\": request timeout"
+time="2026-10-20T22:29:54Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-16\": request timeout"
+time="2026-10-20T22:29:54Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-17\": request timeout"
+time="2026-10-20T22:29:54Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:54Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-20\": request timeout"
+time="2026-10-20T22:29:54Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-03\": request timeout"
+time="2026-10-20T22:29:54Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-05\": request timeout"
+time="2026-10-20T22:29:54Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-11\": request timeout"
+time="2026-10-20T22:29:54Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:54Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:54Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:54Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-07\": request timeout"
+time="2026-10-20T22:29:54Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-08\": request timeout"
+time="2026-10-20T22:29:54Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-09\": request timeout"
+time="2026-10-20T22:29:54Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-11\": request timeout"
+time="2026-10-20T22:29:54Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-01\": request timeout"
+time="2026-10-20T22:29:54Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-16\": request timeout"
+time="2026-10-20T22:29:54Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-19\": request timeout"
+time="2026-10-20T22:29:54Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-05\": request timeout"
+time="2026-10-20T22:29:54Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-20\": request timeout"
+time="2026-10-20T22:29:54Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-21\": request timeout"
+time="2026-10-20T22:29:54Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-10\": request timeout"
+time="2026-10-20T22:29:54Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-19\": request timeout"
+time="2026-10-20T22:29:54Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-20\": request timeout"
+time="2026-10-20T22:29:54Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:54Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-05\": request timeout"
+time="2026-10-20T22:29:54Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:54Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-19\": request timeout"
+time="2026-10-20T22:29:54Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-21\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-13\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-04\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-05\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-06\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-04\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-05\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-08\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-10\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-11\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-12\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-13\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-14\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-18\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-19\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-21\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-08\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-07\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-11\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-12\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-13\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-18\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-20\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-19\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-21\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-01\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-04\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-06\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-07\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-05\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-10\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-20\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-03\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-07\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-09\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-14\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-13\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-15\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-00\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-01\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-02\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-03\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-05\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-06\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-14\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-13\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-15\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-12\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-01\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-04\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-08\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-09\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-14\": request timeout"
+
+running (0m14.8s), 0566/1000 VUs, 4325 complete and 0 interrupted iterations
+reads   [  20% ] 0566/1000 VUs  0m12.2s/1m0s  400.00 iters/s
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-21\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-00\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-07\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-08\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-09\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-10\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-21\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-00\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-01\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-11\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-15\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-16\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-12\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-13\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-14\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-05\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-10\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-11\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-04\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-14\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-17\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-21\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-19\": request timeout"
+time="2026-10-20T22:29:55Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-20\": request timeout"
+time="2026-10-20T22:29:56Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-09\": request timeout"
+time="2026-10-20T22:29:56Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-11\": request timeout"
+time="2026-10-20T22:29:56Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:56Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:56Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-16\": request timeout"
+time="2026-10-20T22:29:56Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-17\": request timeout"
+time="2026-10-20T22:29:56Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-18\": request timeout"
+time="2026-10-20T22:29:56Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-20\": request timeout"
+time="2026-10-20T22:29:56Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-19\": request timeout"
+time="2026-10-20T22:29:56Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-01\": request timeout"
+time="2026-10-20T22:29:56Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-05\": request timeout"
+time="2026-10-20T22:29:56Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-06\": request timeout"
+time="2026-10-20T22:29:56Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-08\": request timeout"
+time="2026-10-20T22:29:56Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-09\": request timeout"
+time="2026-10-20T22:29:56Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-02\": request timeout"
+time="2026-10-20T22:29:56Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-04\": request timeout"
+time="2026-10-20T22:29:56Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-18\": request timeout"
+time="2026-10-20T22:29:56Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-03\": request timeout"
+time="2026-10-20T22:29:56Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:56Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-10\": request timeout"
+time="2026-10-20T22:29:56Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-11\": request timeout"
+time="2026-10-20T22:29:56Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-12\": request timeout"
+time="2026-10-20T22:29:56Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-14\": request timeout"
+time="2026-10-20T22:29:56Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-21\": request timeout"
+time="2026-10-20T22:29:56Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-03\": request timeout"
+time="2026-10-20T22:29:56Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:56Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-06\": request timeout"
+time="2026-10-20T22:29:56Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-21\": request timeout"
+time="2026-10-20T22:29:56Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-06\": request timeout"
+
+running (0m15.8s), 0462/1000 VUs, 4830 complete and 0 interrupted iterations
+reads   [  22% ] 0462/1000 VUs  0m13.2s/1m0s  400.00 iters/s
+time="2026-10-20T22:29:56Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-15\": request timeout"
+time="2026-10-20T22:29:56Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:56Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-04\": request timeout"
+time="2026-10-20T22:29:56Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-08\": request timeout"
+time="2026-10-20T22:29:56Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-09\": request timeout"
+time="2026-10-20T22:29:56Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-05\": request timeout"
+time="2026-10-20T22:29:56Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:56Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-12\": request timeout"
+time="2026-10-20T22:29:56Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-00\": request timeout"
+time="2026-10-20T22:29:56Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-12\": request timeout"
+time="2026-10-20T22:29:56Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-16\": request timeout"
+time="2026-10-20T22:29:56Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-17\": request timeout"
+time="2026-10-20T22:29:56Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-15\": request timeout"
+time="2026-10-20T22:29:56Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-16\": request timeout"
+time="2026-10-20T22:29:56Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-17\": request timeout"
+time="2026-10-20T22:29:56Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-19\": request timeout"
+time="2026-10-20T22:29:56Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-07\": request timeout"
+time="2026-10-20T22:29:56Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-12\": request timeout"
+time="2026-10-20T22:29:56Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-00\": request timeout"
+time="2026-10-20T22:29:56Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:56Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-01\": request timeout"
+time="2026-10-20T22:29:56Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-02\": request timeout"
+time="2026-10-20T22:29:57Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-13\": request timeout"
+time="2026-10-20T22:29:57Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-12\": request timeout"
+time="2026-10-20T22:29:57Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-16\": request timeout"
+time="2026-10-20T22:29:57Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:57Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:57Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-09\": request timeout"
+time="2026-10-20T22:29:57Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-21\": request timeout"
+time="2026-10-20T22:29:57Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-06\": request timeout"
+time="2026-10-20T22:29:57Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-05\": request timeout"
+time="2026-10-20T22:29:57Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:57Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-12\": request timeout"
+time="2026-10-20T22:29:57Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-14\": request timeout"
+time="2026-10-20T22:29:57Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-15\": request timeout"
+time="2026-10-20T22:29:57Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-16\": request timeout"
+time="2026-10-20T22:29:57Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-12\": request timeout"
+time="2026-10-20T22:29:57Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-16\": request timeout"
+
+running (0m16.8s), 0432/1000 VUs, 5260 complete and 0 interrupted iterations
+reads   [  24% ] 0432/1000 VUs  0m14.2s/1m0s  400.00 iters/s
+time="2026-10-20T22:29:57Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-04\": request timeout"
+time="2026-10-20T22:29:57Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-08\": request timeout"
+time="2026-10-20T22:29:57Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-15\": request timeout"
+time="2026-10-20T22:29:57Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-16\": request timeout"
+time="2026-10-20T22:29:57Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:57Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-01\": request timeout"
+time="2026-10-20T22:29:57Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-11\": request timeout"
+time="2026-10-20T22:29:57Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:57Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-21\": request timeout"
+time="2026-10-20T22:29:57Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-00\": request timeout"
+time="2026-10-20T22:29:57Z" level=warning msg="Request Failed" error="request timeout"
+time="2026-10-20T22:29:57Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:57Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-10\": request timeout"
+time="2026-10-20T22:29:57Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-20\": request timeout"
+time="2026-10-20T22:29:57Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-03\": request timeout"
+time="2026-10-20T22:29:57Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-19\": request timeout"
+time="2026-10-20T22:29:57Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-18\": request timeout"
+time="2026-10-20T22:29:57Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-19\": request timeout"
+time="2026-10-20T22:29:57Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-04\": request timeout"
+time="2026-10-20T22:29:58Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-12\": request timeout"
+time="2026-10-20T22:29:58Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:58Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:58Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-08\": request timeout"
+time="2026-10-20T22:29:58Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-10\": request timeout"
+time="2026-10-20T22:29:58Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-11\": request timeout"
+time="2026-10-20T22:29:58Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:29:58Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-01\": request timeout"
+time="2026-10-20T22:29:58Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-02\": request timeout"
+
+running (0m17.8s), 0357/1000 VUs, 5734 complete and 0 interrupted iterations
+reads   [  25% ] 0357/1000 VUs  0m15.2s/1m0s  400.00 iters/s
+time="2026-10-20T22:29:58Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-08\": request timeout"
+time="2026-10-20T22:29:58Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-08\": request timeout"
+time="2026-10-20T22:29:59Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:29:59Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-12\": request timeout"
+time="2026-10-20T22:29:59Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-17\": request timeout"
+time="2026-10-20T22:29:59Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+
+running (0m18.8s), 0220/1000 VUs, 6271 complete and 0 interrupted iterations
+reads   [  27% ] 0220/1000 VUs  0m16.2s/1m0s  400.00 iters/s
+time="2026-10-20T22:29:59Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-02\": request timeout"
+time="2026-10-20T22:29:59Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-16\": request timeout"
+time="2026-10-20T22:29:59Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-04\": request timeout"
+time="2026-10-20T22:29:59Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-07\": request timeout"
+time="2026-10-20T22:29:59Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:30:00Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-20\": request timeout"
+
+running (0m19.8s), 0264/1000 VUs, 6627 complete and 0 interrupted iterations
+reads   [  29% ] 0264/1000 VUs  0m17.2s/1m0s  400.00 iters/s
+time="2026-10-20T22:30:00Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-16\": request timeout"
+
+running (0m20.8s), 0205/1000 VUs, 7086 complete and 0 interrupted iterations
+reads   [  30% ] 0205/1000 VUs  0m18.2s/1m0s  400.00 iters/s
+time="2026-10-20T22:30:02Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-07\": request timeout"
+
+running (0m21.8s), 0224/1000 VUs, 7465 complete and 0 interrupted iterations
+reads   [  32% ] 0224/1000 VUs  0m19.2s/1m0s  400.00 iters/s
+time="2026-10-20T22:30:02Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-13\": request timeout"
+time="2026-10-20T22:30:03Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-06\": request timeout"
+time="2026-10-20T22:30:03Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-16\": request timeout"
+
+running (0m22.8s), 0272/1000 VUs, 7819 complete and 0 interrupted iterations
+reads   [  34% ] 0272/1000 VUs  0m20.2s/1m0s  400.00 iters/s
+time="2026-10-20T22:30:03Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:30:04Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+time="2026-10-20T22:30:04Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-18\": request timeout"
+
+running (0m23.8s), 0245/1000 VUs, 8246 complete and 0 interrupted iterations
+reads   [  35% ] 0245/1000 VUs  0m21.2s/1m0s  400.00 iters/s
+time="2026-10-20T22:30:04Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-12\": request timeout"
+time="2026-10-20T22:30:04Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:30:04Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-00\": request timeout"
+time="2026-10-20T22:30:04Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-01\": request timeout"
+time="2026-10-20T22:30:04Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-12\": request timeout"
+time="2026-10-20T22:30:04Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-07\": request timeout"
+
+running (0m24.8s), 0055/1000 VUs, 8836 complete and 0 interrupted iterations
+reads   [  37% ] 0055/1000 VUs  0m22.2s/1m0s  400.00 iters/s
+
+running (0m25.8s), 0002/1000 VUs, 9289 complete and 0 interrupted iterations
+reads   [  39% ] 0002/1000 VUs  0m23.2s/1m0s  400.00 iters/s
+
+running (0m26.8s), 0030/1000 VUs, 9662 complete and 0 interrupted iterations
+reads   [  40% ] 0030/1000 VUs  0m24.2s/1m0s  400.00 iters/s
+
+running (0m27.8s), 0046/1000 VUs, 10046 complete and 0 interrupted iterations
+reads   [  42% ] 0046/1000 VUs  0m25.2s/1m0s  400.00 iters/s
+
+running (0m28.8s), 0135/1000 VUs, 10357 complete and 0 interrupted iterations
+reads   [  44% ] 0135/1000 VUs  0m26.2s/1m0s  400.00 iters/s
+
+running (0m29.8s), 0002/1000 VUs, 10889 complete and 0 interrupted iterations
+reads   [  45% ] 0002/1000 VUs  0m27.2s/1m0s  400.00 iters/s
+
+running (0m30.8s), 0042/1000 VUs, 11249 complete and 0 interrupted iterations
+reads   [  47% ] 0042/1000 VUs  0m28.2s/1m0s  400.00 iters/s
+
+running (0m31.8s), 0001/1000 VUs, 11690 complete and 0 interrupted iterations
+reads   [  49% ] 0001/1000 VUs  0m29.2s/1m0s  400.00 iters/s
+
+running (0m32.8s), 0002/1000 VUs, 12089 complete and 0 interrupted iterations
+reads   [  50% ] 0002/1000 VUs  0m30.2s/1m0s  400.00 iters/s
+
+running (0m33.8s), 0001/1000 VUs, 12490 complete and 0 interrupted iterations
+reads   [  52% ] 0001/1000 VUs  0m31.2s/1m0s  400.00 iters/s
+
+running (0m34.8s), 0054/1000 VUs, 12837 complete and 0 interrupted iterations
+reads   [  54% ] 0054/1000 VUs  0m32.2s/1m0s  400.00 iters/s
+
+running (0m35.8s), 0072/1000 VUs, 13219 complete and 0 interrupted iterations
+reads   [  55% ] 0072/1000 VUs  0m33.2s/1m0s  400.00 iters/s
+
+running (0m36.8s), 0043/1000 VUs, 13648 complete and 0 interrupted iterations
+reads   [  57% ] 0043/1000 VUs  0m34.2s/1m0s  400.00 iters/s
+
+running (0m37.8s), 0009/1000 VUs, 14082 complete and 0 interrupted iterations
+reads   [  59% ] 0008/1000 VUs  0m35.2s/1m0s  400.00 iters/s
+
+running (0m38.8s), 0032/1000 VUs, 14458 complete and 0 interrupted iterations
+reads   [  60% ] 0032/1000 VUs  0m36.2s/1m0s  400.00 iters/s
+
+running (0m39.8s), 0007/1000 VUs, 14884 complete and 0 interrupted iterations
+reads   [  62% ] 0007/1000 VUs  0m37.2s/1m0s  400.00 iters/s
+
+running (0m40.8s), 0158/1000 VUs, 15134 complete and 0 interrupted iterations
+reads   [  64% ] 0158/1000 VUs  0m38.2s/1m0s  400.00 iters/s
+
+running (0m41.8s), 0142/1000 VUs, 15549 complete and 0 interrupted iterations
+reads   [  65% ] 0142/1000 VUs  0m39.2s/1m0s  400.00 iters/s
+
+running (0m42.8s), 0032/1000 VUs, 16059 complete and 0 interrupted iterations
+reads   [  67% ] 0032/1000 VUs  0m40.2s/1m0s  400.00 iters/s
+
+running (0m43.8s), 0014/1000 VUs, 16477 complete and 0 interrupted iterations
+reads   [  69% ] 0014/1000 VUs  0m41.2s/1m0s  400.00 iters/s
+
+running (0m44.8s), 0090/1000 VUs, 16801 complete and 0 interrupted iterations
+reads   [  70% ] 0090/1000 VUs  0m42.2s/1m0s  400.00 iters/s
+
+running (0m45.8s), 0042/1000 VUs, 17250 complete and 0 interrupted iterations
+reads   [  72% ] 0042/1000 VUs  0m43.2s/1m0s  400.00 iters/s
+
+running (0m46.8s), 0091/1000 VUs, 17600 complete and 0 interrupted iterations
+reads   [  74% ] 0091/1000 VUs  0m44.2s/1m0s  400.00 iters/s
+
+running (0m47.8s), 0203/1000 VUs, 17888 complete and 0 interrupted iterations
+reads   [  75% ] 0203/1000 VUs  0m45.2s/1m0s  400.00 iters/s
+
+running (0m48.8s), 0138/1000 VUs, 18353 complete and 0 interrupted iterations
+reads   [  77% ] 0138/1000 VUs  0m46.2s/1m0s  400.00 iters/s
+
+running (0m49.8s), 0046/1000 VUs, 18846 complete and 0 interrupted iterations
+reads   [  79% ] 0046/1000 VUs  0m47.2s/1m0s  400.00 iters/s
+
+running (0m50.8s), 0083/1000 VUs, 19208 complete and 0 interrupted iterations
+reads   [  80% ] 0083/1000 VUs  0m48.2s/1m0s  400.00 iters/s
+
+running (0m51.8s), 0239/1000 VUs, 19453 complete and 0 interrupted iterations
+reads   [  82% ] 0239/1000 VUs  0m49.2s/1m0s  400.00 iters/s
+
+running (0m52.8s), 0202/1000 VUs, 19889 complete and 0 interrupted iterations
+reads   [  84% ] 0202/1000 VUs  0m50.2s/1m0s  400.00 iters/s
+
+running (0m53.8s), 0020/1000 VUs, 20471 complete and 0 interrupted iterations
+reads   [  85% ] 0020/1000 VUs  0m51.2s/1m0s  400.00 iters/s
+
+running (0m54.8s), 0014/1000 VUs, 20877 complete and 0 interrupted iterations
+reads   [  87% ] 0014/1000 VUs  0m52.2s/1m0s  400.00 iters/s
+
+running (0m55.8s), 0001/1000 VUs, 21290 complete and 0 interrupted iterations
+reads   [  89% ] 0001/1000 VUs  0m53.2s/1m0s  400.00 iters/s
+
+running (0m56.8s), 0193/1000 VUs, 21499 complete and 0 interrupted iterations
+reads   [  90% ] 0193/1000 VUs  0m54.2s/1m0s  400.00 iters/s
+
+running (0m57.8s), 0258/1000 VUs, 21833 complete and 0 interrupted iterations
+reads   [  92% ] 0258/1000 VUs  0m55.2s/1m0s  400.00 iters/s
+
+running (0m58.8s), 0085/1000 VUs, 22407 complete and 0 interrupted iterations
+reads   [  94% ] 0085/1000 VUs  0m56.2s/1m0s  400.00 iters/s
+
+running (0m59.8s), 0396/1000 VUs, 22495 complete and 0 interrupted iterations
+reads   [  95% ] 0396/1000 VUs  0m57.2s/1m0s  400.00 iters/s
+
+running (1m01.0s), 0521/1000 VUs, 22871 complete and 0 interrupted iterations
+reads   [  97% ] 0521/1000 VUs  0m58.5s/1m0s  400.00 iters/s
+
+running (1m01.8s), 0691/1000 VUs, 23001 complete and 0 interrupted iterations
+reads   [  99% ] 0691/1000 VUs  0m59.2s/1m0s  400.00 iters/s
+time="2026-10-20T22:30:42Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-19\": request timeout"
+time="2026-10-20T22:30:42Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-01\": request timeout"
+time="2026-10-20T22:30:42Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects\": request timeout"
+time="2026-10-20T22:30:42Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-18\": request timeout"
+
+running (1m02.8s), 0627/1000 VUs, 23374 complete and 0 interrupted iterations
+reads ↓ [ 100% ] 0704/1000 VUs  1m0s  400.00 iters/s
+time="2026-10-20T22:30:43Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-19\": request timeout"
+time="2026-10-20T22:30:43Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-13\": request timeout"
+time="2026-10-20T22:30:43Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-13\": request timeout"
+time="2026-10-20T22:30:43Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-10\": request timeout"
+time="2026-10-20T22:30:43Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/projects/lab-project-09\": request timeout"
+time="2026-10-20T22:30:44Z" level=warning msg="Request Failed" error="Get \"http://baseline:8000/api/analytics/profile\": request timeout"
+
+running (1m03.8s), 0103/1000 VUs, 23898 complete and 0 interrupted iterations
+reads ↓ [ 100% ] 0704/1000 VUs  1m0s  400.00 iters/s
+
+running (1m04.0s), 0000/1000 VUs, 24001 complete and 0 interrupted iterations
+reads ✓ [ 100% ] 0000/1000 VUs  1m0s  400.00 iters/s
+time="2026-10-20T22:30:44Z" level=error msg="thresholds on metrics 'checks, http_req_duration{phase:measured}, http_req_failed' have been crossed"
