@@ -28,8 +28,12 @@ class Settings(BaseSettings):
     allow_dev_admin_login: bool = False
     local_admin_proxy_token: SecretStr = SecretStr("")
     gemini_api_key: SecretStr = SecretStr("")
-    gemini_models: NonBlank
+    gemini_models: NonBlank = "gemini-3.8-flash,gemini-3.6-flash"
     model_timeout_seconds: float = Field(default=60, ge=1, le=120)
+    chat_provider_timeout_seconds: float = Field(default=20, ge=1, le=60)
+    chat_total_timeout_seconds: float = Field(default=50, ge=2, le=75)
+    chat_model_attempts: int = Field(default=3, ge=1, le=4)
+    chat_model_cooldown_seconds: float = Field(default=30, ge=1, le=300)
     media_storage_mode: Literal["repository", "s3"] = "repository"
     use_s3_media: bool = False
     s3_bucket_name: str = ""
@@ -43,6 +47,10 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_operating_mode(self):
+        for field in ("gemini_models",):
+            value = getattr(self, field)
+            if value.strip() and not any(part.strip() for part in value.split(",")):
+                raise ValueError(f"{field} must contain at least one model ID")
         if self.app_env == "production" and (
             self.allow_dev_admin_login or self.local_admin_proxy_token.get_secret_value()
         ):

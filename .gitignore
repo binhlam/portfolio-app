@@ -38,3 +38,6 @@ temp/
 .temp/
 .uploads/
 .document-cache/
+
+# Raw measurement bundles stay in the local lab and Obsidian; retain curated summaries.
+docs/optimization/evidence/

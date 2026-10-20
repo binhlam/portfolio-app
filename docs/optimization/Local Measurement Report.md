@@ -53,6 +53,8 @@ Six alternating live-Gemini pairs all returned answers. Median complete response
 
 The serial write guardrail completed without errors. Median update latency was **8.91 → 12.30 ms**, with p95 **10.66 → 22.40 ms**. Invalidation adds work after commit; this change does not claim faster writes or a maximum write RPS.
 
+The [controlled public-content chatbot evaluation](Chatbot%20Response%20Latency%20-%20Local%20Evaluation.md) follows up on the exploratory sample above. It separates Gemini routing, MCP retrieval, and answer generation, evaluates streaming and thinking settings, and records quality issues. Its different dataset and protocol must not be pooled with the synthetic results here.
+
 ## Correctness and scope
 
 - Backend suite: **205 passed, 21 skipped**. Skips cover explicit live-model/image opt-ins and host-Docker-only tests; they are listed in the raw log. Eight targeted cache/runtime-grant tests were rerun after adding the ORM representation of the outbox table.

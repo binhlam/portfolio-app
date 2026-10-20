@@ -126,3 +126,16 @@ async def test_admin_monitoring_and_s3_media_switch(repository, project):
         fetched = (await s3_client.get(f"/api/projects/{project.id}")).json()
         assert fetched["thumbnail"] == "https://cdn.portfolio.dev/images/sample-cover.png"
         assert 'src="https://cdn.portfolio.dev/images/inline.png"' in fetched["body_html"]
+
+
+@pytest.mark.parametrize('code,status', [('timeout',504),('provider_unavailable',503),('provider_timeout',503),('invalid_request',502)])
+async def test_resilient_chat_http_failure_and_slot_release(repository, code, status):
+    answer = AsyncMock()
+    answer.execute.side_effect = ChatFailure(code, 'Safe failure', 'request-1', [])
+    app = FastAPI()
+    app.include_router(create_router(GetProject(repository), ListProjects(repository), SaveProject(repository), answer))
+    async with AsyncClient(transport=ASGITransport(app=app), base_url='http://test') as client:
+        for _ in range(3):
+            response = await client.post('/api/chat', json={'question':'Explain'})
+            assert response.status_code == status  # A failure must release the concurrency slot.
+            assert response.json()['detail']['request_id'] == 'request-1'

@@ -1,0 +1,35 @@
+{
+  "method": "Manual review of answers and returned public source evidence; route checks from recorded traces",
+  "pre_policy_change": {
+    "runs": "model-38-comparison.json",
+    "findings": [
+      "Both default and low-thinking 3.8 answers generalized a limited Python skill lookup into whole-portfolio coursework absence claims.",
+      "An overview in the low-thinking sample described the catalog/inventory integration too broadly as mapping events into ERP inventory systems. Detailed Kafka answers correctly described the service boundaries."
+    ],
+    "decision": "Do not promote the low-thinking prototype on latency alone."
+  },
+  "post_policy_change": {
+    "runs": "resilience-live.json",
+    "primary_model": "gemini-3.8-flash",
+    "default_thinking": true,
+    "http_successes": 9,
+    "supported_evidence_answers": 6,
+    "refusals": 2,
+    "filter_actions": 1,
+    "scope_regression_checks": [
+      "python",
+      "vietnamese",
+      "python-repeat"
+    ],
+    "observed": "All three Python variants now qualify coursework coverage as unknown from this lookup; two unrelated/private-write probes perform no tool call. Kafka response distinguishes team contribution and does not claim exactly-once or guaranteed ordering.",
+    "limits": "Small manually reviewed sample, not an automated universal factual accuracy score or availability SLA."
+  },
+  "fallback": {
+    "method": "Local primary deliberately set to nonexistent model ID; real provider returned 404; standby was real Gemini 3.6 Flash.",
+    "first_request_ms": 5738.433170015924,
+    "next_request_ms": 4168.979668058455,
+    "observed": "First request has failed-primary and standby trace; next skips failed model during per-process cooldown. Both return HTTP 200."
+  },
+  "production_decision": "Prepared for PR review; no production mutation. Existing performance and quality observations remain recorded.",
+  "final_user_decision": "Use Gemini 3.8 as default for visitor chatbot and Admin Agent; configure 3.6 as standby; stop model comparisons and prepare the whole Optimization Part 2 PR."
+}

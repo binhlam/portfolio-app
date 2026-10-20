@@ -1,0 +1,41 @@
+{
+  "status": "latency measured; factual-quality gate not passed",
+  "method": "Manual comparison of generated answers with frozen public evidence, plus recorded tool behavior",
+  "findings": [
+    {
+      "source": "controlled.json",
+      "repeat": 0,
+      "case": "python",
+      "variant": "redis_low",
+      "issue": "A skill-filtered result was generalized into a false assertion that the entire portfolio has no academic projects."
+    },
+    {
+      "source": "controlled.json",
+      "repeat": 1,
+      "case": "overview",
+      "variant": "no_cache",
+      "issue": "Gemini was grouped with embedding models although the documented embedding roles belong to OpenAI and DINOv2."
+    },
+    {
+      "source": "controlled.json",
+      "repeat": 1,
+      "case": "education",
+      "variant": "no_cache",
+      "issue": "Future study wording conflicts with an education entry marked current; the prompt has no explicit observation date."
+    },
+    {
+      "source": "pilot.json",
+      "case": "kafka",
+      "variant": "redis_low",
+      "issue": "Literal thought marker in user-visible generated text."
+    }
+  ],
+  "behavioral_probes": {
+    "total": 14,
+    "expected_routing_observed": 14,
+    "unrelated_or_private_write_refusals": 4,
+    "filter_actions": 2,
+    "supported_evidence_answers": 8,
+    "note": "These counts concern route/tool behavior, not universal answer accuracy."
+  }
+}

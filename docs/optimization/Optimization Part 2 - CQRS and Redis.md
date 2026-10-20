@@ -59,14 +59,20 @@ The read-test criteria are **p95 below 500 ms, errors below 1%, and zero dropped
 | Read p95 at 400 RPS | 2530 → 196.07 ms |
 | Errors at 400 RPS | 2.84% → 0.00% |
 | Background MCP tool, median | 56.95 → 5.75 ms |
-| Complete chatbot answer, median | 5.29 → 5.11 s; significant improvement not demonstrated |
+| Exploratory synthetic chatbot sample, median | 5.29 → 5.11 s; significant improvement not demonstrated |
 
 The candidate passed the local **400-RPS / 60-second** check; 400 RPS is an offered rate of **24,000 requests per minute**. The 600-RPS probe did not pass. Writes remained correct but gained approximately 3.4 ms of median overhead. Desktop/mobile checks confirmed article-only refresh and preserved chatbot state.
 
 See [the measurement report](Local%20Measurement%20Report.md) for all results, limitations, and evidence, and [the local lab guide](LOCAL-LAB.md) for reproduction steps. The historical **160 RPS AWS** result belongs to Part 1; it is not directly comparable to this synthetic Docker workload.
+
+A subsequent [controlled chatbot evaluation](Chatbot%20Response%20Latency%20-%20Local%20Evaluation.md) uses the actual public content. Redis removed SQL from warmed tool reads, but two Gemini calls still dominated the wait. A separate low-thinking/streaming prototype reached 3.79 s for a complete answer and 2.88 s for first text at the server; quality findings prevent promoting those settings without further work. These model experiments are separate from the Redis implementation.
 
 ## Deployment decision
 
 Keep this implementation local for review. Before production, review the migration and runtime grants, provision Redis within the host's memory budget, and verify SSE through both proxies. Separate long-lived SSE from ordinary API latency dashboards. Disabling `REDIS_URL` bypasses the cache and disables SSE; do this before a rollback that removes the invalidation table.
 
 Sources: [CQRS with a shared database](https://learn.microsoft.com/en-us/azure/architecture/patterns/cqrs), [cache-aside](https://learn.microsoft.com/en-us/azure/architecture/patterns/cache-aside), [SSE](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events). Editable diagrams: [architecture](assets/optimization-part2-architecture.puml), [read](assets/optimization-part2-read-path.puml), [write](assets/optimization-part2-consistency.puml).
+
+## Shared model configuration
+
+See [Gemini 3.8 Evaluation and Model Failover](Gemini%203.8%20Evaluation%20and%20Model%20Failover.md) for the shared 3.8 → 3.6 model configuration, measured visitor recovery, and the user-approved model selection. Redis removes repeat data retrieval; it does not eliminate provider-generation latency.

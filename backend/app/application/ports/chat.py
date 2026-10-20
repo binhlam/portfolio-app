@@ -37,8 +37,9 @@ class LanguageModel(Protocol):
 
 
 class ModelUnavailable(Exception):
-    def __init__(self, code: str, message: str):
+    def __init__(self, code: str, message: str, *, retry_after: float = 0):
         self.code = code
+        self.retry_after = retry_after
         super().__init__(message)
 
 

@@ -1,6 +1,6 @@
 # Reproduce the local Redis experiment
 
-This lab uses a separate Compose project, disposable PostgreSQL storage, synthetic records, and loopback-only API ports. It does not connect to production PostgreSQL, S3, SNS, or AWS. Live chatbot comparisons optionally call the configured Gemini API with synthetic public content.
+This lab uses a separate Compose project, disposable PostgreSQL storage, synthetic records, and loopback-only API ports. It does not connect to production PostgreSQL, S3, SNS, or AWS. Live chatbot comparisons optionally call the configured Gemini API. The initial sample uses synthetic public content; the later controlled evaluation uses a separate database containing a frozen copy of public portfolio data.
 
 ## Preparation
 
@@ -15,7 +15,7 @@ docker build -t portfolio-backend:latest backend
 docker build -t portfolio-cache-lab:local -f backend/scripts/cache_lab/Dockerfile .
 ```
 
-Create `.local/lab.env` with `GEMINI_MODELS` set to a model available to your account. Add `GEMINI_API_KEY` only if running the live chatbot comparison. The file is ignored by Git; do not put production database, AWS, or media settings in it. An empty API key is enough for read, write, MCP, and SSE tests.
+Create `.local/lab.env` with `GEMINI_MODELS` set to a model available to your account. Add `GEMINI_API_KEY` only if running the live chatbot comparison. The file is ignored by Git; do not put production database, AWS, or media settings in it. An empty API key is enough for read, write, MCP, and SSE tests. `GEMINI_MODELS` controls the shared order for both agents. The selected default is Gemini 3.8 Flash followed by 3.6 Flash. See the Gemini 3.8 evaluation note for the tested local order and failover limits.
 
 ```sh
 docker compose -f compose.cache-lab.yml up -d db redis

@@ -241,11 +241,15 @@ def create_router(
             async with asyncio.timeout(80):
                 return asdict(await answer.execute(body.question, body.project_id))
         except ChatFailure as exc:
-            status = (
-                503
-                if exc.code in {"missing_api_key", "quota_exceeded", "tool_unavailable"}
-                else 502
-            )
+            if exc.code == "timeout":
+                status = 504
+            elif exc.code in {
+                "missing_api_key", "quota_exceeded", "tool_unavailable", "provider_unavailable",
+                "model_unavailable", "provider_error", "provider_timeout", "provider_unreachable",
+            }:
+                status = 503
+            else:
+                status = 502
             raise HTTPException(
                 status,
                 detail={

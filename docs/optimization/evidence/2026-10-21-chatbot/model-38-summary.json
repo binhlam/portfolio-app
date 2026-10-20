@@ -1,0 +1,40 @@
+{
+  "recorded_at": "2026-10-20T23:17:47.359485+00:00",
+  "kind": "serial local use-case experiment, not browser latency or uptime",
+  "turns": 24,
+  "variants": {
+    "redis_36": {
+      "n": 8,
+      "median_complete_ms": 7677.259690477513,
+      "median_first_text_ms": 7677.259690477513,
+      "max_complete_ms": 9830.72337997146,
+      "answered": 8,
+      "sql_queries": 0
+    },
+    "redis_38": {
+      "n": 8,
+      "median_complete_ms": 11072.273088502698,
+      "median_first_text_ms": 11072.273088502698,
+      "max_complete_ms": 16942.746673012152,
+      "answered": 8,
+      "sql_queries": 0
+    },
+    "redis_38_low_stream": {
+      "n": 8,
+      "median_complete_ms": 5891.101669985801,
+      "median_first_text_ms": 3824.7272930457257,
+      "max_complete_ms": 37303.98864101153,
+      "answered": 8,
+      "sql_queries": 0
+    }
+  },
+  "outlier": {
+    "case": "education",
+    "variant": "redis_38_low_stream",
+    "repeat": 1,
+    "complete_ms": 37303.98864101153,
+    "selection_ms": 1621.2035430362448,
+    "answer_ms": 35664.86688994337,
+    "interpretation": "Delay was in the provider answer call. The evidence does not identify provider queueing, retry, network, or internal reasoning as its cause."
+  }
+}
