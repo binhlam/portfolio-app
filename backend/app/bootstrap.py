@@ -12,6 +12,7 @@ from app.adapters.inbound.http.routes import create_router
 from app.adapters.inbound.mcp.server import create_mcp_server
 from app.adapters.outbound.ai.gemini import GeminiLanguageModel
 from app.adapters.outbound.mcp.client import MCPToolGateway
+from app.adapters.outbound.metrics.process_metrics import BackendProcessCollector
 from app.adapters.outbound.persistence.repository import (
     PostgresProfileRepository,
     PostgresProjectRepository,
@@ -144,9 +145,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
 
         @app.get("/metrics", include_in_schema=False)
-        async def metrics():
+        def metrics():
             registry = CollectorRegistry()
             multiprocess.MultiProcessCollector(registry)
+            registry.register(BackendProcessCollector())
             return Response(generate_latest(registry), media_type=CONTENT_TYPE_LATEST)
 
         Instrumentator().instrument(app)
