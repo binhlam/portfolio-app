@@ -41,6 +41,9 @@ def test_runtime_grants_support_review_without_role_or_schema_writes():
                 connection.exec_driver_sql(
                     "INSERT INTO page_views (path,ip_address) VALUES ('/grant-test','127.0.0.1') RETURNING id"
                 )
+                connection.exec_driver_sql("INSERT INTO analytics_excluded_ips (ip_address) VALUES ('192.0.2.99')")
+                connection.exec_driver_sql("INSERT INTO visitor_chat_events (id, question, answer, source, status, ip_address, country) VALUES ('grant-fixture', 'Question', 'Answer', 'typed', 'answered', '192.0.2.98', 'Unknown')")
+                connection.exec_driver_sql("DELETE FROM visitor_chat_events WHERE id='grant-fixture'")
                 # The runtime role may enqueue through the content trigger and drain,
                 # without owning the outbox sequence or trigger function.
                 connection.exec_driver_sql("UPDATE projects SET revision=revision WHERE false")

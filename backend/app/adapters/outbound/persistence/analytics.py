@@ -1,6 +1,6 @@
 from sqlalchemy import distinct, func, select
 
-from app.adapters.outbound.persistence.models import PageView
+from app.adapters.outbound.persistence.models import AnalyticsExcludedIP, PageView
 
 
 async def read_statistics(sessions, path=None):
@@ -18,7 +18,8 @@ async def read_statistics(sessions, path=None):
         # distinct visitors by country
         countries_result = await session.execute(
             select(PageView.country, func.count(distinct(PageView.ip_address)))
-            .where(path_filter)
+            .where(path_filter, func.lower(func.trim(PageView.country)).not_in(["local", "unknown", ""]),
+                   PageView.ip_address.not_in(select(AnalyticsExcludedIP.ip_address)))
             .group_by(PageView.country)
         )
         countries = [

@@ -28,7 +28,7 @@ describe('project chat', () => {
     await user.click(screen.getByRole('button', { name: /What was the main challenge/ }));
     await user.click(screen.getByRole('button', { name: 'Send question' }));
     await screen.findByText(response.answer);
-    expect(vi.mocked(request).mock.calls.at(-1)?.[1]?.body).toBe(JSON.stringify({ question: 'What was the main challenge in this project, and how did Binh address it?', project_id: 'ai-data-dimensional-modeling' }));
+    expect(vi.mocked(request).mock.calls.at(-1)?.[1]?.body).toBe(JSON.stringify({ question: 'What was the main challenge in this project, and how did Binh address it?', project_id: 'ai-data-dimensional-modeling', source: 'suggested' }));
     expect(screen.getByRole('link', { name: /Read the source/ })).toHaveAttribute('href', response.sources[0].url);
     await user.click(screen.getByText(/View MCP trace/));
     expect(await screen.findByText('MCP client called get_project')).toBeVisible();
@@ -44,6 +44,17 @@ describe('project chat', () => {
     expect(screen.queryByText(response.answer)).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText(response.answer)).toBeVisible();
+    expect(JSON.parse(String(vi.mocked(request).mock.calls.at(-1)?.[1]?.body)).source).toBe('typed');
+  });
+
+  it('classifies an edited suggestion as typed', async () => {
+    vi.mocked(request).mockResolvedValueOnce(response);
+    const { user } = setup();
+    await user.click(screen.getByRole('button', { name: /What was the main challenge/ }));
+    await user.type(screen.getByLabelText('Your question about this project'), ' Please explain.');
+    await user.click(screen.getByRole('button', { name: 'Send question' }));
+    await screen.findByText(response.answer);
+    expect(JSON.parse(String(vi.mocked(request).mock.calls.at(-1)?.[1]?.body)).source).toBe('typed');
   });
 
   it('handles missing setup and refresh without inventing model availability', async () => {
