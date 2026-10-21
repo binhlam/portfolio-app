@@ -14,6 +14,8 @@ from redis.asyncio import Redis
 from redis.exceptions import RedisError
 from sqlalchemy import text
 
+from app.adapters.outbound.metrics.cache_metrics import ERRORS, INVALIDATIONS, READS
+
 READ = """
 local epoch = redis.call('GET', KEYS[1])
 if not epoch then epoch = ARGV[1]; redis.call('SET', KEYS[1], epoch) end
@@ -56,13 +58,16 @@ class RedisQueries:
             epoch, value = await self.redis.eval(READ, 1, self.prefix, uuid4().hex, digest)
             if value is not None:
                 self.hits += 1
+                READS.labels("hit").inc()
                 return value
             async with self.locks[int(digest[:4], 16) % len(self.locks)]:
                 epoch, value = await self.redis.eval(READ, 1, self.prefix, uuid4().hex, digest)
                 if value is not None:
                     self.hits += 1
+                    READS.labels("hit").inc()
                     return value
                 self.misses += 1
+                READS.labels("miss").inc()
                 value = await load()
                 if len(value.encode()) <= self.max_bytes:
                     # A late reader may return its snapshot but cannot repopulate a new namespace.
@@ -70,13 +75,17 @@ class RedisQueries:
                         await self.redis.eval(FILL, 1, self.prefix, epoch, digest, value, self.ttl)
                     except (RedisError, OSError):
                         self.bypasses += 1
+                        ERRORS.labels("fill").inc()
                 return value
         except (RedisError, OSError):
             self.bypasses += 1
+            READS.labels("bypass").inc()
+            ERRORS.labels("read").inc()
             return await load()
 
     async def invalidate(self):
         await self.redis.eval(INVALIDATE, 1, self.prefix, uuid4().hex)
+        INVALIDATIONS.inc()
 
     async def synchronize(self):
         """Drain committed invalidations; failed delivery stays durable for retry."""
@@ -97,8 +106,10 @@ class RedisQueries:
                         text("DELETE FROM cache_invalidations WHERE id = ANY(:ids)"), {"ids": ids}
                     )
         except (RedisError, OSError):
+            ERRORS.labels("invalidate").inc()
             LOGGER.warning("Cache invalidation deferred; durable retry is pending")
         except Exception:
+            ERRORS.labels("synchronize").inc()
             LOGGER.exception("Cache invalidation worker failed")
 
     async def _retry(self):

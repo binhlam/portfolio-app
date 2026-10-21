@@ -173,26 +173,24 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(title="Portfolio", version="0.1.0", lifespan=lifespan)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["*"])
     import os
+    from fastapi.responses import Response
+    from prometheus_client import CONTENT_TYPE_LATEST, REGISTRY, CollectorRegistry, generate_latest, multiprocess
+    from starlette.concurrency import run_in_threadpool
+    from app.adapters.outbound.metrics.cache_metrics import redis_metrics
 
-    if os.getenv("PROMETHEUS_MULTIPROC_DIR"):
-        from fastapi.responses import Response
-        from prometheus_client import (
-            CONTENT_TYPE_LATEST,
-            CollectorRegistry,
-            generate_latest,
-            multiprocess,
-        )
-
-        @app.get("/metrics", include_in_schema=False)
-        def metrics():
+    @app.get("/metrics", include_in_schema=False)
+    async def metrics():
+        if os.getenv("PROMETHEUS_MULTIPROC_DIR"):
             registry = CollectorRegistry()
             multiprocess.MultiProcessCollector(registry)
             registry.register(BackendProcessCollector())
-            return Response(generate_latest(registry), media_type=CONTENT_TYPE_LATEST)
+        else:
+            registry = REGISTRY
+        redis_snapshot = await redis_metrics(cache)
+        payload = await run_in_threadpool(generate_latest, registry)
+        return Response(payload + redis_snapshot, media_type=CONTENT_TYPE_LATEST)
 
-        Instrumentator().instrument(app)
-    else:
-        Instrumentator().instrument(app).expose(app, endpoint="/metrics", include_in_schema=False)
+    Instrumentator().instrument(app)
 
     @app.middleware("http")
     async def local_origins(request: Request, call_next):
