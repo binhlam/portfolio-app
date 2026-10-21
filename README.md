@@ -26,16 +26,11 @@ Both AI features use the Google Gemini API, with configurable model fallback. Th
 
 ```mermaid
 flowchart LR
-    Browser --> Frontend[React / Nginx]
-    Frontend --> Backend[FastAPI / application use cases / FastMCP]
-    Backend <--> Gemini[Google Gemini API]
-    Backend <--> Redis[(Redis cache)]
+    Browser <-->|HTTP / SSE| Frontend[React + Nginx]
+    Frontend <--> Backend[FastAPI + FastMCP]
+    Backend <--> Gemini[Gemini API]
+    Backend <--> Redis[(Redis)]
     Backend <--> DB[(PostgreSQL)]
-    Backend -->|Article updates via SSE| Browser
-    Backend -. Metrics .-> Prometheus
-    DB -.-> Exporter[PostgreSQL exporter]
-    Exporter -.-> Prometheus
-    Prometheus --> Grafana
 ```
 
 HTTP routes and MCP tools share application use cases through **Clean Architecture / Ports and Adapters**. Cached public queries use Redis first and PostgreSQL on a cache miss. Writes commit to PostgreSQL before cache invalidation; SSE then refreshes an open article. Admin Agent changes require explicit approval.
@@ -66,7 +61,8 @@ Add `GEMINI_API_KEY` to enable the AI features. Ordinary browsing works without 
 docker compose build
 
 # Optional: enable local-only admin sign-in before starting the app.
-docker compose run --rm --no-deps -v "$PWD:/workspace" -w /workspace backend python backend/scripts/configure_docker_local_admin.py
+docker compose run --rm --no-deps -v "$PWD:/workspace" -w /workspace \
+  backend python backend/scripts/configure_docker_local_admin.py
 
 docker compose up -d db redis
 docker compose run --rm backend alembic upgrade head
