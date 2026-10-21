@@ -1,0 +1,38 @@
+{
+  "source_page": "https://aws.amazon.com/architecture/icons/",
+  "release": "2026-07-31",
+  "icons": {
+    "ec2": {
+      "source": "Architecture-Service-Icons_07312026/Arch_Compute/64/Arch_Amazon-EC2_64.png",
+      "sha256": "236326f5f98a1474f1a1e35fd556444a355510d15b296329c3f1184378190edc"
+    },
+    "s3": {
+      "source": "Architecture-Service-Icons_07312026/Arch_Storage/64/Arch_Amazon-Simple-Storage-Service_64.png",
+      "sha256": "fa893ef8ac39a8241e7bc01ef319895efcf1d2e0aa93c19aefbec2c8ddf6cb56"
+    },
+    "cloudfront": {
+      "source": "Architecture-Service-Icons_07312026/Arch_Networking-Content-Delivery/64/Arch_Amazon-CloudFront_64.png",
+      "sha256": "c8d2cee6f84d12c54c44f784c545f835419d6377a99903d27cc1590b4c35efa8"
+    },
+    "cloudwatch": {
+      "source": "Architecture-Service-Icons_07312026/Arch_Management-Tools/64/Arch_Amazon-CloudWatch_64.png",
+      "sha256": "935d8ee2f8718599aec36893dad878810fd670408060f14c015235329bc6e926"
+    },
+    "sns": {
+      "source": "Architecture-Service-Icons_07312026/Arch_Application-Integration/64/Arch_Amazon-Simple-Notification-Service_64.png",
+      "sha256": "f05c2492891e526b1ce3b0d2c08ae4f078ea355218bdc05710b00c7233169fee"
+    },
+    "vpc": {
+      "source": "Architecture-Service-Icons_07312026/Arch_Networking-Content-Delivery/64/Arch_Amazon-Virtual-Private-Cloud_64.png",
+      "sha256": "5f4b733bf9386491190bcdf0c85ab2f4b853e4052b0f6dc712a9b66b99318b24"
+    },
+    "public-subnet": {
+      "source": "Architecture-Group-Icons_07312026/Public-subnet_32.png",
+      "sha256": "3875820ce2402ec925db83fb5caa36d0686b7568a021716a40cb95e741b2c853"
+    },
+    "private-subnet": {
+      "source": "Architecture-Group-Icons_07312026/Private-subnet_32.png",
+      "sha256": "123c35305641f2b1ff7ad2143b65c9daf17fe7b81e84e2f50a527385f15bebac"
+    }
+  }
+}

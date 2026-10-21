@@ -24,17 +24,21 @@ Both AI features use the Google Gemini API, with configurable model fallback. Th
 
 ## Architecture
 
-```text
-Browser
-  │ HTTP / SSE
-React + Nginx
-  │
-FastAPI + FastMCP ── Gemini API
-  ├── Redis cache
-  └── PostgreSQL
-```
+### System architecture
 
-HTTP routes and MCP tools share application use cases through **Clean Architecture / Ports and Adapters**. Cached public queries use Redis first and PostgreSQL on a cache miss. Writes commit to PostgreSQL before cache invalidation; SSE then refreshes an open article. Admin Agent changes require explicit approval.
+[![AWS system architecture](docs/architecture/portfolio-system-architecture.svg)](docs/architecture/portfolio-system-architecture.png)
+
+The public Nginx gateway forwards traffic to the private EC2 host, where the application, PostgreSQL, Redis and monitoring run. S3/CloudFront serve media; CloudWatch and SNS handle logs and deployment notifications.
+
+[Full-size image](docs/architecture/portfolio-system-architecture.png) · [Editable source](docs/architecture/portfolio-system-architecture.puml)
+
+### Software architecture
+
+[![Software architecture](docs/architecture/portfolio-software-architecture.svg)](docs/architecture/portfolio-software-architecture.png)
+
+HTTP routes and MCP tools share application use cases through **Clean Architecture / Ports and Adapters**. The core owns domain rules and interfaces; PostgreSQL, Redis and AI adapters implement those interfaces. Admin Agent changes require explicit approval.
+
+[Full-size image](docs/architecture/portfolio-software-architecture.png) · [Editable source](docs/architecture/portfolio-software-architecture.puml)
 
 ## Run locally
 

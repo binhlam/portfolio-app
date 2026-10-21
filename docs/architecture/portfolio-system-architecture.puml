@@ -1,0 +1,59 @@
+@startuml
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 20
+skinparam defaultFontColor #243247
+skinparam ArrowColor #54657B
+skinparam ArrowFontSize 15
+skinparam ArrowThickness 1.4
+skinparam packageStyle rectangle
+skinparam packageBackgroundColor white
+skinparam packageBorderColor #A2B0BF
+skinparam rectangleBackgroundColor white
+skinparam rectangleBorderColor #A2B0BF
+skinparam componentStyle rectangle
+skinparam nodesep 22
+skinparam ranksep 30
+skinparam padding 12
+skinparam dpi 150
+hide stereotype
+top to bottom direction
+title Portfolio · AWS system architecture
+actor "Visitor / admin" as User
+rectangle "GitHub Actions\nCI / CD" as CI #F1F5F9
+package "AWS Cloud" {
+ rectangle "<img:aws-icons/cloudfront.png>\nCloudFront\nMedia delivery" as CDN
+ rectangle "<img:aws-icons/s3.png>\nS3\nPrivate media origin" as S3
+ package "<img:aws-icons/vpc.png> VPC · eu-central-1" #F8F7FC {
+  package "<img:aws-icons/public-subnet.png> Public subnet" #F0F8EE {
+   rectangle "<img:aws-icons/ec2.png>\nPublic EC2\nNginx / TLS / keepalive\nNAT / SSH gateway" as Edge
+  }
+  package "<img:aws-icons/private-subnet.png> Private subnet" #EDF6FA {
+   package "<img:aws-icons/ec2.png> Private EC2 · Docker" {
+    rectangle "React / Nginx\nFastAPI / FastMCP" as App
+    rectangle "Redis\nQuery / tool cache" as Cache #FFF1E8
+    database "PostgreSQL\nContent / admin state" as DB #F4F0FA
+    rectangle "Prometheus + Grafana\nApp / DB / cache metrics" as Monitoring #F1F5F9
+   }
+  }
+ }
+ rectangle "<img:aws-icons/cloudwatch.png>\nCloudWatch Logs" as Logs
+ rectangle "<img:aws-icons/sns.png>\nSNS\nDeployment email" as SNS
+}
+User --> Edge : HTTPS
+Edge --> App : reusable upstream TCP
+App --> Cache : cache lookup
+App --> DB : cache miss / write
+Monitoring -[dashed]up-> App : scrape metrics
+CI -[dashed]-> Edge : deploy via SSH
+Edge -[dashed]-> App : private host deployment
+User --> CDN : media request
+CDN --> S3 : origin access control
+App --> S3 : media upload via VPC endpoint
+App -[dashed]-> Logs : container logs
+App -[dashed]-> SNS : deploy script publishes
+Cache -[hidden]right-> DB
+DB -[hidden]down-> Monitoring
+footer Security groups restrict inbound access · PostgreSQL and Redis share the private EC2 host
+@enduml
