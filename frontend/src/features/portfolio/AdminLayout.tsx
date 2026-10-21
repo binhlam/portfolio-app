@@ -59,7 +59,9 @@ export function AdminLayout() {
         <nav aria-label="Admin navigation">
           {items.map(([to, label, icon]) => (
             <NavLink key={to} to={to} title={label} aria-label={label}
-              onClick={() => { if (window.matchMedia('(max-width: 900px)').matches) agent.setOpen(false); }}>
+              target={to === "/admin/monitoring" ? "_blank" : undefined}
+              rel={to === "/admin/monitoring" ? "noopener noreferrer" : undefined}
+              onClick={() => { if (to !== "/admin/monitoring" && window.matchMedia('(max-width: 900px)').matches) agent.setOpen(false); }}>
               {icon}
               <span>{label}</span>
             </NavLink>
