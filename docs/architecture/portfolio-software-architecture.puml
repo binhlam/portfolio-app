@@ -1,0 +1,52 @@
+@startuml
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 18
+skinparam defaultFontColor #243247
+skinparam ArrowColor #54657B
+skinparam ArrowFontSize 15
+skinparam ArrowThickness 1.4
+skinparam packageStyle rectangle
+skinparam packageBackgroundColor white
+skinparam packageBorderColor #A2B0BF
+skinparam rectangleBackgroundColor white
+skinparam rectangleBorderColor #A2B0BF
+skinparam componentStyle rectangle
+skinparam nodesep 35
+skinparam ranksep 45
+skinparam padding 12
+skinparam dpi 150
+hide stereotype
+top to bottom direction
+title Portfolio · Software architecture
+rectangle "React + TypeScript\nPublic pages / chatbot / admin portal" as Browser #EAF3FF
+package "Backend · FastAPI process" {
+ package "Inbound adapters" #EAF3FF {
+  rectangle "FastAPI routes\nREST / chat stream / article SSE" as HTTP
+  rectangle "FastMCP tools\nPublic retrieval / private admin preparation" as MCP
+ }
+ package "Application core · framework-independent" #EAF7F0 {
+  rectangle "Use cases\nPublic queries / content commands\nVisitor chat / admin review and approval" as Cases
+  rectangle "Domain\nProject and profile entities" as Domain
+  rectangle "Application ports\nRepositories / cache / language model\nTool gateway / admin workspace" as Ports
+ }
+ package "Outbound adapters" #FFF4E8 {
+  rectangle "SQLAlchemy\nPostgreSQL persistence" as Persistence
+  rectangle "Redis\nCache / invalidation / Pub/Sub" as Redis
+  rectangle "Gemini provider\nMCP client / tool dispatch" as AI
+ }
+}
+Browser --> HTTP : HTTP / SSE
+HTTP --> Cases : invokes
+MCP --> Cases : invokes
+Cases --> Domain : uses
+Cases --> Ports : depends on
+Persistence -[dashed]up-> Ports : implements
+Redis -[dashed]up-> Ports : implements
+AI -[dashed]up-> Ports : implements
+HTTP -[hidden]right-> MCP
+Persistence -[hidden]right-> Redis
+Redis -[hidden]right-> AI
+footer Solid arrows: calls / dependencies · dashed arrows: port implementations\nbootstrap.py wires the adapters; the MCP client calls the in-process FastMCP tools.
+@enduml
