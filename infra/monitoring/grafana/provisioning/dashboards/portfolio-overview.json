@@ -851,6 +851,607 @@
           "refId": "A"
         }
       ]
+    },
+    {
+      "id": 17,
+      "type": "row",
+      "title": "Redis & Public Query Cache",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 35,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 18,
+      "type": "stat",
+      "title": "Redis availability",
+      "description": "1 = INFO succeeded. Missing data means backend metrics are unavailable, not that Redis is healthy.",
+      "gridPos": {
+        "x": 0,
+        "y": 36,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(portfolio_redis_up)",
+          "legendFormat": "Redis INFO available",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 19,
+      "type": "stat",
+      "title": "Application cache hit ratio",
+      "description": "Actual public query cache decisions across both workers. Bypassed reads count in the denominator; no traffic has no ratio.",
+      "gridPos": {
+        "x": 6,
+        "y": 36,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(portfolio_cache_reads_total{result=\"hit\"}[$__rate_interval])) / sum(rate(portfolio_cache_reads_total[$__rate_interval]))",
+          "legendFormat": "Logical query hit ratio",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 20,
+      "type": "stat",
+      "title": "Redis memory usage / limit",
+      "description": "Redis allocator memory versus configured maxmemory; RSS is shown separately.",
+      "gridPos": {
+        "x": 12,
+        "y": 36,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(portfolio_redis_memory_used_bytes) / max(portfolio_redis_memory_limit_bytes)",
+          "legendFormat": "Used / maxmemory",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 21,
+      "type": "stat",
+      "title": "Connected / blocked Redis clients",
+      "description": "Current server-wide client counts, including backend workers and event subscribers.",
+      "gridPos": {
+        "x": 18,
+        "y": 36,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(portfolio_redis_connected_clients)",
+          "legendFormat": "Connected",
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "max(portfolio_redis_blocked_clients)",
+          "legendFormat": "Blocked",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 22,
+      "type": "timeseries",
+      "title": "Application cache reads",
+      "description": "One logical cache result per completed lookup path; miss means application loader runs. No request IDs or cache keys are labels.",
+      "gridPos": {
+        "x": 0,
+        "y": 40,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(portfolio_cache_reads_total{result=\"hit\"}[$__rate_interval]))",
+          "legendFormat": "Hit",
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "sum(rate(portfolio_cache_reads_total{result=\"miss\"}[$__rate_interval]))",
+          "legendFormat": "Miss",
+          "range": true
+        },
+        {
+          "refId": "C",
+          "expr": "sum(rate(portfolio_cache_reads_total{result=\"bypass\"}[$__rate_interval]))",
+          "legendFormat": "Bypass",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 23,
+      "type": "timeseries",
+      "title": "Redis memory usage",
+      "description": "Cache is disposable. Old invalidated namespaces remain until TTL or eviction; they are not served.",
+      "gridPos": {
+        "x": 12,
+        "y": 40,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(portfolio_redis_memory_used_bytes)",
+          "legendFormat": "Used",
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "max(portfolio_redis_memory_rss_bytes)",
+          "legendFormat": "RSS",
+          "range": true
+        },
+        {
+          "refId": "C",
+          "expr": "max(portfolio_redis_memory_limit_bytes)",
+          "legendFormat": "Limit",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 24,
+      "type": "timeseries",
+      "title": "Evictions and expirations",
+      "description": "Eviction reflects maxmemory pressure; expiration reflects TTL. Counters reset on Redis restart.",
+      "gridPos": {
+        "x": 0,
+        "y": 48,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(portfolio_redis_evictions_total[$__rate_interval]))",
+          "legendFormat": "Evicted keys",
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "sum(rate(portfolio_redis_expired_keys_total[$__rate_interval]))",
+          "legendFormat": "Expired keys",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 25,
+      "type": "timeseries",
+      "title": "Cache errors and invalidations",
+      "description": "Errors include fallback reads and deferred invalidations. Delivered includes startup namespace refresh. This is not an outbox backlog gauge.",
+      "gridPos": {
+        "x": 12,
+        "y": 48,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(operation)(rate(portfolio_cache_errors_total[$__rate_interval]))",
+          "legendFormat": "Error: {{operation}}",
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "sum(rate(portfolio_cache_invalidations_total[$__rate_interval]))",
+          "legendFormat": "Delivered invalidations",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 26,
+      "type": "timeseries",
+      "title": "Redis command rate and key count",
+      "description": "Commands include internal Lua, metadata, monitoring and Pub/Sub work; not the application RPS. Key count includes obsolete namespaces.",
+      "gridPos": {
+        "x": 0,
+        "y": 56,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(portfolio_redis_commands_total[$__rate_interval]))",
+          "legendFormat": "Commands / second",
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "max(portfolio_redis_keys)",
+          "legendFormat": "Stored keys",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "noValue": "No data"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Stored keys"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "short"
+              },
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 27,
+      "type": "timeseries",
+      "title": "Redis CPU and scrape latency",
+      "description": "CPU seconds per second is Redis core usage. INFO duration is monitoring round-trip time, not query-cache latency.",
+      "gridPos": {
+        "x": 12,
+        "y": 56,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(portfolio_redis_cpu_user_seconds_total[$__rate_interval])) + sum(rate(portfolio_redis_cpu_system_seconds_total[$__rate_interval]))",
+          "legendFormat": "CPU cores used",
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "max(portfolio_redis_scrape_seconds)",
+          "legendFormat": "INFO duration",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "noValue": "No data"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "CPU cores used"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "short"
+              },
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
     }
   ],
   "refresh": "5s",
@@ -873,5 +1474,5 @@
   "timezone": "browser",
   "title": "Portfolio & PostgreSQL Central Monitoring Hub",
   "uid": "portfolio-central-hub",
-  "version": 2
+  "version": 3
 }
