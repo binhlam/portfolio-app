@@ -44,6 +44,24 @@ class PageView(Base):
     created_at: Mapped[DateTime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class AnalyticsExcludedIP(Base):
+    __tablename__ = "analytics_excluded_ips"
+    ip_address: Mapped[str] = mapped_column(String(50), primary_key=True)
+
+
+class VisitorChatEvent(Base):
+    __tablename__ = "visitor_chat_events"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    created_at: Mapped[DateTime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
+    question: Mapped[str] = mapped_column(Text)
+    answer: Mapped[str] = mapped_column(Text)
+    source: Mapped[str] = mapped_column(String(20))
+    status: Mapped[str] = mapped_column(String(20))
+    ip_address: Mapped[str] = mapped_column(String(50))
+    country: Mapped[str] = mapped_column(String(100))
+    project_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
+
+
 class AboutProfile(Base):
     __tablename__ = "about_profile"
 

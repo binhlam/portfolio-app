@@ -1,3 +1,4 @@
+import { VisitorChatHistory } from "./VisitorChatHistory";
 import { useLiveProject } from "./useLiveProject";
 import { sanitizeArticleHtml } from "../../shared/api/articleHtml";
 import { AdminResourcePage } from './AdminDashboard';
@@ -405,6 +406,7 @@ export function Portfolio() {
             <Route index element={<Navigate to="analytics" replace />} />
             <Route path="projects" element={<AdminProjects onProjectSaved={onProjectSaved} onProjectsReordered={items => items.forEach(onProjectSaved)} />} />
             <Route path="analytics" element={<AnalyticsDashboard />} />
+            <Route path="visitor-chat" element={<VisitorChatHistory />} />
             <Route path="diagrams" element={<AdminResourcePage kind="diagrams" />} />
             <Route path="monitoring" element={<AdminResourcePage kind="monitoring" />} />
             <Route path="profile" element={<ErrorBoundary><AdminProfileEditor /></ErrorBoundary>} />

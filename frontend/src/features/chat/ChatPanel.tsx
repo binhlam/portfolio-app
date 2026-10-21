@@ -14,7 +14,8 @@ const EXAMPLES = [
   'Who is Thai Binh Lam?',
   'What is his tech stack and strengths?',
 ];
-type Exchange = { question: string; response?: ChatResponse; error?: ApiError };
+type QuestionSource = 'typed' | 'suggested';
+type Exchange = { question: string; source: QuestionSource; response?: ChatResponse; error?: ApiError };
 
 function Trace({ events }: { events: TraceEvent[] }) {
   if (events.length === 0) return null;
@@ -31,6 +32,7 @@ export function ChatPanel({ projectId, health, onRefresh, onFilter }: {
   projectId: string | null; health: Health | null; onRefresh: () => void; onFilter?: (tech: string[] | null) => void;
 }) {
   const [question, setQuestion] = useState('');
+  const [source, setSource] = useState<QuestionSource>('typed');
   const [exchanges, setExchanges] = useState<Exchange[]>([]);
   const [loading, setLoading] = useState(false);
   const input = useRef<React.ComponentRef<typeof Input.TextArea>>(null);
@@ -40,20 +42,21 @@ export function ChatPanel({ projectId, health, onRefresh, onFilter }: {
   useEffect(() => () => activeRequest.current?.abort(), []);
   useEffect(() => { end.current?.scrollIntoView({ block: 'nearest' }); }, [loading, exchanges]);
 
-  async function ask(value: string) {
+  async function ask(value: string, origin: QuestionSource = source) {
     const text = value.trim();
     if (!text || loading) return;
     setQuestion('');
+    setSource('typed');
     setLoading(true);
     const controller = new AbortController();
     activeRequest.current = controller;
-    setExchanges(previous => [...previous, { question: text }]);
+    setExchanges(previous => [...previous, { question: text, source: origin }]);
     try {
       const response = await request<ChatResponse>('/chat', {
-        method: 'POST', body: JSON.stringify({ question: text, project_id: projectId || null }),
+        method: 'POST', body: JSON.stringify({ question: text, project_id: projectId || null, source: origin }),
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(85000)]),
       });
-      setExchanges(previous => [...previous.slice(0, -1), { question: text, response }]);
+      setExchanges(previous => [...previous.slice(0, -1), { question: text, source: origin, response }]);
       
       // Execute side effects if present in trace
       const filterEvent = response.trace.find(t => t.step === 'Tool call: filter_projects');
@@ -66,7 +69,7 @@ export function ChatPanel({ projectId, health, onRefresh, onFilter }: {
     } catch (error) {
       if (controller.signal.aborted) return;
       const problem = error instanceof ApiError ? error : new ApiError('The request could not be completed.');
-      setExchanges(previous => [...previous.slice(0, -1), { question: text, error: problem }]);
+      setExchanges(previous => [...previous.slice(0, -1), { question: text, source: origin, error: problem }]);
     } finally {
       if (!controller.signal.aborted) {
         setLoading(false);
@@ -87,7 +90,7 @@ export function ChatPanel({ projectId, health, onRefresh, onFilter }: {
       {exchanges.length === 0 && <div className="chat-welcome">
         <p>Start with a question</p>
         {(projectId ? PROJECT_EXAMPLES : EXAMPLES).map(example => (
-          <button key={example} className="suggested-question" disabled={loading} onClick={() => { setQuestion(example); input.current?.focus(); }}>
+          <button key={example} className="suggested-question" disabled={loading} onClick={() => { setQuestion(example); setSource('suggested'); input.current?.focus(); }}>
             {example}<span aria-hidden="true">↗</span>
           </button>
         ))}
@@ -103,7 +106,7 @@ export function ChatPanel({ projectId, health, onRefresh, onFilter }: {
         </div>}
         {exchange.error && <div className="chat-error">
           <Alert type="warning" title="Couldn't answer this question" description={exchange.error.message} showIcon />
-          <Button size="small" type="text" disabled={loading} onClick={() => ask(exchange.question)}>Try again</Button>
+          <Button size="small" type="text" disabled={loading} onClick={() => ask(exchange.question, exchange.source)}>Try again</Button>
           <Trace events={exchange.error.trace} />
         </div>}
       </div>)}
@@ -114,7 +117,7 @@ export function ChatPanel({ projectId, health, onRefresh, onFilter }: {
       <label className="sr-only" htmlFor="project-question">Your question about this project</label>
       <Input.TextArea id="project-question" ref={input} value={question} maxLength={2000}
         autoSize={{ minRows: 2, maxRows: 5 }} placeholder="Ask about this project…"
-        onChange={event => setQuestion(event.target.value)}
+        onChange={event => { setQuestion(event.target.value); setSource('typed'); }}
         onKeyDown={event => {
           if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
             event.preventDefault(); void ask(question);
@@ -125,6 +128,6 @@ export function ChatPanel({ projectId, health, onRefresh, onFilter }: {
           disabled={!question.trim()} aria-label="Send question" />
       </div>
     </form>
-    <p className="chat-footnote">Ask anything about the portfolio. Earlier questions are not sent as context.</p>
+    <p className="chat-footnote">Earlier questions are not sent as context. Submitted questions, replies, IP and approximate country are saved for private owner review until deleted.</p>
   </section>;
 }

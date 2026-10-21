@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Alert, Button, Card, Select, Skeleton, Statistic } from "antd";
+import { Alert, Card, Select, Skeleton, Statistic } from "antd";
 import {
   LineChart,
   Line,
@@ -194,17 +194,23 @@ export function AdminResourcePage({
 }: {
   kind: "diagrams" | "monitoring";
 }) {
-  const [data, setData] = useState<any>(null);
   const [error, setError] = useState("");
   useEffect(() => {
     let alive = true;
+    setError("");
     fetch("/api/admin/" + kind)
       .then(async (r) => {
         if (!r.ok) throw new Error("Could not load this admin resource");
         return r.json();
       })
       .then((d) => {
-        if (alive) setData(d);
+        if (!alive) return;
+        const destination = kind === "diagrams" ? d.library_url : d.grafana_url;
+        if (typeof destination !== "string" || !destination.trim()) {
+          throw new Error("This admin resource has no configured destination");
+        }
+        // Replace the intermediate route so Back returns to the previous admin page.
+        window.location.replace(destination);
       })
       .catch((e) => {
         if (alive) setError(e.message);
@@ -216,21 +222,7 @@ export function AdminResourcePage({
   return (
     <section>
       <h2>{kind === "diagrams" ? "Diagram Library" : "System Monitoring"}</h2>
-      {error && <Alert type="error" title={error} />}
-      <p>
-        {kind === "diagrams"
-          ? "Open the private diagram library to inspect editable sources. Ask Admin Agent to inspect the catalog or prepare an image upload."
-          : "Open Grafana to inspect system metrics. Admin Agent can inspect the configured monitoring connection."}
-      </p>
-      {data && (
-        <Button
-          href={kind === "diagrams" ? data.library_url : data.grafana_url}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          {kind === "diagrams" ? "Open private library" : "Open Grafana"}
-        </Button>
-      )}
+      {error ? <Alert type="error" title={error} /> : <p role="status">Opening…</p>}
     </section>
   );
 }

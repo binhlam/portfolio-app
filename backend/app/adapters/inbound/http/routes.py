@@ -3,12 +3,13 @@ import uuid
 from dataclasses import asdict
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, File, HTTPException, Request, UploadFile
-from fastapi.responses import Response
+from fastapi import APIRouter, BackgroundTasks, File, HTTPException, Request, UploadFile
+from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from app.adapters.inbound.http.admin_schemas import ProjectCreate
 from app.adapters.inbound.http.admin_session import require_admin_session
+from app.adapters.inbound.http.visitor_chat_routes import capture_chat
 from app.adapters.outbound.content import normalize_project
 from app.adapters.outbound.storage.media_storage import MediaStorageAdapter
 from app.application.use_cases.answer_project_question import AnswerProjectQuestion, ChatFailure
@@ -27,6 +28,7 @@ class ChatRequest(BaseModel):
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)
     ]
     project_id: str | None = Field(None, max_length=100)
+    source: Literal["typed", "suggested"] = "typed"
 
 
 class ProjectSaveRequest(ProjectCreate):
@@ -216,7 +218,10 @@ def create_router(
             ) from exc
 
     @router.post("/chat")
-    async def chat(body: ChatRequest):
+    async def chat(body: ChatRequest, request: Request, background_tasks: BackgroundTasks):
+        def record(answer_text, status):
+            background_tasks.add_task(capture_chat, request, question=body.question, answer=answer_text,
+                                      status=status, source=body.source, project_id=body.project_id)
         if body.project_id:
             try:
                 if public_queries:
@@ -239,7 +244,9 @@ def create_router(
             ) from exc
         try:
             async with asyncio.timeout(80):
-                return asdict(await answer.execute(body.question, body.project_id))
+                result = asdict(await answer.execute(body.question, body.project_id))
+                record(result["answer"], result["status"])
+                return result
         except ChatFailure as exc:
             if exc.code == "timeout":
                 status = 504
@@ -250,23 +257,16 @@ def create_router(
                 status = 503
             else:
                 status = 502
-            raise HTTPException(
-                status,
-                detail={
-                    "code": exc.code,
-                    "message": str(exc),
-                    "request_id": exc.request_id,
-                    "trace": [asdict(event) for event in exc.trace],
-                },
-            ) from exc
-        except TimeoutError as exc:
-            raise HTTPException(
-                504,
-                detail={
-                    "code": "timeout",
-                    "message": "The request took too long. Please try again.",
-                },
-            ) from exc
+            record(str(exc), "error")
+            return JSONResponse(status_code=status, background=background_tasks, content={"detail": {
+                "code": exc.code, "message": str(exc), "request_id": exc.request_id,
+                "trace": [asdict(event) for event in exc.trace],
+            }})
+        except TimeoutError:
+            message = "The request took too long. Please try again."
+            record(message, "error")
+            return JSONResponse(status_code=504, background=background_tasks,
+                                content={"detail": {"code": "timeout", "message": message}})
         finally:
             chat_slots.release()
 

@@ -285,6 +285,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(create_diagram_router(BACKEND_ROOT / "data/diagrams"))
     app.include_router(analytics_router)
+    from app.adapters.inbound.http.visitor_chat_routes import router as visitor_chat_router
+    app.include_router(visitor_chat_router)
     app.include_router(
         create_router(
             get_project,

@@ -90,7 +90,7 @@ async def system(monkeypatch):
     async with sessions() as session, session.begin():
         await session.execute(
             text(
-                "TRUNCATE admin_effects, admin_proposals, admin_conversations, admin_sessions, admin_dashboards, page_views, projects, about_profile, users RESTART IDENTITY"
+                "TRUNCATE visitor_chat_events, analytics_excluded_ips, admin_effects, admin_proposals, admin_conversations, admin_sessions, admin_dashboards, page_views, projects, about_profile, users RESTART IDENTITY"
             )
         )
         session.add_all(

@@ -4,6 +4,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Routes, Route, useLocation } from "react-router-dom";
 import { AdminLayout } from "./AdminLayout";
 import type { Proposal } from "./adminAgentState";
+vi.mock('../../shared/api/client', async importOriginal => ({
+  ...await importOriginal<typeof import('../../shared/api/client')>(),
+  excludeAdminTraffic: vi.fn(async () => {}),
+}));
 const candidate = (revision = 2, title = "First draft"): Proposal => ({
   id: "proposal-1",
   conversation_id: "conversation-123456789",

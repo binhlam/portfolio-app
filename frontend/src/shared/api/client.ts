@@ -58,3 +58,10 @@ export async function trackView(path: string) {
     // Ignore tracking errors
   }
 }
+
+export async function excludeAdminTraffic(): Promise<void> {
+  const response = await fetch('/api/admin/visitor-chat/exclude-current-ip', {
+    method: 'POST', signal: AbortSignal.timeout(5000),
+  });
+  if (!response.ok) throw new Error('Could not exclude this admin connection.');
+}

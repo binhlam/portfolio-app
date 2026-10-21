@@ -1,7 +1,7 @@
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
-import type { CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { useResizableAdminChat, useAdminViewportHeight } from "./ResizableAdminChat";
-import { Button } from "antd";
+import { Alert, Button, Spin } from "antd";
 import {
   ProjectOutlined,
   DashboardOutlined,
@@ -9,15 +9,26 @@ import {
   ApartmentOutlined,
   LineChartOutlined,
   RobotOutlined,
+  MessageOutlined,
 } from "@ant-design/icons";
 import { AdminCopilotPane } from "./AdminCopilotPane";
 import { AdminProjectWizard } from "./AdminProjectWizard";
 import { useAdminAgent } from "./adminAgentState";
+import { excludeAdminTraffic } from "../../shared/api/client";
 import "./admin.css";
 export { AnalyticsDashboard } from "./AdminDashboard";
 
 export function AdminLayout() {
   const agent = useAdminAgent();
+  const [trafficFilter, setTrafficFilter] = useState<'loading' | 'ready' | 'error'>('loading');
+  const registerTraffic = async () => {
+    setTrafficFilter('loading');
+    try {
+      await excludeAdminTraffic();
+      setTrafficFilter('ready');
+    } catch { setTrafficFilter('error'); }
+  };
+  useEffect(() => { void registerTraffic(); }, []);
   const split = useResizableAdminChat('portfolio-admin-chat-width', width => (width >= 1280 ? 220 : 72) + 400);
   const viewportHeight = useAdminViewportHeight();
   const navigate = useNavigate();
@@ -32,6 +43,7 @@ export function AdminLayout() {
   const items = [
     ["/admin/analytics", "Dashboard", <DashboardOutlined />],
     ["/admin/projects", "Project Management", <ProjectOutlined />],
+    ["/admin/visitor-chat", "Visitor Chat", <MessageOutlined />],
     ["/admin/diagrams", "Diagram Library", <ApartmentOutlined />],
     ["/admin/monitoring", "System Monitoring", <LineChartOutlined />],
     ["/admin/profile", "Account Profile", <UserOutlined />],
@@ -62,7 +74,11 @@ export function AdminLayout() {
         </Button>
       </aside>
       <section className="admin-page" aria-label="Administration">
-        <Outlet />
+        {trafficFilter === 'loading' ? <Spin tip="Preparing admin workspace…"><div style={{ minHeight: 100 }} /></Spin> : <>
+          {trafficFilter === 'error' && <Alert type="warning" showIcon title="Your connection could not be excluded from visitor tracking."
+            action={<Button onClick={() => void registerTraffic()}>Retry</Button>} />}
+          <Outlet />
+        </>}
       </section>
       {agent.open && !agent.wizardOpen && (
         <>
