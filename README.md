@@ -24,13 +24,14 @@ Both AI features use the Google Gemini API, with configurable model fallback. Th
 
 ## Architecture
 
-```mermaid
-flowchart LR
-    Browser <-->|HTTP / SSE| Frontend[React + Nginx]
-    Frontend <--> Backend[FastAPI + FastMCP]
-    Backend <--> Gemini[Gemini API]
-    Backend <--> Redis[(Redis)]
-    Backend <--> DB[(PostgreSQL)]
+```text
+Browser
+  │ HTTP / SSE
+React + Nginx
+  │
+FastAPI + FastMCP ── Gemini API
+  ├── Redis cache
+  └── PostgreSQL
 ```
 
 HTTP routes and MCP tools share application use cases through **Clean Architecture / Ports and Adapters**. Cached public queries use Redis first and PostgreSQL on a cache miss. Writes commit to PostgreSQL before cache invalidation; SSE then refreshes an open article. Admin Agent changes require explicit approval.
