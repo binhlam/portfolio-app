@@ -39,7 +39,6 @@ export function DashboardCanvas({
       <div className="admin-dashboard-widgets">
         {dashboard.widgets.map((w) => {
           const raw = stats?.[w.metric];
-          const rows = Array.isArray(raw) ? raw : [];
           const name =
             w.metric === "daily_views"
               ? "date"
@@ -47,6 +46,15 @@ export function DashboardCanvas({
                 ? "country"
                 : "label";
           const value = w.metric === "post_stats" ? "total_views" : "views";
+          const rows = Array.isArray(raw)
+            ? w.metric === "post_stats" || w.metric === "countries"
+              ? [...raw].sort(
+                  (a, b) =>
+                    b[value] - a[value] ||
+                    String(a[name]).localeCompare(String(b[name])),
+                )
+              : raw
+            : [];
           return (
             <Card
               key={w.id}
