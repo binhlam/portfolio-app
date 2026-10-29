@@ -314,7 +314,7 @@ function AdminAvatar() {
 }
 
 export function Portfolio() {
-  const [isChatOpen, setIsChatOpen] = useState(true);
+  const [isChatOpen, setIsChatOpen] = useState(() => window.matchMedia('(min-width: 768px)').matches);
   const [activeChatProjectId, setActiveChatProjectId] = useState<string | null>(null);
   const [projects, setProjects] = useState<Project[]>([]);
   const [health, setHealth] = useState<Health | null>(null);

@@ -33,7 +33,7 @@ for (const viewport of [{ width: 1440, height: 1000 }, { width: 393, height: 852
     test('opens, zooms and closes a linked image without navigation or losing reading position', async ({ page, context }) => {
       await page.goto('/projects/reading-example#backend-ci');
       await expect(page.getByRole('heading', { name: 'Backend CI', exact: true })).toBeVisible();
-      await page.locator('.floating-chat-header button').click();
+      if (viewport.width >= 768) await page.locator('.floating-chat-header button').click();
       const trigger = page.getByRole('button', { name: 'Enlarge image: Database workflow', exact: true });
       await trigger.scrollIntoViewIfNeeded();
       const y = await page.evaluate(() => window.scrollY);
@@ -61,7 +61,7 @@ for (const viewport of [{ width: 1440, height: 1000 }, { width: 393, height: 852
       await context.grantPermissions(['clipboard-read', 'clipboard-write']);
       await page.goto('/projects/reading-example');
       await expect(page.getByRole('heading', { name: post.title, exact: true })).toBeVisible();
-      await page.locator('.floating-chat-header button').click();
+      if (viewport.width >= 768) await page.locator('.floating-chat-header button').click();
       await page.getByRole('button', { name: 'Copy link to Backend CI', exact: true }).click();
       const url = await page.evaluate(() => navigator.clipboard.readText());
       expect(url).toBe('http://127.0.0.1:5178/projects/reading-example#backend-ci');
