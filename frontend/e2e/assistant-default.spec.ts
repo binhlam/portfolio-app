@@ -21,7 +21,8 @@ for (const width of [393, 767, 768, 1440]) {
       if (width < 768) {
         await expect(panel).not.toBeVisible();
         await expect(toggle).toHaveAccessibleName('Open Portfolio Assistant');
-        await expect(toggle.locator('[aria-label="plus"]')).toBeVisible();
+        await expect(toggle).toContainText('AI chat');
+        await expect(toggle.locator('[aria-label="message"]')).toBeVisible();
         await toggle.click();
         await expect(panel).toBeVisible();
       } else {
@@ -40,7 +41,7 @@ for (const width of [393, 767, 768, 1440]) {
       // Changing the viewport must not override a visitor's explicit choice.
       await page.setViewportSize({ width: width < 768 ? 1440 : 393, height: 1024 });
       await expect(panel).toBeVisible();
-      await toggle.click();
+      await panel.getByRole('button', { name: 'Close Portfolio Assistant' }).click();
       await expect(panel).not.toBeVisible();
     });
   });
