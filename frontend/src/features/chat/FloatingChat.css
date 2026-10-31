@@ -15,15 +15,15 @@
   background: #242424;
   border-color: #242424;
   color: white;
+  width: 56px;
   height: 56px;
-  padding: 0 20px;
-  border-radius: 30px;
+  padding: 0;
+  border-radius: 50%;
   flex: none;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 9px;
 }
 .floating-chat-toggle.ant-btn:hover {
   background: #3a3a3a !important;
@@ -31,8 +31,6 @@
   color: white !important;
 }
 .floating-chat-toggle .anticon { font-size: 23px; }
-.floating-chat-label { font-size: 14px; font-weight: 600; }
-.is-open .floating-chat-toggle { width: 56px; padding: 0; }
 .floating-chat-toggle:focus-visible,
 .floating-chat-header .ant-btn:focus-visible { outline: 3px solid #719463; outline-offset: 3px; }
 .floating-chat-container {
