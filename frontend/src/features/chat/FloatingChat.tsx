@@ -54,9 +54,7 @@ export function FloatingChat({ projectId, health, onRefresh, onFilter, isOpen, s
         title={isOpen ? 'Close AI chat' : 'Ask the AI about my work'}
         aria-expanded={isOpen} aria-controls={isOpen ? 'portfolio-assistant' : undefined}
         icon={isOpen ? <CloseOutlined /> : <MessageOutlined />}
-        onClick={() => setIsOpen(!isOpen)}>
-        {!isOpen && <span className="floating-chat-label">AI chat</span>}
-      </Button>
+        onClick={() => setIsOpen(!isOpen)} />
     </div>
   );
 }

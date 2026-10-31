@@ -10,10 +10,10 @@ function Harness() {
 }
 afterEach(() => vi.unstubAllGlobals());
 
-it('identifies the AI chat and restores the launcher after Escape', async () => {
+it('opens the chat from an accessible icon button and restores focus after Escape', async () => {
   render(<Harness />);
   const launcher = screen.getByRole('button', { name: 'Open Portfolio Assistant' });
-  expect(launcher).toHaveTextContent('AI chat');
+  expect(launcher).toHaveTextContent(/^$/);
   fireEvent.click(launcher);
   expect(screen.getByRole('region', { name: 'Portfolio Assistant AI' })).toBeVisible();
   fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Escape' });

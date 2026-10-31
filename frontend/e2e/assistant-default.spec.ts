@@ -21,7 +21,7 @@ for (const width of [393, 767, 768, 1440]) {
       if (width < 768) {
         await expect(panel).not.toBeVisible();
         await expect(toggle).toHaveAccessibleName('Open Portfolio Assistant');
-        await expect(toggle).toContainText('AI chat');
+        await expect(toggle).toHaveText('');
         await expect(toggle.locator('[aria-label="message"]')).toBeVisible();
         await toggle.click();
         await expect(panel).toBeVisible();
