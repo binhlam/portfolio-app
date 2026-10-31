@@ -112,11 +112,12 @@
 .floating-chat-body .chat-footnote { flex: none; margin: 8px 16px 12px; font-size: 11px; line-height: 1.45; }
 @media (max-width: 767px) {
   .floating-chat-wrapper { right: max(12px, env(safe-area-inset-right)); bottom: calc(var(--chat-viewport-bottom) + max(12px, env(safe-area-inset-bottom))); }
+  .floating-chat-wrapper.is-open { bottom: calc(var(--chat-viewport-bottom) + max(8px, env(safe-area-inset-bottom))); }
   .floating-chat-container {
     width: min(460px, calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)));
     max-width: none;
-    height: min(720px, calc(var(--chat-viewport-height) * 0.78));
-    max-height: calc(var(--chat-viewport-height) - 24px - env(safe-area-inset-bottom));
+    /* Cover the site header and navigation, leaving only safe viewport edges. */
+    height: calc(var(--chat-viewport-height) - max(8px, env(safe-area-inset-top)) - max(8px, env(safe-area-inset-bottom)));
     border-radius: 16px;
   }
   /* Close stays in the header, leaving the whole panel in view. */
@@ -124,7 +125,9 @@
   .floating-chat-body .chat-form .ant-input { font-size: 16px; }
 }
 /* Landscape and an open keyboard need space for the input and replies. */
-.floating-chat-wrapper[data-compact='true'] .floating-chat-container { height: calc(var(--chat-viewport-height) - 32px - env(safe-area-inset-bottom)); }
+@media (min-width: 768px) {
+  .floating-chat-wrapper[data-compact='true'] .floating-chat-container { height: calc(var(--chat-viewport-height) - 32px - env(safe-area-inset-bottom)); }
+}
 .floating-chat-wrapper[data-compact='true'].is-open .floating-chat-toggle { display: none; }
 .floating-chat-wrapper[data-compact='true'] .chat-intro,
 .floating-chat-wrapper[data-compact='true'] .composer-footer > span { display: none; }
