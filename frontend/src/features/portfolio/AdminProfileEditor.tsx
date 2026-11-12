@@ -205,7 +205,7 @@ export function AdminProfileEditor() {
                         <Row gutter={16}>
                           <Col xs={24} sm={12}>
                             <Form.Item {...restField} name={[name, 'period']} label="Period" style={{ marginBottom: '12px' }}>
-                              <Input placeholder="e.g. 08/2024 - PRESENT" />
+                              <Input placeholder="e.g. 08/2024 to Present" />
                             </Form.Item>
                           </Col>
                           <Col xs={24} sm={12}>
@@ -249,7 +249,7 @@ export function AdminProfileEditor() {
                         <Row gutter={16}>
                           <Col xs={24} sm={12}>
                             <Form.Item {...restField} name={[name, 'period']} label="Period" style={{ marginBottom: '12px' }}>
-                              <Input placeholder="e.g. 2024 - Present" />
+                              <Input placeholder="e.g. 2024 to Present" />
                             </Form.Item>
                           </Col>
                           <Col xs={24} sm={12}>
