@@ -125,7 +125,7 @@ function ProjectDetail({ onAsk }: { onAsk: () => void }) {
   useEffect(()=>{const refresh=()=>setAttempt(v=>v+1);window.addEventListener('portfolio:projects-updated',refresh);return()=>window.removeEventListener('portfolio:projects-updated',refresh);},[]);
   const stats = useViewStats();
 
-  useEffect(() => { if (project) document.title = `${project.title} — Thai Binh Lam`; }, [project]);
+  useEffect(() => { if (project) document.title = `${project.title} | Thai Binh Lam`; }, [project]);
 
   if (error) return <Alert type="warning" title="This case study couldn't be loaded" description={error}
     action={<Button onClick={() => setAttempt(value => value + 1)}>Retry</Button>} />;
@@ -371,7 +371,7 @@ export function Portfolio() {
   }, [attempt]);
 
   useEffect(() => {
-    document.title = location.pathname === '/about' ? 'About — Thai Binh Lam' : 'Thai Binh Lam — Portfolio';
+    document.title = location.pathname === '/about' ? 'About | Thai Binh Lam' : 'Thai Binh Lam | Portfolio';
     window.scrollTo({ top: 0 });
     import('../../shared/api/client').then(m => m.trackView(location.pathname));
   }, [location.pathname]);
