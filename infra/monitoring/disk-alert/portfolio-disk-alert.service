@@ -1,0 +1,9 @@
+[Unit]
+Description=Email an alert when the portfolio host disk is nearly full
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/portfolio-disk-alert.env
+ExecStart=/usr/local/bin/portfolio-disk-alert

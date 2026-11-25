@@ -1,0 +1,41 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  # 1. Prometheus self-monitoring
+  - job_name: "prometheus"
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  # 2. Infrastructure metrics (CPU, RAM, Disk, Network) for Private Core EC2
+  - job_name: "ec2-nodes"
+    static_configs:
+      - targets: ["node-exporter:9100"]
+        labels:
+          instance_name: "core-server-private (t3.small)"
+
+  # 3. Portfolio FastAPI Backend (HTTP Traffic, Latency, AI Chat Metrics)
+  - job_name: "portfolio-backend"
+    metrics_path: "/metrics"
+    static_configs:
+      - targets: ["portfolio-backend:8000"]
+
+  # 4. Portfolio PostgreSQL Database Metrics
+  - job_name: "portfolio-postgres"
+    static_configs:
+      - targets: ["portfolio-pg-exporter:9187"]
+
+  - job_name: portfolio-private-timing
+    scrape_interval: 5s
+    static_configs:
+      - targets: ['portfolio-proxy-timing:9114']
+
+  - job_name: portfolio-edge-timing
+    scheme: https
+    metrics_path: /internal-observability/metrics
+    tls_config:
+      server_name: portfolio.lbapps.dev
+    scrape_interval: 5s
+    static_configs:
+      - targets: ['10.0.13.100:443']
