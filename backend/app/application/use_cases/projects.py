@@ -36,7 +36,7 @@ class ReorderProjects:
         self.repository = repository
 
     async def execute(self, project_type: str, project_ids: list[str]) -> list[Project]:
-        if project_type not in {"Academic project", "Professional project"}:
+        if project_type not in {"Academic project", "Professional project", "Personal project"}:
             raise InvalidProjectOrder("Unknown project category")
         if len(project_ids) != len(set(project_ids)):
             raise InvalidProjectOrder("Each project must occur exactly once")

@@ -24,14 +24,28 @@ describe('Projects home categories', () => {
     expect(screen.getByRole('region', { name: 'Research' })).toHaveTextContent('1 case study');
   });
 
-  it('places professional work first even when the API returns academic work first', () => {
-    render(view([...projects].reverse()));
+  it('places personal, then professional, then academic work regardless of API order', () => {
+    render(view([...projects, project('platform', 'Personal project'), project('other', 'Research')].reverse()));
     const sections = screen.getAllByRole('region');
     expect(sections.map(section => section.getAttribute('aria-labelledby'))).toEqual([
-      'category-Professional%20project', 'category-Academic%20project',
+      'category-Personal%20project', 'category-Professional%20project', 'category-Academic%20project', 'category-Research',
     ]);
-    expect(within(sections[0]).getByRole('heading', { name: 'work case study' })).toBeInTheDocument();
-    expect(within(sections[0]).queryByRole('heading', { name: 'study case study' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Personal Projects' })).toBeInTheDocument();
+    expect(within(sections[0]).getByRole('heading', { name: 'platform case study' })).toBeInTheDocument();
+    expect(within(sections[1]).getByRole('heading', { name: 'work case study' })).toBeInTheDocument();
+    expect(within(sections[1]).queryByRole('heading', { name: 'study case study' })).not.toBeInTheDocument();
+  });
+
+  it('lists personal projects in their persisted order and filters them', async () => {
+    const user = userEvent.setup();
+    const later = { ...project('later', 'Personal project'), display_order: 1 };
+    const earlier = { ...project('earlier', 'Personal project'), display_order: 0 };
+    render(view([later, ...projects, earlier]));
+    const personal = () => screen.getByRole('region', { name: 'Personal Projects' });
+    expect(within(personal()).getAllByRole('heading').filter(el => el.textContent?.endsWith('case study')).map(el => el.textContent))
+      .toEqual(['earlier case study', 'later case study']);
+    await user.click(screen.getByText('Personal project', { selector: '.project-filters span' }));
+    expect(screen.getAllByRole('region')).toEqual([personal()]);
   });
 
   it('renders the persisted category order, including after a reorder update', () => {

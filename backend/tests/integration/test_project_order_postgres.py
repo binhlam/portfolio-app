@@ -67,3 +67,33 @@ async def test_order_is_atomic_and_content_edits_preserve_it():
                 await transaction.rollback()
     finally:
         await engine.dispose()
+
+
+async def test_personal_project_can_be_saved_and_reordered():
+    engine = create_async_engine(Settings().database_url.get_secret_value())
+    try:
+        async with engine.connect() as conn:
+            transaction = await conn.begin()
+            try:
+                repo = PostgresProjectRepository(
+                    async_sessionmaker(
+                        conn, expire_on_commit=False, join_transaction_mode="create_savepoint"
+                    )
+                )
+                before = await repo.list(status=None, include_archived=True)
+                moved = before[:2]
+                assert len(moved) == 2
+                for project in moved:
+                    await repo.save(replace(project, project_type="Personal project"))
+                after = await repo.list(status=None, include_archived=True)
+                assert {p.id for p in after} == {p.id for p in before}
+                personal = [p for p in after if p.project_type == "Personal project"]
+                assert [p.id for p in personal] == [p.id for p in moved]
+                ids = [p.id for p in reversed(personal)]
+                ordered = await repo.reorder("Personal project", ids)
+                assert [p.id for p in ordered] == ids
+                assert [p.display_order for p in ordered] == [0, 1]
+            finally:
+                await transaction.rollback()
+    finally:
+        await engine.dispose()

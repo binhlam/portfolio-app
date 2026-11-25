@@ -88,6 +88,19 @@ async def test_legacy_save_defaults_archive_to_false(client, project):
     assert response.json()["archive"] is False
 
 
+async def test_save_accepts_personal_project_and_rejects_unknown_type(client, project):
+    authorize_test_app(client.test_app, client)
+    payload = project.to_dict()
+    payload["project_type"] = "Personal project"
+    response = await client.put(f"/api/projects/{project.id}", json=payload)
+    assert response.status_code == 200
+    assert response.json()["project_type"] == "Personal project"
+    assert (await client.get("/api/projects")).json()[0]["project_type"] == "Personal project"
+    for invalid in ["Open Source contribution", "Research", ""]:
+        payload = {**response.json(), "project_type": invalid}
+        assert (await client.put(f"/api/projects/{project.id}", json=payload)).status_code == 422
+
+
 async def test_admin_monitoring_and_s3_media_switch(repository, project):
     from app.adapters.outbound.storage.media_storage import MediaStorageAdapter
 

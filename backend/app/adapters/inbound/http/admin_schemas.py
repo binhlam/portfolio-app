@@ -13,7 +13,7 @@ from pydantic import (
 )
 
 Slug = Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9-]{0,99}$")]
-Category = Literal["Academic project", "Professional project"]
+Category = Literal["Academic project", "Professional project", "Personal project"]
 Status = Literal["draft", "published"]
 
 
