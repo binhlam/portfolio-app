@@ -276,6 +276,46 @@ async def test_refine_twice_then_approve_exact_revision_and_idempotent_replay(sy
     assert (await decide(client, final, False)).status_code == 409
 
 
+async def test_body_edit_tool_changes_only_the_matched_passage_and_syncs_sections(system):
+    client, app, *_ = system
+    original = await app.state.admin_store.read("project", "alpha")
+    p = (
+        await prepare(
+            system,
+            [
+                call(
+                    "edit_project_body",
+                    project_id="alpha",
+                    edits=[
+                        {"action": "replace", "find": "Original article", "html": "Revised article"},
+                        {"action": "insert_after", "find": "</p>", "html": "<h2>Agent loop</h2><p>Bounded rounds.</p>"},
+                    ],
+                )
+            ],
+        )
+    )["proposal"]
+    assert await app.state.admin_store.read("project", "alpha") == original
+    assert (await decide(client, p)).status_code == 200
+    saved = await app.state.admin_store.read("project", "alpha")
+    assert saved["body_html"] == "<h2>Original</h2><p>Revised article</p><h2>Agent loop</h2><p>Bounded rounds.</p>"
+    assert [s["heading"] for s in saved["sections"]] == ["Original", "Agent loop"]
+    assert saved["title"] == original["title"] and saved["summary"] == original["summary"]
+
+
+async def test_body_edit_with_unmatched_text_prepares_nothing(system):
+    client, app, model, *_ = system
+    original = await app.state.admin_store.read("project", "alpha")
+    # The unmatched edit is returned to the model as an error result; nothing is staged.
+    model.turns = [[call("edit_project_body", project_id="alpha", edits=[{"action": "replace", "find": "Not in body", "html": "x"}])]]
+    result = await client.post(
+        "/api/admin/agent/chat", json={"command": "edit", "conversation_id": str(uuid4())}
+    )
+    assert result.status_code == 200, result.text
+    assert result.json()["proposal"]["operations"] == []
+    assert result.json()["steps"][0]["status"] == "failed"
+    assert await app.state.admin_store.read("project", "alpha") == original
+
+
 async def test_reject_changes_no_live_data_and_never_executes(system):
     client, app, *_ = system
     before = await app.state.admin_store.read("project")

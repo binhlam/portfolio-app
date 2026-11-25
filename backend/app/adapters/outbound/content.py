@@ -125,6 +125,28 @@ class ArticleText(HTMLParser):
         self.buffer.append(data)
 
 
+def apply_body_edits(body_html: str, edits: list[dict]) -> str:
+    """Apply exact-match edits in order. Each `find` must occur exactly once in the current body,
+    so an ambiguous or stale edit fails instead of changing the wrong passage."""
+    result = body_html or ""
+    for number, edit in enumerate(edits, start=1):
+        find = edit["find"]
+        count = result.count(find)
+        if count != 1:
+            reason = "was not found" if count == 0 else f"matches {count} places; include more surrounding text"
+            raise ValueError(f"Edit {number}: the find text {reason}. Copy it exactly from get_project body_html.")
+        html = edit.get("html", "")
+        replacement = {
+            "replace": html,
+            "insert_before": html + find,
+            "insert_after": find + html,
+            "delete": "",
+        }[edit["action"]]
+        start = result.index(find)
+        result = result[:start] + replacement + result[start + len(find):]
+    return result
+
+
 def normalize_project(candidate: dict, changes: dict) -> dict:
     result = dict(candidate)
     if "body_html" in changes:

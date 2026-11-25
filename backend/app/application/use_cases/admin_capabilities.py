@@ -3,8 +3,8 @@
 ADMIN_CAPABILITIES = {
     "projects": {
         "read": ["search/filter all posts, drafts and archived posts", "read complete candidate or live article"],
-        "prepare": ["create draft from supplied text/PDF/Word, including embedded images", "edit every ProjectPatch field", "publish/unpublish", "archive/restore", "change category", "reorder within category", "set/remove thumbnail", "attach existing diagram or new image"],
-        "tools": ["search_admin_resources", "get_project", "create_project", "update_project", "prepare_project_thumbnail", "reorder_projects", "use_diagram_in_project"],
+        "prepare": ["create draft from supplied text/PDF/Word, including embedded images", "edit every ProjectPatch field", "targeted exact-match article body edits", "publish/unpublish", "archive/restore", "change category", "reorder within category", "set/remove thumbnail", "attach existing diagram or new image"],
+        "tools": ["search_admin_resources", "get_project", "create_project", "update_project", "edit_project_body", "prepare_project_thumbnail", "reorder_projects", "use_diagram_in_project"],
         "unsupported": ["permanent post deletion", "rename existing project ID"],
     },
     "profile": {
