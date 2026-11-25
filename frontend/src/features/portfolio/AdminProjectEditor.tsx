@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
-import { Button, Input, Upload, Form, message, Card, Space, Select, Modal, Divider, Switch } from 'antd';
+import { Alert, Button, Input, Upload, Form, message, Card, Space, Select, Modal, Divider, Switch } from 'antd';
 import { UploadOutlined } from '@ant-design/icons';
 import type { Project } from '../../shared/api/client';
 import { useParams, useNavigate } from 'react-router-dom';
@@ -9,6 +9,11 @@ import 'react-quill-new/dist/quill.snow.css';
 const ReactQuill = _ReactQuill as unknown as any; // hack for vite CJS interop if needed
 const QuillComponent = ReactQuill.default ? ReactQuill.default : ReactQuill;
 
+// Quill 2.0.3 getSemanticHTML() writes every space as &nbsp;; store ordinary spaces instead.
+const toStoredHtml = (html: string) => html.replaceAll('&nbsp;', ' ');
+// Quill has no table module here, so loading a table into it flattens the table.
+const containsTable = (html: string) => /<table[\s>]/i.test(html);
+
 export function AdminProjectEditor({ onProjectSaved }: { onProjectSaved?: (project: Project) => void }) {
   const { id } = useParams();
   const isNew = !id || id === 'new';
@@ -16,7 +21,12 @@ export function AdminProjectEditor({ onProjectSaved }: { onProjectSaved?: (proje
   const quillRef = useRef<any>(null);
   const [form] = Form.useForm();
   
-  const [bodyHtml, setBodyHtml] = useState('');
+  // editorHtml is what Quill shows. storedBodyHtml is body_html exactly as loaded; it is sent
+  // back unchanged unless the user really edits the body (editedBodyHtml !== null).
+  const [editorHtml, setEditorHtml] = useState('');
+  const [storedBodyHtml, setStoredBodyHtml] = useState('');
+  const [editedBodyHtml, setEditedBodyHtml] = useState<string | null>(null);
+  const bodyLocked = containsTable(storedBodyHtml);
   const [articleData, setArticleData] = useState<{revision:number;contributions:string[];sections:Project["sections"];evidence:Project["evidence"];limitations:string[]}>({ revision:0,contributions: [], sections: [], evidence: [], limitations: [] });
   const [refresh,setRefresh]=useState(0);
   useEffect(()=>{const handler=()=>setRefresh(v=>v+1);window.addEventListener('portfolio:projects-updated',handler);return()=>window.removeEventListener('portfolio:projects-updated',handler);},[]);
@@ -53,7 +63,9 @@ export function AdminProjectEditor({ onProjectSaved }: { onProjectSaved?: (proje
           }
           
           setArticleData({ revision: data.revision, contributions: data.contributions || [], sections: data.sections || [], evidence: data.evidence || [], limitations: data.limitations || [] });
-          setBodyHtml(html);
+          setStoredBodyHtml(data.body_html || '');
+          setEditedBodyHtml(null);
+          setEditorHtml(html);
           setThumbnailUrl(data.thumbnail || '');
         });
     }
@@ -82,7 +94,7 @@ export function AdminProjectEditor({ onProjectSaved }: { onProjectSaved?: (proje
         const editor = quillRef.current?.getEditor();
         if (editor) {
           const range = editor.getSelection();
-          editor.insertEmbed(range ? range.index : 0, 'image', data.url);
+          editor.insertEmbed(range ? range.index : 0, 'image', data.url, 'user');
         }
       } catch (err) {
         message.error('Image upload failed');
@@ -115,7 +127,7 @@ export function AdminProjectEditor({ onProjectSaved }: { onProjectSaved?: (proje
           embedUrl = `https://drive.google.com/file/d/${match[1]}/preview`;
         }
       }
-      editor.insertEmbed(videoSelection ? videoSelection.index : 0, 'video', embedUrl);
+      editor.insertEmbed(videoSelection ? videoSelection.index : 0, 'video', embedUrl, 'user');
     }
     setIsVideoModalOpen(false);
     setVideoUrl('');
@@ -144,7 +156,7 @@ export function AdminProjectEditor({ onProjectSaved }: { onProjectSaved?: (proje
         
         const editor = quillRef.current?.getEditor();
         if (editor) {
-          editor.clipboard.dangerouslyPasteHTML(videoSelection ? videoSelection.index : 0, `<br/><video controls src="${data.url}" style="max-width: 100%; border-radius: 8px;"></video><br/>`);
+          editor.clipboard.dangerouslyPasteHTML(videoSelection ? videoSelection.index : 0, `<br/><video controls src="${data.url}" style="max-width: 100%; border-radius: 8px;"></video><br/>`, 'user');
         }
       } catch (err) {
         message.error('Video upload failed');
@@ -168,6 +180,14 @@ export function AdminProjectEditor({ onProjectSaved }: { onProjectSaved?: (proje
     }
   }), []);
 
+  const onBodyChange = (html: string, _delta: unknown, source: string) => {
+    setEditorHtml(html);
+    // Quill also fires on load and on programmatic updates (source 'api'); only a user edit
+    // makes the body dirty. Once dirty, later changes are tracked too.
+    if (bodyLocked) return;
+    setEditedBodyHtml(prev => (source === 'user' || prev !== null ? toStoredHtml(html) : prev));
+  };
+
   const onFinish = async (values: any) => {
     const payload = {
       ...values,
@@ -176,7 +196,8 @@ export function AdminProjectEditor({ onProjectSaved }: { onProjectSaved?: (proje
       thumbnail: thumbnailUrl,
       ...articleData,
       archive: values.archive ?? false,
-      body_html: bodyHtml
+      // Always send body_html: when it is missing, the backend rebuilds the body from sections.
+      body_html: bodyLocked || editedBodyHtml === null ? storedBodyHtml : editedBodyHtml
     };
 
     try {
@@ -266,12 +287,22 @@ export function AdminProjectEditor({ onProjectSaved }: { onProjectSaved?: (proje
         </Form.Item>
 
         <Form.Item label="Body Content">
+          {bodyLocked && (
+            <Alert
+              type="warning"
+              showIcon
+              style={{ marginBottom: 12 }}
+              message="Body editing is disabled for this post"
+              description="The body contains an HTML table, which this editor cannot preserve. Saving keeps the stored body unchanged; the preview below may not show the tables correctly."
+            />
+          )}
           <div style={{ background: '#fff' }}>
             <QuillComponent 
               ref={quillRef}
               theme="snow" 
-              value={bodyHtml} 
-              onChange={setBodyHtml}
+              value={editorHtml} 
+              onChange={onBodyChange}
+              readOnly={bodyLocked}
               modules={modules}
               style={{ height: '600px', marginBottom: '60px' }}
             />
