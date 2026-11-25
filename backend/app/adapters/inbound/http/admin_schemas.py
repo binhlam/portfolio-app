@@ -54,6 +54,21 @@ class ProjectPatch(StrictModel):
         return self
 
 
+class BodyEdit(BaseModel):
+    """One exact-match edit to a stored article body. Whitespace is significant, so it is not stripped."""
+
+    model_config = ConfigDict(extra="forbid")
+    action: Literal["replace", "insert_before", "insert_after", "delete"]
+    find: str = Field(min_length=1, max_length=20000)
+    html: str = Field(default="", max_length=100000)
+
+    @model_validator(mode="after")
+    def require_html_for_insertions(self):
+        if self.action != "delete" and not self.html:
+            raise ValueError("replace and insert actions need html; use delete to remove text.")
+        return self
+
+
 class ProjectCreate(StrictModel):
     id: Slug
     title: str = Field(min_length=1, max_length=250)

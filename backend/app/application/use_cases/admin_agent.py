@@ -22,7 +22,7 @@ DELEGATE_TOOL = "delegate_task"
 SUBAGENT_TOOLS = {
     "researcher": READ_TOOLS - {"navigate_admin_page"},
     "content_editor": (READ_TOOLS - {"navigate_admin_page"}) | {
-        "create_project", "update_project", "use_diagram_in_project", "prepare_project_thumbnail",
+        "create_project", "update_project", "edit_project_body", "use_diagram_in_project", "prepare_project_thumbnail",
     },
 }
 DELEGATE_DEFINITION = {

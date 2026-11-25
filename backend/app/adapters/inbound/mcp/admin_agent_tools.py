@@ -6,6 +6,7 @@ from uuid import uuid4
 from fastmcp import FastMCP
 
 from app.adapters.inbound.http.admin_schemas import (
+    BodyEdit,
     Category,
     DashboardInput,
     ProfilePatch,
@@ -13,7 +14,7 @@ from app.adapters.inbound.http.admin_schemas import (
     ProjectPatch,
     Slug,
 )
-from app.adapters.outbound.content import normalize_project, safe_url
+from app.adapters.outbound.content import apply_body_edits, normalize_project, safe_url
 from app.application.use_cases.admin_capabilities import ADMIN_CAPABILITIES
 from app.application.use_cases.admin_workspace import NAVIGATION, PreparationWorkspace
 
@@ -256,6 +257,18 @@ def create_admin_agent_tools(
             raise ValueError("Project not found")
         patch = changes.model_dump(exclude_unset=True)
         candidate = normalize_article({**current, **patch}, patch, include_images=bool({"body_html", "sections"} & patch.keys()))
+        return await workspace.stage("project", project_id, candidate)
+
+    @server.tool()
+    async def edit_project_body(project_id: Slug, edits: list[BodyEdit]) -> dict:
+        """Change part of an existing article body without resending the whole body. Prefer this over update_project body_html for long articles. Read get_project first and copy each `find` exactly from its body_html (including tags); each must match exactly once. Actions: replace, insert_before, insert_after, delete. Edits apply in order. Sections stay synchronized."""
+        if not 1 <= len(edits) <= 20:
+            raise ValueError("Provide between 1 and 20 edits.")
+        current = await workspace.read("project", project_id)
+        if current is None:
+            raise ValueError("Project not found")
+        body_html = apply_body_edits(current.get("body_html") or "", [e.model_dump() for e in edits])
+        candidate = normalize_article(current, {"body_html": body_html}, include_images=True)
         return await workspace.stage("project", project_id, candidate)
 
     @server.tool()
