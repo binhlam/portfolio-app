@@ -7,7 +7,7 @@ from fastapi import APIRouter, BackgroundTasks, File, HTTPException, Request, Up
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-from app.adapters.inbound.http.admin_schemas import ProjectCreate
+from app.adapters.inbound.http.admin_schemas import Category, ProjectCreate
 from app.adapters.inbound.http.admin_session import require_admin_session
 from app.adapters.inbound.http.visitor_chat_routes import capture_chat
 from app.adapters.outbound.content import normalize_project
@@ -39,7 +39,7 @@ class ProjectSaveRequest(ProjectCreate):
 
 class ProjectOrderRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    project_type: Literal["Academic project", "Professional project"]
+    project_type: Category
     project_ids: list[Annotated[str, StringConstraints(min_length=1, max_length=100)]] = Field(
         max_length=1000
     )

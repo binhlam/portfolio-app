@@ -19,7 +19,11 @@ from tests.admin_helpers import MemorySessions
 async def test_reorder_rejects_duplicate_or_unknown_category_before_repository():
     repository = AsyncMock()
     use_case = ReorderProjects(repository)
-    for category, ids in [("Academic project", ["a", "a"]), ("Work", ["a"])]:
+    for category, ids in [
+        ("Academic project", ["a", "a"]),
+        ("Work", ["a"]),
+        ("Open Source contribution", ["a"]),
+    ]:
         with pytest.raises(InvalidProjectOrder):
             await use_case.execute(category, ids)
     repository.reorder.assert_not_awaited()
@@ -30,6 +34,13 @@ async def test_reorder_passes_complete_order_to_repository(project):
     repository.reorder.return_value = [replace(project, display_order=0)]
     assert await ReorderProjects(repository).execute("Academic project", [project.id]) == [project]
     repository.reorder.assert_awaited_once_with("Academic project", [project.id])
+
+
+async def test_reorder_accepts_personal_project(project):
+    repository = AsyncMock()
+    repository.reorder.return_value = [project]
+    assert await ReorderProjects(repository).execute("Personal project", [project.id]) == [project]
+    repository.reorder.assert_awaited_once_with("Personal project", [project.id])
 
 
 async def test_order_route_requires_real_admin_session(repository, monkeypatch):
@@ -66,5 +77,11 @@ async def test_order_route_requires_real_admin_session(repository, monkeypatch):
         reorder.execute.assert_awaited_once_with(body["project_type"], body["project_ids"])
         reorder.execute.side_effect = InvalidProjectOrder("Reload the list")
         assert (await client.post("/api/projects/order", json=body)).status_code == 409
+        reorder.execute.side_effect = None
+        personal = {"project_type": "Personal project", "project_ids": [repository.project.id]}
+        assert (await client.post("/api/projects/order", json=personal)).status_code == 200
+        reorder.execute.assert_awaited_with("Personal project", personal["project_ids"])
+        invalid = {"project_type": "Open Source contribution", "project_ids": [repository.project.id]}
+        assert (await client.post("/api/projects/order", json=invalid)).status_code == 422
         role.return_value = False
         assert (await client.post("/api/projects/order", json=body)).status_code == 403

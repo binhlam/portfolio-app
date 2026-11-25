@@ -11,7 +11,7 @@ import { ProjectCard } from './ProjectCard';
 import { ArticleReader } from './ArticleReader';
 import { request, type Health, type Project } from '../../shared/api/client';
 import { AdminProjects } from './AdminProjects';
-import { orderedProjects } from '../../shared/api/projectOrder';
+import { orderedProjects, projectCategories, categoryHeading } from '../../shared/api/projectOrder';
 import { AdminProjectEditor } from './AdminProjectEditor';
 import { AdminProfileEditor } from './AdminProfileEditor';
 import { ErrorBoundary } from '../../ErrorBoundary';
@@ -57,10 +57,9 @@ export function Home({ projects }: { projects: Project[] }) {
   const projectTypes = Array.from(
     new Set(visibleProjects.map(p => p.project_type || 'Academic project'))
   ).sort((a, b) => {
-    const priority = ['Professional project', 'Academic project'];
     const rank = (type: string) => {
-      const index = priority.indexOf(type);
-      return index === -1 ? priority.length : index;
+      const index = projectCategories.indexOf(type);
+      return index === -1 ? projectCategories.length : index;
     };
     return rank(a) - rank(b) || a.localeCompare(b);
   });
@@ -98,7 +97,7 @@ export function Home({ projects }: { projects: Project[] }) {
     {projectTypes.map(type => {
       const categoryProjects = orderedProjects(filteredProjects.filter(project => (project.project_type || 'Academic project') === type));
       if (categoryProjects.length === 0) return null;
-      const heading = type === 'Academic project' ? 'Academic Projects' : type === 'Professional project' ? 'Professional Projects' : type;
+      const heading = categoryHeading(type);
       const headingId = `category-${encodeURIComponent(type)}`;
       return <section key={type} className="project-category-section" aria-labelledby={headingId}>
         <div className="section-rule">

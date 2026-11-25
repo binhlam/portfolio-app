@@ -240,8 +240,7 @@ export function AdminProjectEditor({ onProjectSaved }: { onProjectSaved?: (proje
               options={[
                 { value: 'Academic project', label: 'Academic project' }, 
                 { value: 'Professional project', label: 'Professional project' },
-                { value: 'Personal project', label: 'Personal project' },
-                { value: 'Open Source contribution', label: 'Open Source contribution' }
+                { value: 'Personal project', label: 'Personal project' }
               ]} 
               placeholder="Select project type" 
             />

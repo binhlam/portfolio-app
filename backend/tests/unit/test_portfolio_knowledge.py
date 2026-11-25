@@ -56,11 +56,13 @@ async def test_current_body_and_tables_are_available_not_just_stale_metadata(pro
 async def test_skill_inventory_separates_scope_and_does_not_invent_proficiency(project):
     academic = replace(project, id="academic", project_type="Academic project", technologies=("Python", "AWS"))
     professional = replace(project, id="professional", project_type="Professional project", technologies=("Python",))
-    use_case, _ = knowledge([academic, professional])
+    personal = replace(project, id="personal", project_type="Personal project", technologies=("Python",))
+    use_case, _ = knowledge([academic, professional, personal])
     skills = (await use_case.skills())["project_skills"]
     python = next(s for s in skills if s["skill"] == "Python")
     assert [p["id"] for p in python["professional_projects"]] == ["professional"]
     assert [p["id"] for p in python["academic_projects"]] == ["academic"]
+    assert [p["id"] for p in python["personal_projects"]] == ["personal"]
     assert not any("proficiency" in s for s in skills)
     missing = await use_case.skill_evidence("Kubernetes")
     assert missing["documented_in_projects"] is False

@@ -1,5 +1,14 @@
 import type { Project } from './client';
 
+// Section order on the public Projects page and in the admin list.
+export const projectCategories = ['Personal project', 'Professional project', 'Academic project'];
+const categoryHeadings: Record<string, string> = {
+  'Personal project': 'Personal Projects',
+  'Professional project': 'Professional Projects',
+  'Academic project': 'Academic Projects',
+};
+export const categoryHeading = (type: string) => categoryHeadings[type] ?? type;
+
 export function orderedProjects(projects: Project[]): Project[] {
   return [...projects].sort((a, b) => (a.display_order ?? 0) - (b.display_order ?? 0));
 }

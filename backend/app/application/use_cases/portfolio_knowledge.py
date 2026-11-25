@@ -260,8 +260,9 @@ class PortfolioKnowledge:
             for tag in p.technologies:
                 key = tag.casefold()
                 row = catalog.setdefault(key, {"skill": tag, "basis": "project technology tag; inspect contribution and article before claiming depth",
-                                               "professional_projects": [], "academic_projects": []})
-                row["professional_projects" if p.project_type == "Professional project" else "academic_projects"].append(source(p))
+                                               "professional_projects": [], "academic_projects": [], "personal_projects": []})
+                bucket = {"Professional project": "professional_projects", "Personal project": "personal_projects"}.get(p.project_type, "academic_projects")
+                row[bucket].append(source(p))
         profile = await self.get_profile.execute() if self.get_profile else None
         return {"project_skills": list(catalog.values()),
                 "profile_declared_skills": list(profile.tech_stack) if profile else [],

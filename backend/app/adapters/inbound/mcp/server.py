@@ -19,7 +19,7 @@ ProjectID = Annotated[str, Field(min_length=1, max_length=100)]
 
 
 def create_mcp_server(get_project: GetProject, list_projects: ListProjects | None = None, get_profile: GetProfile | None = None, cache=None) -> FastMCP:
-    server = FastMCP("Portfolio", instructions="Read current public portfolio evidence. Exclude archived and unpublished records. Distinguish professional, academic and profile-declared experience.")
+    server = FastMCP("Portfolio", instructions="Read current public portfolio evidence. Exclude archived and unpublished records. Distinguish professional, academic, personal and profile-declared experience.")
     knowledge = PortfolioKnowledge(get_project, list_projects, get_profile) if list_projects else None
 
     def cached(fn):
@@ -72,7 +72,7 @@ def create_mcp_server(get_project: GetProject, list_projects: ListProjects | Non
         @server.tool(annotations=READ_ONLY)
         @cached
         async def get_engineering_background() -> dict:
-            """Read Binh's software-engineering background, current profile/education, professional and academic project evidence, skill inventory, challenges, solutions and outcomes. Use for recruiter overviews, strengths, experience comparisons or role-fit questions. Do not infer missing job requirements or assign proficiency ratings."""
+            """Read Binh's software-engineering background, current profile/education, professional, academic and personal project evidence, skill inventory, challenges, solutions and outcomes. Use for recruiter overviews, strengths, experience comparisons or role-fit questions. Do not infer missing job requirements or assign proficiency ratings."""
             return await knowledge.background()
 
         @server.tool(annotations=READ_ONLY)
@@ -96,7 +96,7 @@ def create_mcp_server(get_project: GetProject, list_projects: ListProjects | Non
         @server.tool(annotations=READ_ONLY)
         @cached
         async def get_technical_skills() -> dict:
-            """List current project technology tags with linked professional/academic evidence, separately from skills declared in the public profile. This inventory does not rate current proficiency or prove deployment from a tag."""
+            """List current project technology tags with linked professional/academic/personal evidence, separately from skills declared in the public profile. This inventory does not rate current proficiency or prove deployment from a tag."""
             return await knowledge.skills()
 
     if get_profile:

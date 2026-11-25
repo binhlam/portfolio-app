@@ -3,13 +3,12 @@ import { Table, Button, Space, Tag, message, Switch } from 'antd';
 import { ArrowUpOutlined, ArrowDownOutlined, HolderOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import type { Project } from '../../shared/api/client';
-import { orderedProjects, moveVisibleProject } from '../../shared/api/projectOrder';
+import { orderedProjects, moveVisibleProject, projectCategories as categories, categoryHeading } from '../../shared/api/projectOrder';
 
 type Props = {
   onProjectSaved?: (project: Project) => void;
   onProjectsReordered?: (projects: Project[]) => void;
 };
-const categories = ['Academic project', 'Professional project'];
 const categoryOf = (project: Project) => project.project_type || 'Academic project';
 
 export function AdminProjects({ onProjectSaved, onProjectsReordered }: Props) {
@@ -165,7 +164,7 @@ export function AdminProjects({ onProjectSaved, onProjectsReordered }: Props) {
         const items = orderedProjects(projects.filter(item => categoryOf(item) === type && (showArchived || !item.archive)));
         const canOrder = categories.includes(type);
         return <section key={type} aria-label={`${type} management`} style={{ marginBottom: 36 }}>
-          <h3>{type === 'Academic project' ? 'Academic Projects' : type === 'Professional project' ? 'Professional Projects' : type} <span style={{ fontSize: 13, fontWeight: 400, color: '#777' }}>({items.length})</span></h3>
+          <h3>{categoryHeading(type)} <span style={{ fontSize: 13, fontWeight: 400, color: '#777' }}>({items.length})</span></h3>
           <Table<Project> loading={loading} dataSource={items} rowKey="id" pagination={false} className="admin-projects-table" scroll={{ x: 920 }}
             columns={[
               { title: 'Order', key: 'order', onCell: () => ({ 'data-label': 'Order' } as React.HTMLAttributes<HTMLElement>), width: 142, render: (_, record, index) => <Space size={4} onClick={event => event.stopPropagation()}>

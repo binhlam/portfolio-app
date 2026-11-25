@@ -54,3 +54,15 @@ it('supports handle dragging by pointer and cancels release outside the table', 
  expect(order()).toEqual(['project-row-Academic two','project-row-Academic one']);
  expect(navigate).not.toHaveBeenCalled();
 });
+it('shows personal projects first in their own orderable section', async () => {
+ (fetch as ReturnType<typeof vi.fn>).mockReset().mockResolvedValueOnce({ok:true,json:async()=>[...all,p('Personal one','Personal project'),p('Personal two','Personal project',1)]});
+ render(<AdminProjects/>); await screen.findByText('Personal one');
+ expect(screen.getAllByRole('region').map(el=>el.getAttribute('aria-label'))).toEqual(['Personal project management','Professional project management','Academic project management']);
+ expect(within(screen.getByRole('region',{name:'Personal project management'})).getByRole('heading',{name:/Personal Projects/})).toBeInTheDocument();
+ expect(order('Personal project')).toEqual(['project-row-Personal one','project-row-Personal two']);
+ expect(order()).toEqual(['project-row-Academic one','project-row-Academic two']);
+ (fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ok:true,json:async()=>[p('Personal two','Personal project'),p('Personal one','Personal project',1)]});
+ await userEvent.click(screen.getByRole('button',{name:'Move Personal two up'}));
+ await waitFor(()=>expect(order('Personal project')).toEqual(['project-row-Personal two','project-row-Personal one']));
+ expect(JSON.parse((fetch as ReturnType<typeof vi.fn>).mock.calls[1][1].body)).toEqual({project_type:'Personal project',project_ids:['Personal two','Personal one']});
+});
