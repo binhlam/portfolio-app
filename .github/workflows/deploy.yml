@@ -111,6 +111,10 @@ jobs:
         # Skip tests requiring live API keys unless configured
         run: pytest -m "not live"
 
+      - name: Test host disk alert script
+        working-directory: .
+        run: bash infra/monitoring/disk-alert/test_disk_alert.sh
+
 
   terraform-ci:
     name: terraform-ci
@@ -207,6 +211,9 @@ jobs:
             docker compose -f docker-compose.prod.yml run --rm -T backend alembic upgrade head < /dev/null
             docker compose -f docker-compose.prod.yml up -d < /dev/null
             docker image prune -f < /dev/null
+            # Each deploy builds images; drop build cache older than 3 days so it cannot fill the disk.
+            docker builder prune -f --filter until=72h < /dev/null
+            sudo infra/monitoring/disk-alert/install.sh < /dev/null || echo "Disk alert install skipped; check sudo on the host."
 
             echo "Publishing deployment notification to AWS SNS..."
             aws sns publish \
