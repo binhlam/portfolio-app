@@ -1,7 +1,7 @@
 """Real PostgreSQL + real FastMCP transport; only the language model/AWS are fixtures.
 
 Requires a disposable, migrated PORTFOLIO_TEST_DATABASE_URL ending in _test.
-Never reads Settings' default database or the user's Gemini key.
+Never reads Settings' default database or the user's model API key.
 """
 
 import asyncio
@@ -58,6 +58,21 @@ class ScriptedModel:
         if isinstance(turn, Exception):
             raise turn
         return AdminAgentModelTurn("", tuple(turn), "")
+
+
+def live_key(settings):
+    key = settings.anthropic_api_key if settings.ai_provider == "anthropic" else settings.gemini_api_key
+    return key.get_secret_value()
+
+
+def live_admin_model(settings):
+    if settings.ai_provider == "anthropic":
+        from app.adapters.outbound.ai.claude import ClaudeAdminAgentModel, ClaudeClient
+
+        return ClaudeAdminAgentModel(ClaudeClient(live_key(settings), settings.anthropic_model, 120))
+    from app.adapters.outbound.ai.admin_agent_gemini import AdminAgentGeminiAdapter
+
+    return AdminAgentGeminiAdapter(live_key(settings), settings.gemini_model_list, 60)
 
 
 def project_values(id="alpha", archive=False, order=0):
@@ -139,6 +154,7 @@ async def system(monkeypatch):
         **database_settings(URL),
         gemini_models="fixture",
         gemini_api_key="",
+        anthropic_api_key="",
         google_client_id="fixture-client",
     )
     app = create_app(settings)
@@ -456,7 +472,17 @@ async def test_two_workers_share_session_and_proposal(system):
 async def test_actual_mcp_schema_rejects_invalid_or_privilege_arguments(system, bad_call):
     client, app, model, *_ = system
     before = await app.state.admin_store.read("project")
+    # A single rejected call is returned to the model as an error result and prepares nothing.
     model.turns = [[bad_call]]
+    result = await client.post(
+        "/api/admin/agent/chat", json={"command": "invalid", "conversation_id": str(uuid4())}
+    )
+    assert result.status_code == 200, result.text
+    assert result.json()["proposal"]["operations"] == []
+    assert result.json()["steps"][0]["status"] == "failed"
+    assert [h["is_error"] for h in model.history if h["role"] == "tool"] == [True]
+    # Repeated rejected calls cancel the request.
+    model.turns = [[bad_call]] * 3
     result = await client.post(
         "/api/admin/agent/chat", json={"command": "invalid", "conversation_id": str(uuid4())}
     )
@@ -476,7 +502,7 @@ async def test_create_is_insert_only_and_publication_is_explicit(system):
     assert p["operations"][0]["after"]["status"] == "draft"
     assert await app.state.admin_store.read("project", "new-item") is None
     assert (await decide(client, p)).status_code == 200
-    model.turns = [[call("create_project", project=new)]]
+    model.turns = [[call("create_project", project=new)]] * 3
     result = await client.post(
         "/api/admin/agent/chat",
         json={"command": "create duplicate", "conversation_id": str(uuid4())},
@@ -640,7 +666,7 @@ async def test_invalid_refinement_preserves_prior_operations(system):
             system, [call("update_project", project_id="alpha", changes={"title": "Keep me"})]
         )
     )["proposal"]
-    model.turns = [[call("update_project", project_id="alpha", changes={"status": "delete"})]]
+    model.turns = [[call("update_project", project_id="alpha", changes={"status": "delete"})]] * 3
     r = await client.post(
         "/api/admin/agent/chat",
         json={
@@ -744,18 +770,12 @@ async def test_logs_have_real_correlated_spans_without_prompt_content(system, ca
 @pytest.mark.skipif(
     os.getenv("RUN_LIVE_ADMIN_TESTS") != "1", reason="Explicit live-model opt-in only"
 )
-async def test_live_gemini_prepares_and_refines_synthetic_project_without_writing(system):
-    from app.adapters.outbound.ai.admin_agent_gemini import AdminAgentGeminiAdapter
-
+async def test_live_model_prepares_and_refines_synthetic_project_without_writing(system):
     configured = Settings()
-    if not configured.gemini_api_key.get_secret_value():
-        pytest.skip("No configured Gemini key")
+    if not live_key(configured):
+        pytest.skip("No configured key for the selected AI_PROVIDER")
     client, app, *_ = system
-    live = AdminAgentGeminiAdapter(
-        configured.gemini_api_key.get_secret_value(),
-        [m.strip() for m in configured.gemini_models.split(",")],
-        30,
-    )
+    live = live_admin_model(configured)
     app.state.admin_agent.model = live
     try:
         conversation_id = str(uuid4())
@@ -885,18 +905,12 @@ async def test_oversized_and_unreadable_uploads_never_start_a_proposal(system):
     os.getenv("RUN_LIVE_ADMIN_TESTS") != "1", reason="Explicit live-model opt-in only"
 )
 @pytest.mark.parametrize("resource", ["profile", "dashboard"])
-async def test_live_gemini_vietnamese_profile_and_dashboard_refinement(system, resource):
-    from app.adapters.outbound.ai.admin_agent_gemini import AdminAgentGeminiAdapter
-
+async def test_live_model_vietnamese_profile_and_dashboard_refinement(system, resource):
     configured = Settings()
-    if not configured.gemini_api_key.get_secret_value():
-        pytest.skip("No configured Gemini key")
+    if not live_key(configured):
+        pytest.skip("No configured key for the selected AI_PROVIDER")
     client, app, *_ = system
-    live = AdminAgentGeminiAdapter(
-        configured.gemini_api_key.get_secret_value(),
-        [m.strip() for m in configured.gemini_models.split(",")],
-        30,
-    )
+    live = live_admin_model(configured)
     app.state.admin_agent.model = live
     target = "main" if resource == "profile" else "live-review"
     before = await app.state.admin_store.read(resource, target)
@@ -1274,7 +1288,14 @@ async def test_followup_after_standalone_upload_can_read_actual_receipt_in_same_
 async def test_missing_attachment_tool_preserves_previous_draft(system):
     client, app, model, *_ = system
     p = (await prepare(system, [call("update_project", project_id="alpha", changes={"title": "Keep draft"})]))["proposal"]
-    model.turns = [[call("prepare_project_thumbnail", project_id="alpha", image_id="f" * 64)], []]
+    missing = call("prepare_project_thumbnail", project_id="alpha", image_id="f" * 64)
+    model.turns = [[missing], []]
+    result = await client.post("/api/admin/agent/chat", json={"command": "Use nonexistent image", "conversation_id": p["conversation_id"], "proposal_id": p["id"], "revision": p["revision"]})
+    # The failure is reported to the model; the earlier draft stays as it was.
+    assert result.status_code == 200, result.text
+    assert result.json()["proposal"]["operations"] == p["operations"]
+    p = result.json()["proposal"]
+    model.turns = [[missing]] * 3
     result = await client.post("/api/admin/agent/chat", json={"command": "Use nonexistent image", "conversation_id": p["conversation_id"], "proposal_id": p["id"], "revision": p["revision"]})
     assert result.status_code == 503
     assert result.json()["detail"]["proposal"]["operations"] == p["operations"]
@@ -1293,7 +1314,8 @@ async def test_all_menus_have_discoverable_search_diagnostics_and_validated_entr
     assert outcomes["search_admin_resources"]["total"] > 0
     assert outcomes["inspect_system_monitoring"]["database"] == "connected"
     assert outcomes["read_analytics"]["total_views"] == 0
-    assert "gemini_api_key" not in json.dumps(await app.state.admin_store.read("system_status"))
+    status = json.dumps(await app.state.admin_store.read("system_status"))
+    assert "gemini_api_key" not in status and "anthropic_api_key" not in status
     assert (await app.state.admin_store.read("system_status"))["grafana_api"] == "not_connected"
 
 
@@ -1332,24 +1354,18 @@ async def test_diagram_reuse_uses_real_catalog_asset_and_waits_for_approval(syst
 @pytest.mark.live
 @pytest.mark.skipif(os.getenv("RUN_LIVE_ADMIN_IMAGE_TESTS") != "1", reason="Explicit live image-model opt-in only")
 @pytest.mark.parametrize("resource", ["project", "profile"])
-async def test_live_gemini_attached_image_and_refinement_remain_one_private_review(system, resource):
+async def test_live_model_attached_image_and_refinement_remain_one_private_review(system, resource):
     import json
 
-    from dotenv import dotenv_values
-
-    from app.adapters.outbound.ai.admin_agent_gemini import AdminAgentGeminiAdapter
-    from app.config import ENV_FILE
     from tests.document_helpers import picture
 
     # Explicit opt-in only: credentials stay in memory and are never printed.
-    local = dotenv_values(ENV_FILE)
-    key = local.get("GEMINI_API_KEY", "")
-    models = [m.strip() for m in local.get("GEMINI_MODELS", "").split(",") if m.strip()]
-    if not key or not models:
-        pytest.skip("No configured local Gemini key/models")
+    configured = Settings()
+    if not live_key(configured):
+        pytest.skip("No configured key for the selected AI_PROVIDER")
     client, app, *_ = system
     s3 = configure_document_s3(app)
-    live = AdminAgentGeminiAdapter(key, models, 45)
+    live = live_admin_model(configured)
     app.state.admin_agent.model = live
     target = "alpha" if resource == "project" else "main"
     original = await app.state.admin_store.read(resource, target)

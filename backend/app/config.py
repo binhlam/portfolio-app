@@ -27,8 +27,12 @@ class Settings(BaseSettings):
     google_client_id: str = ""
     allow_dev_admin_login: bool = False
     local_admin_proxy_token: SecretStr = SecretStr("")
+    # Gemini stays the default until an Anthropic key is provisioned; switch with AI_PROVIDER=anthropic.
+    ai_provider: Literal["gemini", "anthropic"] = "gemini"
     gemini_api_key: SecretStr = SecretStr("")
     gemini_models: NonBlank = "gemini-3.8-flash,gemini-3.6-flash"
+    anthropic_api_key: SecretStr = SecretStr("")
+    anthropic_model: NonBlank = "claude-opus-5-5"
     model_timeout_seconds: float = Field(default=60, ge=1, le=120)
     chat_provider_timeout_seconds: float = Field(default=20, ge=1, le=60)
     chat_total_timeout_seconds: float = Field(default=50, ge=2, le=75)
@@ -44,6 +48,10 @@ class Settings(BaseSettings):
     sns_topic_arn: str = ""
     redis_url: SecretStr = SecretStr("")
     cache_ttl_seconds: int = Field(default=28800, ge=1, le=604800)
+
+    @property
+    def gemini_model_list(self) -> list[str]:
+        return [m.strip() for m in self.gemini_models.split(",") if m.strip()]
 
     @model_validator(mode="after")
     def validate_operating_mode(self):

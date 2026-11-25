@@ -26,6 +26,7 @@ app = create_app(
         **database_settings(url),
         gemini_models="fixture",
         gemini_api_key="",
+        anthropic_api_key="",
         allow_dev_admin_login=True,
     )
 )

@@ -5,8 +5,11 @@ from uuid import uuid4
 
 from app.application.ports.chat import (
     LanguageModel,
+    ModelTurn,
     ModelUnavailable,
+    ToolCall,
     ToolGateway,
+    ToolResult,
     ToolUnavailable,
 )
 
@@ -37,10 +40,18 @@ class ChatFailure(Exception):
 
 
 class AnswerProjectQuestion:
-    """A bounded two-round model interaction with one validated, read-only MCP call."""
+    """A bounded, read-only agent loop over validated MCP lookups.
 
-    def __init__(self, model: LanguageModel, tools: ToolGateway):
+    The model may request up to ``max_calls_per_round`` lookups per step for at most
+    ``max_rounds`` steps. Every call passes the host allowlist before dispatch; an invalid
+    call fails closed. One failed lookup is returned to the model as an error result so it
+    can correct an argument; a second failure ends the request. After the last round the
+    model must answer from the evidence it already has.
+    """
+
+    def __init__(self, model: LanguageModel, tools: ToolGateway, max_rounds: int = 3, max_calls_per_round: int = 3):
         self.model, self.tools = model, tools
+        self.max_rounds, self.max_calls_per_round = max_rounds, max_calls_per_round
 
     async def execute(self, question: str, project_id: str | None = None) -> ChatResult:
         request_id = str(uuid4())
@@ -54,24 +65,24 @@ class AnswerProjectQuestion:
             definitions = await self.tools.discover()
             if not any(t.name == "get_project" for t in definitions):
                 raise ToolUnavailable("The project tool is unavailable.")
-            record("discovery", "MCP client discovered the available tool", {
+            names = {t.name for t in definitions}
+            record("discovery", "MCP client discovered the available tools", {
                 "operation": "tools/list",
                 "transport": "in-process MCP",
                 "tools": [asdict(tool) for tool in definitions],
             })
             turn = await self.model.select_tool(question, project_id, definitions)
-            record("model_selection", "Gemini returned its tool selection", {
-                "calls": [asdict(call) for call in turn.calls],
+            record("model_selection", "The model returned its tool selection", {
+                "round": 1, "calls": [call_data(call) for call in turn.calls],
             })
             if not turn.calls:
                 return ChatResult(request_id, LIMITATION, [], trace, "unsupported")
-            
-            if len(turn.calls) != 1:
-                raise ToolUnavailable("This portfolio demo supports one evidence lookup per question.")
-            call = turn.calls[0]
-            if call.name not in {t.name for t in definitions} or not valid_call(call.name, call.arguments):
-                raise ToolUnavailable("This portfolio demo accepts only documented tools and valid arguments.")
-            if call.name == "filter_projects":
+
+            if any(call.name == "filter_projects" for call in turn.calls):
+                # A UI side effect is never mixed with evidence lookups.
+                if len(turn.calls) != 1 or not valid_call("filter_projects", turn.calls[0].arguments):
+                    raise ToolUnavailable("This portfolio demo accepts only documented tools and valid arguments.")
+                call = turn.calls[0]
                 record("Tool call: filter_projects", "Filtering projects via UI", {
                     "operation": "tools/call", "name": call.name, "arguments": call.arguments,
                 })
@@ -80,24 +91,60 @@ class AnswerProjectQuestion:
                           if technologies else "I have cleared the project filter.")
                 return ChatResult(request_id, answer, [], trace, "answered")
 
-            record("tool_call", f"MCP client called {call.name}", {
-                "operation": "tools/call", "name": call.name, "arguments": call.arguments,
-            })
-            result = await self.tools.call(call.name, call.arguments)
-            record("tool_result", f"MCP server returned result for {call.name}", {"result": result})
-            if call.name == "get_project" and (not isinstance(result, dict) or result.get("id") != call.arguments["project_id"]):
-                raise ToolUnavailable("The returned project does not match the requested record.")
-            answer = await self.model.answer(turn, call, result)
-            if not answer.strip():
-                raise ModelUnavailable("empty_response", "Gemini did not return an answer. Try again.")
-            record("answer", "Gemini answered using the returned record", {"source_id": call.name})
-            
-            sources = source_references(result)
+            usage = {"prompt_tokens": 0, "cached_tokens": 0, "completion_tokens": 0}
 
-            return ChatResult(
-                request_id, answer,
-                sources, trace, "answered",
-            )
+            def count(step: ModelTurn) -> None:
+                usage["prompt_tokens"] += step.prompt_tokens
+                usage["cached_tokens"] += step.cached_tokens
+                usage["completion_tokens"] += step.completion_tokens
+
+            count(turn)
+            sources: list[dict] = []
+            failures = 0
+            rounds = 0
+            while turn.calls:
+                rounds += 1
+                if len(turn.calls) > self.max_calls_per_round:
+                    raise ToolUnavailable(
+                        f"This portfolio demo supports at most {self.max_calls_per_round} evidence lookups per step."
+                    )
+                for call in turn.calls:
+                    if call.name not in names or call.name == "filter_projects" or not valid_call(call.name, call.arguments):
+                        raise ToolUnavailable("This portfolio demo accepts only documented tools and valid arguments.")
+                results: list[ToolResult] = []
+                for call in turn.calls:
+                    record("tool_call", f"MCP client called {call.name}", {
+                        "operation": "tools/call", "round": rounds, "name": call.name, "arguments": call.arguments,
+                    })
+                    try:
+                        result = await self.tools.call(call.name, call.arguments)
+                    except ToolUnavailable as exc:
+                        failures += 1
+                        if failures > 1:
+                            raise
+                        record("tool_error", f"{call.name} failed; the error was returned to the model", {"round": rounds})
+                        results.append(ToolResult(call, {"error": str(exc)[:300]}, is_error=True))
+                        continue
+                    if call.name == "get_project" and (not isinstance(result, dict) or result.get("id") != call.arguments["project_id"]):
+                        raise ToolUnavailable("The returned project does not match the requested record.")
+                    record("tool_result", f"MCP server returned result for {call.name}", {"round": rounds, "result": result})
+                    sources.extend(source_references(result))
+                    results.append(ToolResult(call, result))
+                allow_tools = rounds < self.max_rounds
+                turn = await self.model.continue_turn(turn, results, definitions, allow_tools)
+                count(turn)
+                if turn.calls and not allow_tools:
+                    # The host's round limit is authoritative even if a provider ignores it.
+                    turn = ModelTurn((), turn.state, turn.text)
+                if turn.calls:
+                    record("model_selection", "The model requested more evidence", {
+                        "round": rounds + 1, "calls": [call_data(call) for call in turn.calls],
+                    })
+            answer = turn.text
+            if not answer.strip():
+                raise ModelUnavailable("empty_response", "The model did not return an answer. Try again.")
+            record("answer", "The model answered using the returned records", {"rounds": rounds, "usage": usage})
+            return ChatResult(request_id, answer, unique_sources(sources), trace, "answered")
         except ModelUnavailable as exc:
             record("error", "The model request could not be completed", {"code": exc.code})
             raise ChatFailure(exc.code, str(exc), request_id, trace, retry_after=exc.retry_after) from exc
@@ -105,6 +152,18 @@ class AnswerProjectQuestion:
             record("error", "The project lookup could not be completed", {"code": "tool_unavailable"})
             raise ChatFailure("tool_unavailable", str(exc), request_id, trace) from exc
 
+
+def call_data(call: ToolCall) -> dict:
+    return {"name": call.name, "arguments": call.arguments}
+
+
+def unique_sources(sources: list[dict]) -> list[dict]:
+    seen, unique = set(), []
+    for source in sources:
+        if source["url"] not in seen:
+            seen.add(source["url"])
+            unique.append(source)
+    return unique
 
 
 def valid_call(name: str, arguments: dict) -> bool:

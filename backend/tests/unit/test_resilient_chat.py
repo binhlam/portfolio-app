@@ -22,13 +22,13 @@ def gateway():
 def model(tag):
     m = AsyncMock()
     m.select_tool.return_value = ModelTurn((ToolCall("get_project", {"project_id": "p"}),), tag)
-    m.answer.return_value = "A grounded answer."
+    m.continue_turn.return_value = ModelTurn((), text="A grounded answer.")
     return m
 
 
 async def test_answer_failure_restarts_selection_and_never_reuses_provider_state():
     g, first, second = gateway(), model("signed-A"), model("signed-B")
-    first.answer.side_effect = ModelUnavailable("provider_error", "Unavailable")
+    first.continue_turn.side_effect = ModelUnavailable("provider_error", "Unavailable")
     use_case = ResilientChat(
         [("A", AnswerProjectQuestion(first, g)), ("B", AnswerProjectQuestion(second, g))]
     )
@@ -36,7 +36,7 @@ async def test_answer_failure_restarts_selection_and_never_reuses_provider_state
     assert result.answer == "A grounded answer."
     assert [t.data["model"] for t in result.trace if t.step == "model_attempt"] == ["A", "B"]
     assert any(t.step == "model_retry" for t in result.trace)
-    assert second.answer.await_args.args[0].state == "signed-B"
+    assert second.continue_turn.await_args.args[0].state == "signed-B"
     second.select_tool.assert_awaited_once()
     assert g.call.await_count == 2  # Both are public reads; Redis may serve the repeated result.
     await use_case.execute("Explain", "p")

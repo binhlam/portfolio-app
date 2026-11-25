@@ -245,3 +245,30 @@ def test_comma_only_model_configuration_rejected(monkeypatch):
     monkeypatch.setenv("GEMINI_MODELS", ", ,")
     with pytest.raises(ValueError):
         Settings(_env_file=None)
+
+
+def test_ai_provider_defaults_to_gemini(monkeypatch):
+    monkeypatch.delenv("AI_PROVIDER", raising=False)
+    monkeypatch.delenv("ANTHROPIC_MODEL", raising=False)
+    settings = Settings(_env_file=None)
+    assert settings.ai_provider == "gemini"
+    assert settings.anthropic_model == "claude-opus-5-5"
+
+
+def test_gemini_models_are_split_for_adapters(monkeypatch):
+    monkeypatch.setenv("GEMINI_MODELS", " first , second ,")
+    assert Settings(_env_file=None).gemini_model_list == ["first", "second"]
+
+
+def test_anthropic_provider_and_model_are_read(monkeypatch):
+    monkeypatch.setenv("AI_PROVIDER", "anthropic")
+    monkeypatch.setenv("ANTHROPIC_MODEL", "  claude-test-model  ")
+    settings = Settings(_env_file=None)
+    assert (settings.ai_provider, settings.anthropic_model) == ("anthropic", "claude-test-model")
+
+
+@pytest.mark.parametrize(("name", "value"), [("AI_PROVIDER", "openai"), ("ANTHROPIC_MODEL", "  ")])
+def test_invalid_ai_provider_settings_are_rejected(monkeypatch, name, value):
+    monkeypatch.setenv(name, value)
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None)

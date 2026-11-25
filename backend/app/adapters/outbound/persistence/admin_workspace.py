@@ -102,7 +102,7 @@ class PostgresAdminWorkspaceStore:
                 "database": database, "configuration": deepcopy(self.monitoring),
                 "grafana_api": "not_connected",
                 "external_provider_health": "not_probed",
-                "note": "Configuration flags do not verify provider credentials, S3 permissions, Gemini quota or Grafana availability.",
+                "note": "Configuration flags do not verify provider credentials, S3 permissions, Claude API quota or Grafana availability.",
             }
         if resource == "monitoring":
             return deepcopy(self.monitoring)

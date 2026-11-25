@@ -8,7 +8,7 @@ import { ApiError, request, type Health } from '../../shared/api/client';
 vi.mock('../../shared/api/client', async importOriginal => ({
   ...await importOriginal<typeof import('../../shared/api/client')>(), request: vi.fn(),
 }));
-const health: Health = { status: 'ok', database: 'connected', project_count: 1, chat: 'configured', model: 'gemini-test', mcp_transport: 'in-process' };
+const health: Health = { status: 'ok', database: 'connected', project_count: 1, chat: 'configured', model: 'claude-test', mcp_transport: 'in-process' };
 const response = {
   request_id: '1', answer: 'Binh designed an n8n workflow in a team project.', status: 'answered',
   sources: [{ title: 'AI Workflow', url: '/projects/ai-data-dimensional-modeling' }],
@@ -35,12 +35,12 @@ describe('project chat', () => {
   });
 
   it('shows provider errors without presenting a generated answer and permits retry', async () => {
-    vi.mocked(request).mockRejectedValueOnce(new ApiError('Gemini quota exhausted.', 'quota_exceeded'));
+    vi.mocked(request).mockRejectedValueOnce(new ApiError('Claude is rate limited right now.', 'quota_exceeded'));
     vi.mocked(request).mockResolvedValueOnce(response);
     const { user } = setup();
     await user.type(screen.getByLabelText('Your question about this project'), 'Explain this project');
     await user.click(screen.getByRole('button', { name: 'Send question' }));
-    expect(await screen.findByText('Gemini quota exhausted.')).toBeVisible();
+    expect(await screen.findByText('Claude is rate limited right now.')).toBeVisible();
     expect(screen.queryByText(response.answer)).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText(response.answer)).toBeVisible();

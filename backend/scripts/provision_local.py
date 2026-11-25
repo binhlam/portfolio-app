@@ -71,7 +71,7 @@ def main():
         )
     print("Created portfolio database, schema owner, read-only application role, and root .env.")
     print(
-        "Next: run migrations and scripts/grant_runtime_access.py --role portfolio_app using the root .env migration credentials; seed data and configure Gemini."
+        "Next: run migrations and scripts/grant_runtime_access.py --role portfolio_app using the root .env migration credentials; seed data and configure the AI provider key (GEMINI_API_KEY or ANTHROPIC_API_KEY)."
     )
 
 

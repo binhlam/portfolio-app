@@ -22,6 +22,8 @@ The local Docker Compose stack contains **7 services: 4 application services and
 
 Both AI features use the Google Gemini API, with configurable model fallback. The admin portal also provides visitor analytics, chat history and access to the diagram library.
 
+Both agents run bounded tool loops. The chatbot may take up to three lookup rounds of up to three read-only calls each, validated before dispatch; after the last round it must answer from the evidence it has. The Admin Agent can delegate a self-contained task to a `researcher` (read-only tools) or `content_editor` (reads plus article preparation) sub-agent. Sub-agents work in the same review draft, cannot delegate further and share one token, tool-error and delegation budget per request. `AI_PROVIDER=anthropic` switches both agents to the Claude API (`ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`). Prompts keep a stable prefix (instructions, then tool definitions, then request data) so the provider can reuse it from its prompt cache; cached prompt tokens appear in the chat trace and in `admin_agent_tokens_total{token_type="cached_prompt"}`.
+
 ## Architecture
 
 ### System architecture
