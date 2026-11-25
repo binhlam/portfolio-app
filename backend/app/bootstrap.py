@@ -11,6 +11,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.adapters.inbound.http.routes import create_router
 from app.adapters.inbound.mcp.server import create_mcp_server
+from app.adapters.outbound.ai.claude import ClaudeAdminAgentModel, ClaudeClient, ClaudeLanguageModel
 from app.adapters.outbound.ai.resilient_gemini import PinnedGeminiLanguageModel
 from app.adapters.outbound.mcp.client import MCPToolGateway
 from app.adapters.outbound.metrics.process_metrics import BackendProcessCollector
@@ -68,16 +69,29 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if m.strip()
     ]
     # Environment order defines primary and standbys; never choose a model by name here.
-    chat_models = [
-        (
-            name,
-            PinnedGeminiLanguageModel(
-                settings.gemini_api_key.get_secret_value(), name,
-                settings.chat_provider_timeout_seconds,
-            ),
+    claude = None
+    if settings.ai_provider == "anthropic":
+        # One Claude model; ResilientChat still bounds the turn and applies its cooldown.
+        claude = ClaudeClient(
+            settings.anthropic_api_key.get_secret_value(),
+            settings.anthropic_model,
+            settings.chat_provider_timeout_seconds,
         )
-        for name in list(dict.fromkeys(chat_model_names))[:settings.chat_model_attempts]
-    ]
+        chat_model_names = [settings.anthropic_model]
+        chat_models = [(settings.anthropic_model, ClaudeLanguageModel(claude))]
+        ai_configured = claude.configured
+    else:
+        chat_models = [
+            (
+                name,
+                PinnedGeminiLanguageModel(
+                    settings.gemini_api_key.get_secret_value(), name,
+                    settings.chat_provider_timeout_seconds,
+                ),
+            )
+            for name in list(dict.fromkeys(chat_model_names))[:settings.chat_model_attempts]
+        ]
+        ai_configured = bool(settings.gemini_api_key.get_secret_value().strip())
     public_gateway = MCPToolGateway(mcp, cache_discovery=True)
     answer = ResilientChat(
         [(name, AnswerProjectQuestion(model, public_gateway)) for name, model in chat_models],
@@ -114,7 +128,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "media_storage_mode": media_storage.storage_mode,
             "cdn_configured": bool(settings.cdn_base_url),
             "s3_bucket_configured": bool(settings.s3_bucket_name),
-            "gemini_configured": bool(settings.gemini_api_key.get_secret_value().strip()),
+            "ai_provider": settings.ai_provider,
+            "ai_configured": ai_configured,
             "google_login_configured": bool(settings.google_client_id),
             "sns_configured": bool(settings.sns_topic_arn),
         },
@@ -134,11 +149,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             MCPToolGateway(create_admin_agent_tools(workspace, attachment)), admin_tracer
         )
 
-    admin_agent_model = AdminAgentGeminiAdapter(
-        api_key=settings.gemini_api_key.get_secret_value(),
-        models=models_list,
-        timeout_seconds=settings.model_timeout_seconds,
-    )
+    if claude is not None:
+        admin_agent_model = ClaudeAdminAgentModel(
+            ClaudeClient(
+                settings.anthropic_api_key.get_secret_value(),
+                settings.anthropic_model,
+                settings.model_timeout_seconds,
+            )
+        )
+    else:
+        admin_agent_model = AdminAgentGeminiAdapter(
+            api_key=settings.gemini_api_key.get_secret_value(),
+            models=models_list,
+            timeout_seconds=settings.model_timeout_seconds,
+        )
     agent_metrics = PrometheusAgentMetricsRecorder()
     admin_agent_use_case = AdminAgentUseCase(
         model=admin_agent_model,
@@ -251,7 +275,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def health():
         async with engine.connect() as connection:
             count = await connection.scalar(text("SELECT count(*) FROM projects"))
-        configured = bool(settings.gemini_api_key.get_secret_value().strip())
+        configured = ai_configured
         return {
             "status": "ok",
             "database": "connected",

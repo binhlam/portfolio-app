@@ -1,4 +1,4 @@
-"""Read-only REST and real MCP-over-HTTP checks. --live opts into one Gemini question."""
+"""Read-only REST and real MCP-over-HTTP checks. --live opts into one live model question."""
 import argparse
 import asyncio
 import json
@@ -23,7 +23,7 @@ async def main(live: bool):
             result = await client.call_tool("get_project", {"project_id": project["id"]})
             assert result.data == detail.json()
         print("PASS: REST and real MCP-over-HTTP return the same PostgreSQL record.")
-        print(f"Gemini configuration: {health.json()['chat']}")
+        print(f"Model configuration: {health.json()['chat']}")
         if live:
             response = await http.post("/api/chat", json={
                 "project_id": project["id"], "question": "What did Binh build in this project?",
@@ -31,19 +31,20 @@ async def main(live: bool):
             response.raise_for_status()
             data = response.json()
             assert data["status"] == "answered"
-            assert [event["step"] for event in data["trace"]] == [
-                "discovery", "model_selection", "tool_call", "tool_result", "answer",
-            ]
+            steps = [event["step"] for event in data["trace"]]
+            # The agent loop may take several lookup rounds; the trace still starts and ends the same way.
+            assert steps[:2] == ["discovery", "model_selection"] and steps[-1] == "answer"
+            assert "tool_call" in steps and "tool_result" in steps
             target = Path(__file__).resolve().parents[2] / ".local/live-demo.json"
             target.parent.mkdir(exist_ok=True)
             target.write_text(json.dumps(data, indent=2))
-            print("PASS: real Gemini selection, MCP call, database result, and final answer.")
+            print("PASS: real model selection, MCP call, database result, and final answer.")
             print(data["answer"])
             print("Evidence saved to .local/live-demo.json (ignored by Git).")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--live", action="store_true", help="Send the demo question and curated record to Gemini")
+    parser.add_argument("--live", action="store_true", help="Send the demo question and curated record to the configured model")
     asyncio.run(main(parser.parse_args().live))
 

@@ -41,6 +41,8 @@ class AdminAgentModelTurn:
     prompt_tokens: int = 0
     completion_tokens: int = 0
     raw_state: Any = field(default=None, repr=False)
+    # Prompt tokens served from the provider's prompt cache (a subset of prompt_tokens).
+    cached_tokens: int = 0
 
 
 class AdminAlertPort(Protocol):
@@ -61,8 +63,12 @@ class AdminAgentModelPort(Protocol):
         user_command: str,
         history: list[dict[str, Any]],
         available_tools: list[dict[str, Any]],
+        role: str | None = None,
     ) -> AdminAgentModelTurn:
-        """Execute one reasoning turn with tool declaration and return thought + calls or final answer."""
+        """Execute one reasoning turn and return calls or a final answer.
+
+        role=None is the orchestrator; a role name selects that sub-agent's instructions.
+        """
         ...
 
 
@@ -75,8 +81,8 @@ class AgentMetricsPort(Protocol):
         """Record tool call execution."""
         ...
 
-    def record_tokens(self, prompt_tokens: int, completion_tokens: int) -> None:
-        """Record token consumption."""
+    def record_tokens(self, prompt_tokens: int, completion_tokens: int, cached_tokens: int = 0) -> None:
+        """Record token consumption; cached_tokens is the cached share of prompt_tokens."""
         ...
 
     def record_latency(self, seconds: float, status: str) -> None:

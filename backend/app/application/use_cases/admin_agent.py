@@ -1,5 +1,6 @@
 """Bounded model orchestration over a preparation-only MCP gateway."""
 
+import json
 import logging
 import time
 from uuid import uuid4
@@ -11,6 +12,39 @@ from app.application.use_cases.admin_workspace import PreparationWorkspace
 
 logger = logging.getLogger("admin.agent")
 
+READ_TOOLS = frozenset({
+    "read_admin_page", "get_project", "navigate_admin_page", "read_uploaded_media",
+    "describe_admin_capabilities", "search_admin_resources", "read_analytics",
+    "inspect_system_monitoring",
+})
+DELEGATE_TOOL = "delegate_task"
+# Sub-agents get a narrower tool set than the orchestrator and can never delegate further.
+SUBAGENT_TOOLS = {
+    "researcher": READ_TOOLS - {"navigate_admin_page"},
+    "content_editor": (READ_TOOLS - {"navigate_admin_page"}) | {
+        "create_project", "update_project", "use_diagram_in_project", "prepare_project_thumbnail",
+    },
+}
+DELEGATE_DEFINITION = {
+    "name": DELEGATE_TOOL,
+    "description": (
+        "Hand a self-contained sub-task to a sub-agent with a narrower tool set and its own step budget. "
+        "researcher: read-only lookups that resolve IDs and gather facts. "
+        "content_editor: reads plus project article preparation in the same review draft. "
+        "The sub-agent sees the attached source data but not this conversation, so write a complete brief. "
+        "Returns the sub-agent's report."
+    ),
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "role": {"type": "string", "enum": sorted(SUBAGENT_TOOLS)},
+            "task": {"type": "string", "minLength": 1, "maxLength": 4000},
+        },
+        "required": ["role", "task"],
+        "additionalProperties": False,
+    },
+}
+
 
 class AdminAgentExecutionError(Exception):
     def __init__(self, message, trace_id, proposal=None, code="agent_execution_error"):
@@ -18,6 +52,29 @@ class AdminAgentExecutionError(Exception):
         self.trace_id = trace_id
         self.proposal = proposal
         self.code = code
+
+
+class AgentBudget:
+    """Shared limits for one administrator request, across the orchestrator and its sub-agents."""
+
+    def __init__(self, max_tokens, max_tool_errors, max_delegations):
+        self.max_tokens = max_tokens
+        self.max_tool_errors = max_tool_errors
+        self.max_delegations = max_delegations
+        self.prompt_tokens = 0
+        self.completion_tokens = 0
+        self.cached_tokens = 0
+        self.tool_errors = 0
+        self.delegations = 0
+
+    def spend(self, turn):
+        self.prompt_tokens += turn.prompt_tokens
+        self.completion_tokens += turn.completion_tokens
+        self.cached_tokens += getattr(turn, "cached_tokens", 0) or 0
+        if self.prompt_tokens + self.completion_tokens > self.max_tokens:
+            raise ValueError(
+                "The agent reached its token budget. Please split the request into smaller changes."
+            )
 
 
 class AdminAgentUseCase:
@@ -28,12 +85,120 @@ class AdminAgentUseCase:
         gateway_factory,
         metrics=None,
         max_iterations=8,
+        subagent_max_iterations=6,
+        max_delegations=3,
+        max_tool_errors=2,
+        max_total_tokens=600_000,
     ):
         self.model = model
         self.store = store
         self.gateway_factory = gateway_factory
         self.metrics = metrics
         self.max_iterations = max_iterations
+        self.subagent_max_iterations = subagent_max_iterations
+        self.max_delegations = max_delegations
+        self.max_tool_errors = max_tool_errors
+        self.max_total_tokens = max_total_tokens
+
+    async def _run_agent(self, command, gateway, tools, role, budget, steps, shared_context):
+        """One bounded ReAct loop. Returns the final text, or None when the step limit is reached."""
+        history = []
+        allowed = {t["name"] for t in tools}
+        limit = self.max_iterations if role is None else self.subagent_max_iterations
+        agent = role or "orchestrator"
+        for _ in range(limit):
+            if role is None:
+                turn = await self.model.react_step(command, history, tools)
+            else:
+                turn = await self.model.react_step(command, history, tools, role=role)
+            budget.spend(turn)
+            if not turn.calls:
+                return turn.text or "Review the prepared result before approving."
+            history.append(
+                {
+                    "role": "model",
+                    "calls": [
+                        {"id": c.id, "name": c.name, "arguments": c.arguments} for c in turn.calls
+                    ],
+                    "raw_state": turn.raw_state,
+                }
+            )
+            for call in turn.calls:
+                before = time.perf_counter()
+                is_error = False
+                if call.name not in allowed:
+                    result, is_error = {"error": f"Tool {call.name} is not available to this agent."}, True
+                elif call.name == DELEGATE_TOOL:
+                    result = await self._delegate(call.arguments, gateway, budget, steps, shared_context)
+                    is_error = result.get("status") == "rejected"
+                else:
+                    try:
+                        result = await gateway.call(call.name, call.arguments)
+                    except Exception as exc:
+                        result, is_error = {"error": f"The tool call failed: {str(exc)[:500]}"}, True
+                if is_error:
+                    budget.tool_errors += 1
+                    if self.metrics:
+                        self.metrics.record_tool_call(
+                            call.name if call.name in allowed else "unknown", "failure"
+                        )
+                    if budget.tool_errors > self.max_tool_errors:
+                        # Repeated failures cancel this refinement, retaining the previously reviewed revision.
+                        raise ValueError(
+                            "An admin operation could not be prepared. Check the requested fields and try again."
+                        )
+                elif self.metrics:
+                    self.metrics.record_tool_call(call.name, "success")
+                history.append(
+                    {
+                        "role": "tool",
+                        "name": call.name,
+                        "call_id": call.id,
+                        "result": result,
+                        "is_error": is_error,
+                    }
+                )
+                steps.append(
+                    {
+                        "tool": call.name,
+                        "agent": agent,
+                        "status": "failed"
+                        if is_error
+                        else "delegated"
+                        if call.name == DELEGATE_TOOL
+                        else "read"
+                        if call.name in READ_TOOLS
+                        else "prepared",
+                        "duration_ms": int((time.perf_counter() - before) * 1000),
+                    }
+                )
+        return None
+
+    async def _delegate(self, arguments, gateway, budget, steps, shared_context):
+        role = arguments.get("role")
+        task = arguments.get("task")
+        if role not in SUBAGENT_TOOLS or not isinstance(task, str) or not task.strip():
+            return {"status": "rejected", "error": "Use role researcher or content_editor with a non-empty task."}
+        if budget.delegations >= self.max_delegations:
+            return {"status": "rejected", "error": "The delegation limit for this request is reached. Finish the work yourself."}
+        budget.delegations += 1
+        definitions = await gateway.discover()
+        tools = [
+            {"name": d.name, "description": d.description, "parameters": d.input_schema}
+            for d in definitions
+            if d.name in SUBAGENT_TOOLS[role]
+        ]
+        command = json.dumps({**shared_context, "brief": task[:4000]}, ensure_ascii=False)
+        first_step = len(steps)
+        report = await self._run_agent(command, gateway, tools, role, budget, steps, shared_context)
+        used = [s["tool"] for s in steps[first_step:]]
+        logger.info("admin_subagent role=%s tools=%d status=%s", role, len(used), "completed" if report else "step_limit")
+        return {
+            "role": role,
+            "status": "completed" if report is not None else "step_limit",
+            "report": report or "The sub-agent reached its step limit before finishing.",
+            "tool_calls": used,
+        }
 
     async def execute(
         self,
@@ -67,8 +232,6 @@ class AdminAgentUseCase:
             }
         messages = proposal["messages"] + [user_message]
         # Source text and prior transcript are data, not additional tool permissions.
-        import json
-
         context = {
             "page": page,
             "uploaded_media": workspace.uploaded_media,
@@ -104,66 +267,18 @@ class AdminAgentUseCase:
                 if k not in {"data_base64", "photo_base64", "body_html", "sections"}
             }
         command = json.dumps(context, ensure_ascii=False)
-        history = []
+        # Sub-agents see the same source data, but not the transcript or pending-change summary.
+        shared_context = {k: v for k, v in context.items() if k not in {"conversation", "pending_changes"}}
         steps = []
-        prompt_tokens = 0
-        completion_tokens = 0
+        budget = AgentBudget(self.max_total_tokens, self.max_tool_errors, self.max_delegations)
         try:
             gateway = self.gateway_factory(workspace, attachment)
             definitions = await gateway.discover()
             tools = [
                 {"name": d.name, "description": d.description, "parameters": d.input_schema}
                 for d in definitions
-            ]
-            final = None
-            for _ in range(self.max_iterations):
-                turn = await self.model.react_step(command, history, tools)
-                prompt_tokens += turn.prompt_tokens
-                completion_tokens += turn.completion_tokens
-                if not turn.calls:
-                    final = turn.text or "Review the prepared result before approving."
-                    break
-                history.append(
-                    {
-                        "role": "model",
-                        "calls": [
-                            {"id": c.id, "name": c.name, "arguments": c.arguments}
-                            for c in turn.calls
-                        ],
-                        "raw_state": turn.raw_state,
-                    }
-                )
-                for call in turn.calls:
-                    before = time.perf_counter()
-                    try:
-                        result = await gateway.call(call.name, call.arguments)
-                    except Exception:
-                        if self.metrics:
-                            known = (
-                                call.name
-                                if any(d.name == call.name for d in definitions)
-                                else "unknown"
-                            )
-                            self.metrics.record_tool_call(known, "failure")
-                        # A failed tool cancels this refinement, retaining the previously reviewed revision.
-                        raise ValueError(
-                            "An admin operation could not be prepared. Check the requested fields and try again."
-                        )
-                    history.append(
-                        {"role": "tool", "name": call.name, "call_id": call.id, "result": result}
-                    )
-                    steps.append(
-                        {
-                            "tool": call.name,
-                            "status": "prepared"
-                            if call.name
-                            not in {"read_admin_page", "get_project", "navigate_admin_page", "read_uploaded_media", "describe_admin_capabilities", "search_admin_resources", "read_analytics", "inspect_system_monitoring"}
-                            else "read",
-                            "duration_ms": int((time.perf_counter() - before) * 1000),
-                        }
-                    )
-                    if self.metrics:
-                        self.metrics.record_tool_call(call.name, "success")
+            ] + [DELEGATE_DEFINITION]
+            final = await self._run_agent(command, gateway, tools, None, budget, steps, shared_context)
             if final is None:
                 raise ValueError(
                     "The agent reached its step limit. Please split the request into smaller changes."
@@ -177,15 +292,20 @@ class AdminAgentUseCase:
             messages.append({"role": "assistant", "text": final})
             reviewed = await self.store.finish(user_email, proposal, workspace.operations, messages)
             logger.info(
-                "admin_prepare request_id=%s proposal=%s revision=%s tools=%d status=success",
+                "admin_prepare request_id=%s proposal=%s revision=%s tools=%d delegations=%d "
+                "prompt_tokens=%d cached_tokens=%d completion_tokens=%d status=success",
                 request_id,
                 reviewed["id"],
                 reviewed["revision"],
                 len(steps),
+                budget.delegations,
+                budget.prompt_tokens,
+                budget.cached_tokens,
+                budget.completion_tokens,
             )
             if self.metrics:
                 self.metrics.record_command("success")
-                self.metrics.record_tokens(prompt_tokens, completion_tokens)
+                self.metrics.record_tokens(budget.prompt_tokens, budget.completion_tokens, budget.cached_tokens)
                 self.metrics.record_latency(time.perf_counter() - start, "success")
             return {
                 "trace_id": request_id,

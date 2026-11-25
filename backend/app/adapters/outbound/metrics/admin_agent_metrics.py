@@ -22,8 +22,10 @@ class PrometheusAgentMetricsRecorder:
     def record_tool_call(self, tool_name, status):
         TOOLS.labels(tool_name=tool_name, status=status).inc()
 
-    def record_tokens(self, prompt_tokens, completion_tokens):
+    def record_tokens(self, prompt_tokens, completion_tokens, cached_tokens=0):
         TOKENS.labels(token_type="prompt").inc(max(0, prompt_tokens))
+        # A subset of prompt tokens; the hit rate is cached_prompt / prompt.
+        TOKENS.labels(token_type="cached_prompt").inc(max(0, cached_tokens))
         TOKENS.labels(token_type="completion").inc(max(0, completion_tokens))
 
     def record_latency(self, seconds, status):

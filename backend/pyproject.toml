@@ -12,6 +12,7 @@ dependencies = [
   "fastapi>=0.115,<1",
   "uvicorn[standard]>=0.34,<1",
   "fastmcp>=3,<4",
+  "anthropic>=2.14,<3",
   "google-genai>=1,<2",
   "SQLAlchemy[asyncio]>=2.0,<3",
   "psycopg[binary]>=3.2,<4",
@@ -39,7 +40,7 @@ include = ["app*"]
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
-markers = ["postgres: requires PORTFOLIO_TEST_DATABASE_URL", "live: calls the configured Gemini API (opt-in)"]
+markers = ["postgres: requires PORTFOLIO_TEST_DATABASE_URL", "live: calls the configured model provider (Gemini or Claude) (opt-in)"]
 
 [tool.ruff]
 line-length = 100
