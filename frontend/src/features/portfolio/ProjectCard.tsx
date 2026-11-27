@@ -1,11 +1,10 @@
 import { Avatar, Card, Tag } from 'antd';
-import { ArrowRightOutlined, EyeOutlined } from '@ant-design/icons';
+import { ArrowRightOutlined } from '@ant-design/icons';
 import { Link } from 'react-router-dom';
 import type { Project } from '../../shared/api/client';
 import './ProjectCard.css';
 
-// Accept optional viewCount from parent; avoids each card fetching independently.
-export function ProjectCard({ project, viewCount }: { project: Project; viewCount?: number }) {
+export function ProjectCard({ project }: { project: Project }) {
   const projectUrl = `/projects/${project.id}`;
 
   return (
@@ -35,11 +34,6 @@ export function ProjectCard({ project, viewCount }: { project: Project; viewCoun
           <div className="project-card-byline">
             <Avatar size={24} src="/profile.jpg" alt="Thai Binh Lam" />
             <span>Thai Binh Lam <span className="muted">· {project.year}</span></span>
-            {viewCount !== undefined && viewCount > 0 && (
-              <span className="view-count-badge">
-                <EyeOutlined /> {viewCount}
-              </span>
-            )}
           </div>
           <Link className="project-card-link" to={projectUrl} aria-label={`Read case study: ${project.title}`}>
             Read case study <ArrowRightOutlined aria-hidden="true" />

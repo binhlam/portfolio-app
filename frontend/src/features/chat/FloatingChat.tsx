@@ -51,7 +51,7 @@ export function FloatingChat({ projectId, health, onRefresh, onFilter, isOpen, s
       )}
       <Button ref={toggle} className="floating-chat-toggle" type="primary" size="large"
         aria-label={isOpen ? 'Close Portfolio Assistant' : 'Open Portfolio Assistant'}
-        title={isOpen ? 'Close AI chat' : 'Ask the AI about my work'}
+        title={isOpen ? 'Close AI chat' : "Ask the AI about Binh's work"}
         aria-expanded={isOpen} aria-controls={isOpen ? 'portfolio-assistant' : undefined}
         icon={isOpen ? <CloseOutlined /> : <MessageOutlined />}
         onClick={() => setIsOpen(!isOpen)} />

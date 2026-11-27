@@ -76,18 +76,22 @@
 
 .project-card-title h2 {
   margin: 0 0 13px;
-  font-size: 23px;
-  font-weight: 700;
-  line-height: 1.3;
-  letter-spacing: -.6px;
-  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -.3px;
 }
 
 .project-card-summary {
   margin-bottom: 18px;
   color: var(--muted);
-  font-size: 16px;
-  line-height: 1.7;
+  font-size: 15px;
+  line-height: 1.65;
 }
 
 .project-card-technologies {

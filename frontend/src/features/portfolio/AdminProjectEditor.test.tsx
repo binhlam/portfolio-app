@@ -86,8 +86,8 @@ it.each([
 
 it('keeps the body byte-identical when only metadata changes', async () => {
   const saved = await renderEditor({ ...stored, body_html: plainBody });
-  await userEvent.clear(screen.getByLabelText('Topic / Title'));
-  await userEvent.type(screen.getByLabelText('Topic / Title'), 'Renamed platform');
+  await userEvent.clear(screen.getByLabelText('Title'));
+  await userEvent.type(screen.getByLabelText('Title'), 'Renamed platform');
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Project Type' }));
   await userEvent.click(await screen.findByTitle('Personal project'));
   const payload = await savedPayload(saved);

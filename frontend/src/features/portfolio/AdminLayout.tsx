@@ -1,4 +1,4 @@
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useEffect, useState, type CSSProperties } from "react";
 import { useResizableAdminChat, useAdminViewportHeight } from "./ResizableAdminChat";
 import { Alert, Button, Spin } from "antd";
@@ -32,6 +32,10 @@ export function AdminLayout() {
   const split = useResizableAdminChat('portfolio-admin-chat-width', width => (width >= 1280 ? 220 : 72) + 400);
   const viewportHeight = useAdminViewportHeight();
   const navigate = useNavigate();
+  // The post editor needs the width; the agent stays one click away on the launcher.
+  const editing = /^\/admin\/projects\/(new|[^/]+\/edit)$/.test(useLocation().pathname);
+  const { setOpen } = agent;
+  useEffect(() => { if (editing) setOpen(false); }, [editing, setOpen]);
   const signOut = async () => {
     const res = await fetch("/api/analytics/logout", { method: "POST" });
     if (res.ok) {
@@ -42,7 +46,7 @@ export function AdminLayout() {
   };
   const items = [
     ["/admin/analytics", "Dashboard", <DashboardOutlined />],
-    ["/admin/projects", "Project Management", <ProjectOutlined />],
+    ["/admin/projects", "Projects", <ProjectOutlined />],
     ["/admin/visitor-chat", "Visitor Chat", <MessageOutlined />],
     ["/admin/diagrams", "Diagram Library", <ApartmentOutlined />],
     ["/admin/monitoring", "System Monitoring", <LineChartOutlined />],

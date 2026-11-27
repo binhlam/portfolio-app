@@ -235,11 +235,11 @@ export function AdminProjectEditor({ onProjectSaved }: { onProjectSaved?: (proje
   };
 
   return (
-    <Card className="admin-post-editor" title={isNew ? "Create New Post" : "Edit Post"} style={{ maxWidth: 1000, margin: '0 auto' }}>
+    <Card className="admin-post-editor" title={isNew ? "New project" : "Edit project"} style={{ maxWidth: 1000, margin: '0 auto' }}>
       <Form form={form} layout="vertical" onFinish={onFinish} initialValues={{ status: 'draft', archive: false }}>
         {!isNew && <Form.Item name="id" hidden><Input /></Form.Item>}
         
-        <Form.Item name="title" label="Topic / Title" rules={[{ required: true }]}>
+        <Form.Item name="title" label="Title" rules={[{ required: true }]}>
           <Input size="large" placeholder="Enter post title..." />
         </Form.Item>
 

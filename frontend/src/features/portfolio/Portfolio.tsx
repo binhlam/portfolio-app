@@ -2,10 +2,10 @@ import { VisitorChatHistory } from "./VisitorChatHistory";
 import { useLiveProject } from "./useLiveProject";
 import { sanitizeArticleHtml } from "../../shared/api/articleHtml";
 import { AdminResourcePage } from './AdminDashboard';
-import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, Avatar, Button, Dropdown, Skeleton, Tag, Row, Col, message } from 'antd';
 import { GoogleOAuthProvider, GoogleLogin } from '@react-oauth/google';
-import { ArrowLeftOutlined, ArrowRightOutlined, DashboardOutlined, EyeOutlined, GithubOutlined, HomeOutlined, LinkedinOutlined, LogoutOutlined, MailOutlined, MessageOutlined, PhoneOutlined, UserOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, ArrowRightOutlined, AppstoreOutlined, DashboardOutlined, GithubOutlined, LinkedinOutlined, LogoutOutlined, MailOutlined, MessageOutlined, PhoneOutlined, UserOutlined } from '@ant-design/icons';
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ProjectCard } from './ProjectCard';
 import { ArticleReader } from './ArticleReader';
@@ -16,41 +16,16 @@ import { AdminProjectEditor } from './AdminProjectEditor';
 import { AdminProfileEditor } from './AdminProfileEditor';
 import { ErrorBoundary } from '../../ErrorBoundary';
 
-// ─── View Stats Context ───────────────────────────────────────────
-// Fetched once at app level, shared by sidebar + cards + detail page.
-type ViewStats = { total: number; paths: Record<string, number> };
-const ViewStatsContext = createContext<ViewStats | null>(null);
+const SITE_DESCRIPTION = "Thai Binh Lam's portfolio: software architecture, backend integration, and applied AI workflows.";
+const PROJECTS_DESCRIPTION = "Projects by Thai Binh Lam: Python backend services, system integration, data pipelines, and applied AI.";
 
-function useViewStats() {
-  return useContext(ViewStatsContext);
-}
-
-function ViewStatsProvider({ children }: { children: React.ReactNode }) {
-  const [stats, setStats] = useState<ViewStats | null>(null);
-  const location = useLocation();
-
-  useEffect(() => {
-    fetch('/api/analytics/public_stats')
-      .then(r => r.json())
-      .then(d => { if (d && d.total !== undefined) setStats(d); })
-      .catch(() => {});
-  }, [location.pathname]);   // re-fetch on every navigation to keep counts fresh
-
-  return <ViewStatsContext.Provider value={stats}>{children}</ViewStatsContext.Provider>;
-}
-
-// ─── Tiny eye-count badge ─────────────────────────────────────────
-function EyeCount({ count }: { count: number }) {
-  return (
-    <span className="view-count-badge">
-      <EyeOutlined /> {count}
-    </span>
-  );
+// Each page describes itself to search engines; the static tag in index.html is the fallback.
+function setMetaDescription(text: string) {
+  document.querySelector('meta[name="description"]')?.setAttribute('content', text);
 }
 
 // ─── Home ─────────────────────────────────────────────────────────
 export function Home({ projects }: { projects: Project[] }) {
-  const stats = useViewStats();
   const [activeFilter, setActiveFilter] = useState<string | null>(null);
 
   const visibleProjects = projects.filter(project => !project.archive);
@@ -69,7 +44,7 @@ export function Home({ projects }: { projects: Project[] }) {
     : visibleProjects;
 
   return <>
-    <header className="page-heading"><p className="eyebrow">THAI BINH LAM / PORTFOLIO</p><h1>Selected work</h1>
+    <header className="page-heading"><p className="eyebrow">THAI BINH LAM / PORTFOLIO</p><h1>Projects</h1>
       <p>Software architecture, backend integration,<br className="desktop-break" /> and the workflows that connect them.</p></header>
     
     {projectTypes.length > 0 && (
@@ -105,7 +80,7 @@ export function Home({ projects }: { projects: Project[] }) {
           <span className="muted">{categoryProjects.length} case {categoryProjects.length === 1 ? 'study' : 'studies'}</span>
         </div>
         <div className="project-grid">
-          {categoryProjects.map(project => <ProjectCard key={project.id} project={project} viewCount={stats?.paths[`/projects/${project.id}`] ?? 0} />)}
+          {categoryProjects.map(project => <ProjectCard key={project.id} project={project} />)}
         </div>
       </section>;
     })}
@@ -122,15 +97,15 @@ function ProjectDetail({ onAsk }: { onAsk: () => void }) {
   const [attempt, setAttempt] = useState(0);
   const { project, error, updated } = useLiveProject(projectId, attempt);
   useEffect(()=>{const refresh=()=>setAttempt(v=>v+1);window.addEventListener('portfolio:projects-updated',refresh);return()=>window.removeEventListener('portfolio:projects-updated',refresh);},[]);
-  const stats = useViewStats();
-
-  useEffect(() => { if (project) document.title = `${project.title} | Thai Binh Lam`; }, [project]);
+  useEffect(() => {
+    if (!project) return;
+    document.title = `${project.title} | Thai Binh Lam`;
+    setMetaDescription(project.summary);
+  }, [project]);
 
   if (error) return <Alert type="warning" title="This case study couldn't be loaded" description={error}
     action={<Button onClick={() => setAttempt(value => value + 1)}>Retry</Button>} />;
   if (!project) return <Skeleton active paragraph={{ rows: 8 }} />;
-
-  const viewCount = stats?.paths[`/projects/${project.id}`] ?? 0;
 
   return <ArticleReader key={project.id} contentKey={project}>
     {updated && <div role="status" aria-live="polite" style={{ position: 'fixed', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', width: 'max-content', maxWidth: 'calc(100vw - 32px)', boxSizing: 'border-box', zIndex: 2000, background: '#172b36', color: '#fff', padding: '16px 24px', borderRadius: 12, boxShadow: '0 6px 30px #0003', pointerEvents: 'none' }}>This article has been updated. You are reading the latest version.</div>}
@@ -138,7 +113,6 @@ function ProjectDetail({ onAsk }: { onAsk: () => void }) {
     {project.thumbnail && <img className="case-study-cover" src={project.thumbnail} alt="" style={{ width: '100%', maxHeight: '400px', objectFit: 'cover', borderRadius: '12px', marginBottom: '2rem' }} />}
     <header><p className="eyebrow">{project.project_type ? project.project_type.toUpperCase() : (project.context.includes('Academic') ? 'ACADEMIC PROJECT' : 'PROFESSIONAL EXPERIENCE')} / {project.year}</p><h1>{project.title}</h1><p className="case-summary">{project.summary}</p>
       <div className="case-byline"><Avatar size={40} src="/profile.jpg" alt="Thai Binh Lam" /><div><strong>Thai Binh Lam</strong><span>{project.context}</span></div>
-        <EyeCount count={viewCount} />
       </div>
     </header>
     <div className="case-toolbar"><div>{project.technologies.map(technology => <Tag key={technology} bordered={false}>{technology}</Tag>)}</div>
@@ -191,7 +165,6 @@ function About() {
             <img 
               src={profile.photo_base64 || "/profile.jpg"} 
               alt={profile.name} 
-              style={{ width: '100%', maxWidth: '300px', borderRadius: '16px', objectFit: 'cover', boxShadow: '0 4px 12px rgba(0,0,0,0.08)' }} 
             />
           </div>
           <p className="eyebrow">ABOUT</p>
@@ -313,7 +286,7 @@ function AdminAvatar() {
 }
 
 export function Portfolio() {
-  const [isChatOpen, setIsChatOpen] = useState(() => window.matchMedia('(min-width: 768px)').matches);
+  const [isChatOpen, setIsChatOpen] = useState(false);
   const [activeChatProjectId, setActiveChatProjectId] = useState<string | null>(null);
   const [projects, setProjects] = useState<Project[]>([]);
   const [health, setHealth] = useState<Health | null>(null);
@@ -370,7 +343,8 @@ export function Portfolio() {
   }, [attempt]);
 
   useEffect(() => {
-    document.title = location.pathname === '/about' ? 'About | Thai Binh Lam' : 'Thai Binh Lam | Portfolio';
+    document.title = location.pathname === '/about' ? 'About | Thai Binh Lam' : location.pathname === '/projects' ? 'Projects | Thai Binh Lam' : 'Thai Binh Lam | Portfolio';
+    setMetaDescription(location.pathname === '/projects' ? PROJECTS_DESCRIPTION : SITE_DESCRIPTION);
     window.scrollTo({ top: 0 });
     import('../../shared/api/client').then(m => m.trackView(location.pathname));
   }, [location.pathname]);
@@ -383,10 +357,10 @@ export function Portfolio() {
     }
   }, [location.pathname]);
 
-  return <ViewStatsProvider>
+  return (
     <div className={`portfolio-app${isAdminRoute ? ' portfolio-app--admin' : ''}`}>
     <a className="skip-link" href="#main-content">Skip to content</a>
-    <header className="site-header"><Link className="wordmark" to="/">Portfolio<span>.</span></Link><span className="header-caption">Notes on building software</span>
+    <header className="site-header"><Link className="wordmark" to="/">Thai Binh Lam<span>.</span></Link>{isAdminRoute ? <span className="header-admin-badge">Admin</span> : <span className="header-caption">Notes on building software</span>}
       <div className="header-actions">
         {!isAdminRoute && localStorage.getItem('admin-token') && <AdminAvatar />}
       </div>
@@ -419,23 +393,17 @@ export function Portfolio() {
     </div>
     {!isAdminRoute && <FloatingChat projectId={activeChatProjectId} health={health} onRefresh={() => setAttempt(value => value + 1)} onFilter={setActiveFilter} isOpen={isChatOpen} setIsOpen={setIsChatOpen} />}
   </div>
-  </ViewStatsProvider>;
+  );
 }
 
-// ─── Sidebar with Total Access ────────────────────────────────────
+// ─── Sidebar ──────────────────────────────────────────────────────
 function SideNav() {
-  const stats = useViewStats();
   return (
     <nav className="side-nav" aria-label="Main navigation"><div className="nav-links">
-      <NavLink to="/about"><UserOutlined /> About</NavLink><NavLink to="/projects"><HomeOutlined /> Projects</NavLink>
+      <NavLink to="/about"><UserOutlined /> About</NavLink><NavLink to="/projects"><AppstoreOutlined /> Projects</NavLink>
     </div>
-    <div className="nav-bottom"><span>Thai Binh Lam</span><span>Software engineer<br />Master's student</span>
+    <div className="nav-bottom"><span>Software engineer<br />Master's student</span>
       <a href="https://github.com/binhlam" target="_blank" rel="noreferrer"><GithubOutlined /> GitHub ↗</a>
-      {stats && stats.total > 0 && (
-        <div className="nav-total-access">
-          <EyeOutlined /> <span>Total Access</span> <strong>{stats.total}</strong>
-        </div>
-      )}
     </div>
   </nav>
   );

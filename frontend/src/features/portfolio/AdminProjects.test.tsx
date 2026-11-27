@@ -83,7 +83,7 @@ describe('AdminProjects', () => {
       expect(global.fetch).toHaveBeenCalledTimes(1);
     });
 
-    const btn = screen.getByRole('button', { name: /Create New Post/i });
+    const btn = screen.getByRole('button', { name: /New project/i });
     await user.click(btn);
     
     expect(mockNavigate).toHaveBeenCalledWith('/admin/projects/new');
