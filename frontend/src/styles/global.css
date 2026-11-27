@@ -9,7 +9,7 @@
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
-  --green: #1a8917;
+  --green: #187a3c;
   --muted: #6b6b6b;
   --rule: #ededed;
 }
@@ -89,10 +89,11 @@ p {
 }
 .wordmark {
   font:
-    600 36px/1 "Source Serif 4",
+    600 28px/1 "Source Serif 4",
     Georgia,
     serif;
-  letter-spacing: -1.8px;
+  letter-spacing: -.9px;
+  white-space: nowrap;
 }
 .wordmark span {
   color: var(--green);
@@ -187,38 +188,6 @@ p {
 }
 .nav-bottom a {
   margin-top: 8px;
-}
-.nav-total-access {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 4px;
-  font-size: 12px;
-  color: var(--muted);
-}
-.nav-total-access .anticon {
-  font-size: 13px;
-}
-.nav-total-access strong {
-  color: #242424;
-  font-weight: 600;
-}
-.view-count-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 12px;
-  color: #999;
-  margin-left: auto;
-  white-space: nowrap;
-}
-.view-count-badge .anticon {
-  font-size: 13px;
-}
-.case-byline .view-count-badge {
-  margin-left: auto;
-  font-size: 13px;
-  color: #888;
 }
 .main-content {
   padding: 55px 54px 0;
@@ -846,7 +815,7 @@ p {
     gap: 10px;
   }
   .wordmark {
-    font-size: 31px;
+    font-size: 24px;
   }
   .header-actions {
     gap: 13px;
@@ -1021,7 +990,7 @@ p {
 
 /* Custom overrides for post detail */
 .case-study {
-  max-width: 1000px !important;
+  max-width: 720px !important;
   margin: 0 auto !important;
 }
 .article-body {
@@ -1217,3 +1186,23 @@ html, body {
 @media (max-width: 600px) {
   .article-heading-copy { flex-basis: 44px; width: 44px; height: 44px; }
 }
+
+/* Reading column: about 75 characters per line; diagrams and tables may use the wider page. */
+@media (min-width: 1280px) {
+  .article-body figure:has(img), .article-body table { width: calc(100% + 160px); max-width: none; margin-inline: -80px !important; }
+}
+.article-body h2 { font-weight: 600; }
+/* A table scrolls sideways on a narrow screen; its words are never broken letter by letter. */
+.article-body table { word-break: normal !important; overflow-wrap: normal !important; }
+.article-body th, .article-body td { min-width: 7em; }
+
+.header-admin-badge {
+  padding: 3px 10px; border-radius: 20px; background: #f1f5ef; color: #355037;
+  font-size: 11px; font-weight: 600; letter-spacing: 1.2px; text-transform: uppercase;
+}
+.about-page .about-photo img { width: 100%; max-width: 300px; border-radius: 16px; object-fit: cover; box-shadow: 0 4px 12px rgba(0,0,0,.08); }
+@media (max-width: 767px) {
+  .about-page .about-photo img { max-width: 120px; border-radius: 12px; }
+}
+/* The column keeps the page width, so a wide table scrolls inside it instead of stretching it. */
+.case-study { width: 100%; min-width: 0; }

@@ -155,8 +155,8 @@ export function AdminProjects({ onProjectSaved, onProjectsReordered }: Props) {
   return (
     <div style={{ padding: 24, background: '#fff', borderRadius: 8 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', marginBottom: 16 }}>
-        <h2>Projects Management</h2>
-        <Button type="primary" size="large" onClick={() => navigate('/admin/projects/new')}>Create New Post</Button>
+        <h2>Projects</h2>
+        <Button type="primary" size="large" onClick={() => navigate('/admin/projects/new')}>New project</Button>
       </div>
       <p style={{ color: '#666', marginBottom: 24 }}>Drag the handle or use the arrows to arrange projects within each section. Changes save automatically and set the order on the Projects page. Drafts are private until you click Publish. Publishing keeps the saved order. Archived posts keep their place when restored.</p>
       <label style={{display:'flex',gap:10,alignItems:'center',marginBottom:24}}><Switch aria-label="Show archived posts" checked={showArchived} onChange={setShowArchived} disabled={busy}/> Show archived posts <span style={{color:'#777'}}>({projects.filter(p=>p.archive).length} archived)</span></label>

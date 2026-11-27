@@ -12,7 +12,7 @@ const PROJECT_EXAMPLES = [
 
 const EXAMPLES = [
   'Who is Thai Binh Lam?',
-  'What is his tech stack and strengths?',
+  "What are Binh's tech stack and strengths?",
 ];
 type QuestionSource = 'typed' | 'suggested';
 type Exchange = { question: string; source: QuestionSource; response?: ChatResponse; error?: ApiError };
@@ -80,7 +80,7 @@ export function ChatPanel({ projectId, health, onRefresh, onFilter }: {
 
   return <section className="chat-panel" aria-labelledby="chat-heading">
     <div className="chat-title"><MessageOutlined /><h2 id="chat-heading">Ask about the work</h2></div>
-    <p className="chat-intro">Ask me anything about my portfolio projects. I can summarize projects, explain technical decisions, or find specific technologies.</p>
+    <p className="chat-intro">Ask about Binh's projects and experience. I can summarize a project, explain a technical decision, or find where a technology was used.</p>
     {health?.chat === 'missing_api_key' && <div className="chat-setup" role="status">
       <strong>Chat is not connected yet.</strong>
       <p>You can still explore the full case study.</p>
@@ -110,13 +110,13 @@ export function ChatPanel({ projectId, health, onRefresh, onFilter }: {
           <Trace events={exchange.error.trace} />
         </div>}
       </div>)}
-      {loading && <div className="chat-loading" role="status"><Spin size="small" /><span>Looking into the project…</span></div>}
+      {loading && <div className="chat-loading" role="status"><Spin size="small" /><span>Looking into it…</span></div>}
       <div ref={end} />
     </div>
     <form className="chat-form" onSubmit={event => { event.preventDefault(); void ask(question); }}>
-      <label className="sr-only" htmlFor="project-question">Your question about this project</label>
+      <label className="sr-only" htmlFor="project-question">{projectId ? 'Your question about this project' : "Your question about Binh's work"}</label>
       <Input.TextArea id="project-question" ref={input} value={question} maxLength={2000}
-        autoSize={{ minRows: 2, maxRows: 5 }} placeholder="Ask about this project…"
+        autoSize={{ minRows: 2, maxRows: 5 }} placeholder={projectId ? 'Ask about this project…' : "Ask about Binh's work…"}
         onChange={event => { setQuestion(event.target.value); setSource('typed'); }}
         onKeyDown={event => {
           if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
