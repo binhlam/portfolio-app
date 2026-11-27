@@ -104,7 +104,7 @@ export function AdminProjects({ onProjectSaved, onProjectsReordered }: Props) {
       if (!response.ok) {
         if (response.status === 401) navigate('/admin/login');
         throw new Error(response.status === 409
-          ? 'This post changed. Refresh before publishing or unpublishing.'
+          ? 'This project changed. Refresh before publishing or unpublishing.'
           : 'Could not update publication status. Please try again.');
       }
       const saved: Project = await response.json();
@@ -158,8 +158,8 @@ export function AdminProjects({ onProjectSaved, onProjectsReordered }: Props) {
         <h2>Projects</h2>
         <Button type="primary" size="large" onClick={() => navigate('/admin/projects/new')}>New project</Button>
       </div>
-      <p style={{ color: '#666', marginBottom: 24 }}>Drag the handle or use the arrows to arrange projects within each section. Changes save automatically and set the order on the Projects page. Drafts are private until you click Publish. Publishing keeps the saved order. Archived posts keep their place when restored.</p>
-      <label style={{display:'flex',gap:10,alignItems:'center',marginBottom:24}}><Switch aria-label="Show archived posts" checked={showArchived} onChange={setShowArchived} disabled={busy}/> Show archived posts <span style={{color:'#777'}}>({projects.filter(p=>p.archive).length} archived)</span></label>
+      <p style={{ color: '#666', marginBottom: 24 }}>Drag the handle or use the arrows to arrange projects within each section. Changes save automatically and set the order on the Projects page. Drafts are private until you click Publish. Publishing keeps the saved order. Archived projects keep their place when restored.</p>
+      <label style={{display:'flex',gap:10,alignItems:'center',marginBottom:24}}><Switch aria-label="Show archived projects" checked={showArchived} onChange={setShowArchived} disabled={busy}/> Show archived projects <span style={{color:'#777'}}>({projects.filter(p=>p.archive).length} archived)</span></label>
       {sectionTypes.map(type => {
         const items = orderedProjects(projects.filter(item => categoryOf(item) === type && (showArchived || !item.archive)));
         const canOrder = categories.includes(type);
@@ -188,7 +188,7 @@ export function AdminProjects({ onProjectSaved, onProjectsReordered }: Props) {
               { title: 'Visibility', dataIndex: 'archive', key: 'archive', onCell: () => ({ 'data-label': 'Visibility' } as React.HTMLAttributes<HTMLElement>), width: 100, render: (archive: boolean) => <Tag color={archive ? 'default' : 'blue'}>{archive ? 'Archived' : 'Active'}</Tag> },
               { title: 'Actions', key: 'actions', onCell: () => ({ 'data-label': 'Actions' } as React.HTMLAttributes<HTMLElement>), width: 304, render: (_, record) => <div className="admin-project-actions">
                 <Button disabled={busy || (record.archive && record.status?.toLowerCase() !== 'published')}
-                  title={record.archive && record.status?.toLowerCase() !== 'published' ? 'Restore this post before publishing' : undefined}
+                  title={record.archive && record.status?.toLowerCase() !== 'published' ? 'Restore this project before publishing' : undefined}
                   onClick={event => { event.stopPropagation(); void setPublished(record); }}>
                   {record.status?.toLowerCase() === 'published' ? 'Unpublish' : 'Publish'}
                 </Button>

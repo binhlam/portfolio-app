@@ -31,14 +31,14 @@ describe('Public list after archive changes', () => {
     await screen.findByRole('heading', { name: 'Account recovery' });
     await user.click(screen.getByRole('link', { name: 'Manage posts' }));
     await user.click(await screen.findByRole('button', { name: 'Archive', exact: true }));
-    await user.click(screen.getByRole('switch',{name:'Show archived posts'}));
+    await user.click(screen.getByRole('switch',{name:'Show archived projects'}));
     await screen.findByText('Archived');
     await user.click(screen.getByRole('link', { name: 'Public projects', exact: true }));
     await screen.findByText('No case studies found for this category.');
     expect(screen.queryByRole('heading', { name: 'Account recovery' })).not.toBeInTheDocument();
     expect(saved.archive).toBe(true);
     await user.click(screen.getByRole('link', { name: 'Manage posts' }));
-    await user.click(await screen.findByRole('switch',{name:'Show archived posts'}));
+    await user.click(await screen.findByRole('switch',{name:'Show archived projects'}));
     await user.click(await screen.findByRole('button', { name: 'Restore', exact: true }));
     await screen.findByText('Active');
     await user.click(screen.getByRole('link', { name: 'Public projects', exact: true }));

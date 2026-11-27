@@ -240,7 +240,7 @@ export function AdminProjectEditor({ onProjectSaved }: { onProjectSaved?: (proje
         {!isNew && <Form.Item name="id" hidden><Input /></Form.Item>}
         
         <Form.Item name="title" label="Title" rules={[{ required: true }]}>
-          <Input size="large" placeholder="Enter post title..." />
+          <Input size="large" placeholder="Enter project title..." />
         </Form.Item>
 
         <Form.Item label="Thumbnail">
@@ -272,7 +272,7 @@ export function AdminProjectEditor({ onProjectSaved }: { onProjectSaved?: (proje
           </Form.Item>
         </Space>
 
-        <Form.Item name="archive" label="Archive post" valuePropName="checked" extra="Archived posts stay saved and are hidden from the public project list.">
+        <Form.Item name="archive" label="Archive project" valuePropName="checked" extra="Archived projects stay saved and are hidden from the public project list.">
           <Switch checkedChildren="Archived" unCheckedChildren="Active" />
         </Form.Item>
 

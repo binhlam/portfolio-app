@@ -1206,3 +1206,21 @@ html, body {
 }
 /* The column keeps the page width, so a wide table scrolls inside it instead of stretching it. */
 .case-study { width: 100%; min-width: 0; }
+
+/* Docked assistant (wide screens): the page is narrower, so the layout follows the space that is left. */
+@media (min-width: 1280px) {
+  .portfolio-app--chat-docked .project-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); }
+  .portfolio-app--chat-docked .article-body figure:has(img),
+  .portfolio-app--chat-docked .article-body table { width: 100%; margin-inline: 0 !important; }
+}
+@media (min-width: 1280px) and (max-width: 1599px) {
+  .portfolio-app--chat-docked .main-content { padding-inline: 36px; }
+}
+@media (min-width: 1720px) {
+  .portfolio-app--chat-docked .article-body figure:has(img),
+  .portfolio-app--chat-docked .article-body table { width: calc(100% + 160px); margin-inline: -80px !important; }
+}
+/* Phone tables scroll sideways; wider cells keep rows from growing tall around one long value. */
+@media (max-width: 767px) {
+  .article-body th, .article-body td { min-width: 10em; }
+}

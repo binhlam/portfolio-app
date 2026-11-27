@@ -14,7 +14,7 @@ export function ProjectCard({ project }: { project: Project }) {
         cover={
           <Link to={projectUrl} className="project-card-cover" tabIndex={-1} aria-hidden="true">
             {project.thumbnail ? (
-              <img src={project.thumbnail} alt={project.title} style={{ width: '100%', height: '140px', objectFit: 'cover' }} />
+              <img src={project.thumbnail} alt={project.title} style={{ width: '100%', height: '140px', objectFit: 'contain' }} />
             ) : (
               <>
                 <span className="project-card-cover-label">{project.technologies.slice(0, 2).join(' / ')}</span>

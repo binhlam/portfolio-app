@@ -136,3 +136,27 @@
 .floating-chat-wrapper[data-compact='true'] .chat-footnote { margin-block: 5px; font-size: 10px; }
 .floating-chat-wrapper[data-compact='true'] .chat-conversation { padding-block: 6px; }
 @media (prefers-reduced-motion: reduce) { .floating-chat-container { animation: none; } }
+
+/* Closed state: a short label beside the button tells visitors the assistant is there. */
+.floating-chat-hint {
+  position: absolute; right: 68px; bottom: 8px; display: flex; align-items: center; gap: 2px;
+  padding: 4px 4px 4px 14px; border-radius: 22px; background: #fff; border: 1px solid #e3e3e3;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, .12); white-space: nowrap; animation: chatSlideUp .25s ease-out .6s both;
+}
+.floating-chat-hint button { border: 0; background: none; cursor: pointer; font: inherit; color: #242424; }
+.floating-chat-hint-text { padding: 6px 2px; font-size: 14px; font-weight: 500; }
+.floating-chat-hint-close { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; color: #767676 !important; font-size: 11px !important; }
+.floating-chat-hint-close:hover { background: #f1f1f1; }
+.floating-chat-hint button:focus-visible { outline: 3px solid #719463; outline-offset: 2px; border-radius: 16px; }
+@media (prefers-reduced-motion: reduce) { .floating-chat-hint { animation: none; } }
+
+/* Wide screens: the open assistant sits in its own column and the page gives up that width, so nothing is covered. */
+@media (min-width: 1280px) {
+  .portfolio-app { --chat-dock-width: clamp(350px, 27vw, 430px); }
+  .portfolio-app--chat-docked .page-grid { padding-right: calc(var(--chat-dock-width) + 32px); }
+  .floating-chat-wrapper.is-docked { top: 94px; bottom: 16px; right: 16px; width: var(--chat-dock-width); }
+  .floating-chat-wrapper.is-docked .floating-chat-container {
+    width: 100%; max-width: none; height: 100%; border-radius: 16px; box-shadow: 0 2px 12px rgba(0, 0, 0, .06); animation: none;
+  }
+  .floating-chat-wrapper.is-docked .floating-chat-toggle { display: none; }
+}
