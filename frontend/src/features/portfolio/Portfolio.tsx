@@ -110,7 +110,7 @@ function ProjectDetail({ onAsk }: { onAsk: () => void }) {
   return <ArticleReader key={project.id} contentKey={project}>
     {updated && <div role="status" aria-live="polite" style={{ position: 'fixed', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', width: 'max-content', maxWidth: 'calc(100vw - 32px)', boxSizing: 'border-box', zIndex: 2000, background: '#172b36', color: '#fff', padding: '16px 24px', borderRadius: 12, boxShadow: '0 6px 30px #0003', pointerEvents: 'none' }}>This article has been updated. You are reading the latest version.</div>}
     <Link to="/" className="back-link"><ArrowLeftOutlined /> All projects</Link>
-    {project.thumbnail && <img className="case-study-cover" src={project.thumbnail} alt="" style={{ width: '100%', maxHeight: '400px', objectFit: 'cover', borderRadius: '12px', marginBottom: '2rem' }} />}
+    {project.thumbnail && <img className="case-study-cover" src={project.thumbnail} alt="" style={{ width: '100%', maxHeight: '400px', objectFit: 'contain', background: '#f1f5ef', borderRadius: '12px', marginBottom: '2rem' }} />}
     <header><p className="eyebrow">{project.project_type ? project.project_type.toUpperCase() : (project.context.includes('Academic') ? 'ACADEMIC PROJECT' : 'PROFESSIONAL EXPERIENCE')} / {project.year}</p><h1>{project.title}</h1><p className="case-summary">{project.summary}</p>
       <div className="case-byline"><Avatar size={40} src="/profile.jpg" alt="Thai Binh Lam" /><div><strong>Thai Binh Lam</strong><span>{project.context}</span></div>
       </div>

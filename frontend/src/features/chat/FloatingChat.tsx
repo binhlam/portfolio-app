@@ -18,6 +18,15 @@ export function FloatingChat({ projectId, health, onRefresh, onFilter, isOpen, s
   const [hintDismissed, setHintDismissed] = useState(() => readHintDismissed());
   const dismissHint = () => { setHintDismissed(true); try { sessionStorage.setItem(HINT_KEY, '1'); } catch { /* storage may be blocked */ } };
   useEffect(() => { if (isOpen) dismissHint(); }, [isOpen]);
+  // The label floats over the page, so it steps aside while the visitor is reading further down.
+  const [scrolledAway, setScrolledAway] = useState(false);
+  useEffect(() => {
+    // The page scrolls on <body> (html and body both clip overflow-x), so read both and listen in the capture phase.
+    const update = () => setScrolledAway(Math.max(window.scrollY, document.body.scrollTop) > 160);
+    update();
+    document.addEventListener('scroll', update, { passive: true, capture: true });
+    return () => document.removeEventListener('scroll', update, { capture: true });
+  }, []);
 
   // Browser chrome and the keyboard can shrink the visual viewport separately.
   useEffect(() => {
@@ -56,7 +65,7 @@ export function FloatingChat({ projectId, health, onRefresh, onFilter, isOpen, s
           </div>
         </div>
       )}
-      {!isOpen && !hintDismissed && (
+      {!isOpen && !hintDismissed && !scrolledAway && (
         <div className="floating-chat-hint">
           <button type="button" className="floating-chat-hint-text" onClick={() => setIsOpen(true)}>Ask the AI about Binh&rsquo;s work</button>
           <button type="button" className="floating-chat-hint-close" aria-label="Dismiss chat hint" onClick={dismissHint}><CloseOutlined aria-hidden="true" /></button>
