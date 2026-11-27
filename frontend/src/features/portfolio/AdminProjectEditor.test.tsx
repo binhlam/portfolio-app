@@ -103,11 +103,10 @@ it('saves a real body edit with ordinary spaces instead of &nbsp;', async () => 
   expect(payload.body_html).not.toContain('&nbsp;');
 });
 
-it('locks the body of a post with tables so saving cannot damage it', async () => {
+it('keeps a post with tables editable and saves an untouched body unchanged', async () => {
   const saved = await renderEditor({ ...stored, body_html: tableBody });
-  expect(screen.getByText('Body editing is disabled for this post')).toBeInTheDocument();
-  expect(screen.getByTestId('quill')).toHaveAttribute('data-readonly', 'true');
-  await userEvent.click(screen.getByRole('button', { name: 'force user edit' }));
+  expect(screen.queryByText('Body editing is disabled for this post')).not.toBeInTheDocument();
+  expect(screen.getByTestId('quill')).toHaveAttribute('data-readonly', 'false');
   const payload = await savedPayload(saved);
   expect(payload.body_html).toBe(tableBody);
 });

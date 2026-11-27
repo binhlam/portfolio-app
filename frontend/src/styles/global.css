@@ -1097,6 +1097,21 @@ html, body {
   margin-bottom: 0;
 }
 
+/* Caption toolbar button and the table block kept intact by the editor. */
+.ql-snow.ql-toolbar button.ql-caption { width: auto; font-size: 12px; font-weight: 600; }
+.ql-snow.ql-toolbar button.ql-caption::after { content: 'Caption'; }
+.ql-editor .ql-table-block { margin: 12px 0; padding: 8px; overflow-x: auto; border: 1px dashed #c9d3c2; border-radius: 6px; background: #fafbf8; cursor: default; }
+.ql-editor .ql-table-block table { border-collapse: collapse; font-size: 13px; }
+.ql-editor .ql-table-block th, .ql-editor .ql-table-block td { border: 1px solid #dfe5da; padding: 4px 8px; text-align: left; vertical-align: top; }
+
+/* A figure caption while it is being edited (stored as <figcaption>). */
+.ql-editor p.ql-caption-figure {
+  color: #6a7464;
+  font-size: 13px;
+  border-left: 2px solid #c9d3c2;
+  padding-left: 8px;
+}
+
 /* Ensure code blocks or pre wrap too if needed, or at least don't push the page */
 .ql-editor pre, .article-body pre {
   white-space: pre-wrap !important;

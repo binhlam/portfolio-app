@@ -1,8 +1,10 @@
 """Sanitize authored HTML and derive the same article text for public MCP retrieval."""
 
+import re
 from html import escape
+from html import unescape as html_unescape
 from html.parser import HTMLParser
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 import bleach
 
@@ -72,6 +74,60 @@ def allowed_attribute(tag, name, value):
             )
         )
     return name in {"src", "href"} and tag in {"img", "a"} and safe_url(value)
+
+
+_YOUTUBE_ID = r"[A-Za-z0-9_-]{11}"
+_VIDEO_URL = r"https://[^\s\"'<>]+"
+
+
+def video_embed_url(value: str) -> str | None:
+    """Return the embeddable URL for a supported YouTube or Google Drive link, else None."""
+    try:
+        url = urlparse(html_unescape(value.strip()))
+    except ValueError:
+        return None
+    if url.scheme != "https" or url.username or url.password:
+        return None
+    host = (url.hostname or "").removeprefix("www.").removeprefix("m.")
+    video_id = None
+    if host == "youtu.be":
+        video_id = url.path.strip("/")
+    elif host in {"youtube.com", "youtube-nocookie.com"}:
+        if url.path == "/watch":
+            video_id = (parse_qs(url.query).get("v") or [""])[0]
+        else:
+            parts = url.path.strip("/").split("/")
+            if len(parts) == 2 and parts[0] in {"embed", "shorts", "live"}:
+                video_id = parts[1]
+    elif host == "drive.google.com":
+        match = re.fullmatch(r"/file/d/([A-Za-z0-9_-]+)(?:/[a-z]*)?", url.path)
+        return f"https://drive.google.com/file/d/{match.group(1)}/preview" if match else None
+    if video_id and re.fullmatch(_YOUTUBE_ID, video_id):
+        return f"https://www.youtube.com/embed/{video_id}"
+    return None
+
+
+def embed_video_links(value: str) -> str:
+    """Turn a paragraph that holds only a supported video link into a playable embed, and point
+    an iframe that carries a watch/share link at the embeddable URL. Other content is untouched."""
+
+    def iframe(match: re.Match) -> str:
+        embed = video_embed_url(match.group(2))
+        return f"{match.group(1)}{escape(embed, quote=True)}{match.group(3)}" if embed else match.group(0)
+
+    def paragraph(match: re.Match) -> str:
+        embed = video_embed_url(match.group("href") or match.group("text"))
+        if not embed or (match.group("href") and video_embed_url(match.group("text")) is None):
+            return match.group(0)
+        return f'<iframe class="ql-video" src="{escape(embed, quote=True)}"></iframe>'
+
+    value = re.sub(r'(<iframe\b[^>]*?\bsrc=")([^"]*)(")', iframe, value, flags=re.I)
+    return re.sub(
+        rf'<p>\s*(?:<a\b[^>]*?\bhref="(?P<href>{_VIDEO_URL})"[^>]*>)?\s*(?P<text>{_VIDEO_URL})\s*(?:</a>)?\s*</p>',
+        paragraph,
+        value,
+        flags=re.I,
+    )
 
 
 def sanitize_html(value: str) -> str:
@@ -150,7 +206,7 @@ def apply_body_edits(body_html: str, edits: list[dict]) -> str:
 def normalize_project(candidate: dict, changes: dict) -> dict:
     result = dict(candidate)
     if "body_html" in changes:
-        result["body_html"] = sanitize_html(changes["body_html"] or "")
+        result["body_html"] = sanitize_html(embed_video_links(changes["body_html"] or ""))
         parser = ArticleText()
         parser.feed(result["body_html"])
         parser.section()
