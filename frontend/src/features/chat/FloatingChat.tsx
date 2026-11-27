@@ -1,16 +1,23 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from 'antd';
 import { MessageOutlined, CloseOutlined } from '@ant-design/icons';
 import type { Health } from '../../shared/api/client';
 import { ChatPanel } from './ChatPanel';
 import './FloatingChat.css';
 
-export function FloatingChat({ projectId, health, onRefresh, onFilter, isOpen, setIsOpen }: {
+const HINT_KEY = 'portfolio-chat-hint-dismissed';
+const readHintDismissed = () => { try { return sessionStorage.getItem(HINT_KEY) === '1'; } catch { return false; } };
+
+export function FloatingChat({ projectId, health, onRefresh, onFilter, isOpen, setIsOpen, docked = false }: {
   projectId: string | null; health: Health | null; onRefresh: () => void;
-  onFilter?: (tech: string[] | null) => void; isOpen: boolean; setIsOpen: (open: boolean) => void;
+  onFilter?: (tech: string[] | null) => void; isOpen: boolean; setIsOpen: (open: boolean) => void; docked?: boolean;
 }) {
   const wrapper = useRef<HTMLDivElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
+  // The closed button alone is easy to miss, so a short label points to it until it is used or dismissed.
+  const [hintDismissed, setHintDismissed] = useState(() => readHintDismissed());
+  const dismissHint = () => { setHintDismissed(true); try { sessionStorage.setItem(HINT_KEY, '1'); } catch { /* storage may be blocked */ } };
+  useEffect(() => { if (isOpen) dismissHint(); }, [isOpen]);
 
   // Browser chrome and the keyboard can shrink the visual viewport separately.
   useEffect(() => {
@@ -36,7 +43,7 @@ export function FloatingChat({ projectId, health, onRefresh, onFilter, isOpen, s
   const close = () => { setIsOpen(false); requestAnimationFrame(() => toggle.current?.focus()); };
 
   return (
-    <div ref={wrapper} className={`floating-chat-wrapper${isOpen ? ' is-open' : ''}`}
+    <div ref={wrapper} className={`floating-chat-wrapper${isOpen ? ' is-open' : ''}${docked ? ' is-docked' : ''}`}
       onKeyDown={event => { if (isOpen && event.key === 'Escape') { event.stopPropagation(); close(); } }}>
       {isOpen && (
         <div id="portfolio-assistant" className="floating-chat-container" role="region" aria-labelledby="portfolio-assistant-title">
@@ -47,6 +54,12 @@ export function FloatingChat({ projectId, health, onRefresh, onFilter, isOpen, s
           <div className="floating-chat-body">
             <ChatPanel key={projectId || 'home'} projectId={projectId} health={health} onRefresh={onRefresh} onFilter={onFilter} />
           </div>
+        </div>
+      )}
+      {!isOpen && !hintDismissed && (
+        <div className="floating-chat-hint">
+          <button type="button" className="floating-chat-hint-text" onClick={() => setIsOpen(true)}>Ask the AI about Binh&rsquo;s work</button>
+          <button type="button" className="floating-chat-hint-close" aria-label="Dismiss chat hint" onClick={dismissHint}><CloseOutlined aria-hidden="true" /></button>
         </div>
       )}
       <Button ref={toggle} className="floating-chat-toggle" type="primary" size="large"

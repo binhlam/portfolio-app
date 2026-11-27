@@ -63,7 +63,7 @@ describe('AdminProjects', () => {
     await user.click(await screen.findByRole('button', { name: 'Archive', exact: true }));
     expect(JSON.parse((global.fetch as any).mock.calls[1][1].body)).toEqual({ ...project, archive: true });
     expect(screen.queryByText('Original')).not.toBeInTheDocument();
-    await user.click(screen.getByRole('switch',{name:'Show archived posts'}));
+    await user.click(screen.getByRole('switch',{name:'Show archived projects'}));
     expect(screen.getByText('Archived')).toBeInTheDocument();
     expect(onProjectSaved).toHaveBeenNthCalledWith(1, { ...project, archive: true });
     await user.click(await screen.findByRole('button', { name: 'Restore', exact: true }));
@@ -142,7 +142,7 @@ it('keeps a stale draft unpublished when the server rejects publication', async 
   const user = userEvent.setup();
   render(<BrowserRouter><AdminProjects onProjectSaved={onProjectSaved} /></BrowserRouter>);
   await user.click(await screen.findByRole('button', { name: 'Publish', exact: true }));
-  expect(await screen.findByText('This post changed. Refresh before publishing or unpublishing.')).toBeInTheDocument();
+  expect(await screen.findByText('This project changed. Refresh before publishing or unpublishing.')).toBeInTheDocument();
   expect(screen.getByText('DRAFT')).toBeInTheDocument();
   expect(onProjectSaved).not.toHaveBeenCalled();
 });
@@ -153,6 +153,6 @@ it('requires restoring an archived draft before publishing', async () => {
   ] });
   const user = userEvent.setup();
   render(<BrowserRouter><AdminProjects /></BrowserRouter>);
-  await user.click(await screen.findByRole('switch', { name: 'Show archived posts' }));
+  await user.click(await screen.findByRole('switch', { name: 'Show archived projects' }));
   expect(await screen.findByRole('button', { name: 'Publish', exact: true })).toBeDisabled();
 });

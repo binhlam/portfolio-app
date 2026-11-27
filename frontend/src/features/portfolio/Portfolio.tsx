@@ -3,7 +3,7 @@ import { useLiveProject } from "./useLiveProject";
 import { sanitizeArticleHtml } from "../../shared/api/articleHtml";
 import { AdminResourcePage } from './AdminDashboard';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Avatar, Button, Dropdown, Skeleton, Tag, Row, Col, message } from 'antd';
+import { Alert, Avatar, Button, Dropdown, Skeleton, Space, Tag, Row, Col, message } from 'antd';
 import { GoogleOAuthProvider, GoogleLogin } from '@react-oauth/google';
 import { ArrowLeftOutlined, ArrowRightOutlined, AppstoreOutlined, DashboardOutlined, GithubOutlined, LinkedinOutlined, LogoutOutlined, MailOutlined, MessageOutlined, PhoneOutlined, UserOutlined } from '@ant-design/icons';
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
@@ -104,7 +104,7 @@ function ProjectDetail({ onAsk }: { onAsk: () => void }) {
   }, [project]);
 
   if (error) return <Alert type="warning" title="This case study couldn't be loaded" description={error}
-    action={<Button onClick={() => setAttempt(value => value + 1)}>Retry</Button>} />;
+    action={<Space><Link to="/projects">All projects</Link><Button onClick={() => setAttempt(value => value + 1)}>Retry</Button></Space>} />;
   if (!project) return <Skeleton active paragraph={{ rows: 8 }} />;
 
   return <ArticleReader key={project.id} contentKey={project}>
@@ -285,8 +285,12 @@ function AdminAvatar() {
   );
 }
 
+const CHAT_DOCK_QUERY = '(min-width: 1280px)';
+
 export function Portfolio() {
-  const [isChatOpen, setIsChatOpen] = useState(false);
+  // Wide screens have room for the assistant beside the page, so it starts open and docked there.
+  const [isWideScreen, setIsWideScreen] = useState(() => window.matchMedia?.(CHAT_DOCK_QUERY).matches ?? false);
+  const [isChatOpen, setIsChatOpen] = useState(() => window.matchMedia?.(CHAT_DOCK_QUERY).matches ?? false);
   const [activeChatProjectId, setActiveChatProjectId] = useState<string | null>(null);
   const [projects, setProjects] = useState<Project[]>([]);
   const [health, setHealth] = useState<Health | null>(null);
@@ -349,6 +353,15 @@ export function Portfolio() {
     import('../../shared/api/client').then(m => m.trackView(location.pathname));
   }, [location.pathname]);
 
+  useEffect(() => {
+    const query = window.matchMedia?.(CHAT_DOCK_QUERY);
+    if (!query) return;
+    const update = () => setIsWideScreen(query.matches);
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  }, []);
+  const isChatDocked = isChatOpen && isWideScreen && !isAdminRoute;
+
   const urlProjectId = location.pathname.startsWith('/projects/') ? location.pathname.split('/')[2] : null;
 
   useEffect(() => {
@@ -358,7 +371,7 @@ export function Portfolio() {
   }, [location.pathname]);
 
   return (
-    <div className={`portfolio-app${isAdminRoute ? ' portfolio-app--admin' : ''}`}>
+    <div className={`portfolio-app${isAdminRoute ? ' portfolio-app--admin' : ''}${isChatDocked ? ' portfolio-app--chat-docked' : ''}`}>
     <a className="skip-link" href="#main-content">Skip to content</a>
     <header className="site-header"><Link className="wordmark" to="/" aria-label="binhlam, home">binhlam<span>.</span></Link>{isAdminRoute ? <span className="header-admin-badge">Admin</span> : <span className="header-caption">Notes on building software</span>}
       <div className="header-actions">
@@ -391,7 +404,7 @@ export function Portfolio() {
       
     </main>
     </div>
-    {!isAdminRoute && <FloatingChat projectId={activeChatProjectId} health={health} onRefresh={() => setAttempt(value => value + 1)} onFilter={setActiveFilter} isOpen={isChatOpen} setIsOpen={setIsChatOpen} />}
+    {!isAdminRoute && <FloatingChat projectId={activeChatProjectId} health={health} onRefresh={() => setAttempt(value => value + 1)} onFilter={setActiveFilter} isOpen={isChatOpen} setIsOpen={setIsChatOpen} docked={isChatDocked} />}
   </div>
   );
 }
