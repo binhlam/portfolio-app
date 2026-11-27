@@ -360,7 +360,7 @@ export function Portfolio() {
   return (
     <div className={`portfolio-app${isAdminRoute ? ' portfolio-app--admin' : ''}`}>
     <a className="skip-link" href="#main-content">Skip to content</a>
-    <header className="site-header"><Link className="wordmark" to="/">Thai Binh Lam<span>.</span></Link>{isAdminRoute ? <span className="header-admin-badge">Admin</span> : <span className="header-caption">Notes on building software</span>}
+    <header className="site-header"><Link className="wordmark" to="/" aria-label="binhlam, home">binhlam<span>.</span></Link>{isAdminRoute ? <span className="header-admin-badge">Admin</span> : <span className="header-caption">Notes on building software</span>}
       <div className="header-actions">
         {!isAdminRoute && localStorage.getItem('admin-token') && <AdminAvatar />}
       </div>
