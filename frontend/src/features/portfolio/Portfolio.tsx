@@ -403,7 +403,6 @@ function SideNav() {
       <NavLink to="/about"><UserOutlined /> About</NavLink><NavLink to="/projects"><AppstoreOutlined /> Projects</NavLink>
     </div>
     <div className="nav-bottom"><span>Software engineer<br />Master's student</span>
-      <a href="https://github.com/binhlam" target="_blank" rel="noreferrer"><GithubOutlined /> GitHub ↗</a>
     </div>
   </nav>
   );
