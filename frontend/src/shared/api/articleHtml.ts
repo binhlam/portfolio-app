@@ -19,6 +19,9 @@ export function sanitizeArticleHtml(html: string): string {
     if (!allowed) frame.remove();
     else {
       frame.setAttribute("loading", "lazy");
+      // Stored embeds carry only src; add what the player needs for full screen and playback.
+      frame.setAttribute("allowfullscreen", "");
+      frame.setAttribute("allow", "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share");
       frame.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
       if (!frame.title) frame.title = "Embedded media";
     }

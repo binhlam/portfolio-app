@@ -1,18 +1,15 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
-import { Alert, Button, Input, Upload, Form, message, Card, Space, Select, Modal, Divider, Switch } from 'antd';
+import { Button, Input, Upload, Form, message, Card, Space, Select, Modal, Divider, Switch } from 'antd';
 import { UploadOutlined } from '@ant-design/icons';
 import type { Project } from '../../shared/api/client';
 import { useParams, useNavigate } from 'react-router-dom';
 import _ReactQuill from 'react-quill-new';
 import 'react-quill-new/dist/quill.snow.css';
+import { embedVideoLinkLines, registerArticleFormats, toEditorHtml, toggleCaption, toStoredHtml, videoEmbedUrl } from './editorHtml';
 
 const ReactQuill = _ReactQuill as unknown as any; // hack for vite CJS interop if needed
 const QuillComponent = ReactQuill.default ? ReactQuill.default : ReactQuill;
-
-// Quill 2.0.3 getSemanticHTML() writes every space as &nbsp;; store ordinary spaces instead.
-const toStoredHtml = (html: string) => html.replaceAll('&nbsp;', ' ');
-// Quill has no table module here, so loading a table into it flattens the table.
-const containsTable = (html: string) => /<table[\s>]/i.test(html);
+registerArticleFormats(QuillComponent.Quill ?? ReactQuill.Quill);
 
 export function AdminProjectEditor({ onProjectSaved }: { onProjectSaved?: (project: Project) => void }) {
   const { id } = useParams();
@@ -26,7 +23,6 @@ export function AdminProjectEditor({ onProjectSaved }: { onProjectSaved?: (proje
   const [editorHtml, setEditorHtml] = useState('');
   const [storedBodyHtml, setStoredBodyHtml] = useState('');
   const [editedBodyHtml, setEditedBodyHtml] = useState<string | null>(null);
-  const bodyLocked = containsTable(storedBodyHtml);
   const [articleData, setArticleData] = useState<{revision:number;contributions:string[];sections:Project["sections"];evidence:Project["evidence"];limitations:string[]}>({ revision:0,contributions: [], sections: [], evidence: [], limitations: [] });
   const [refresh,setRefresh]=useState(0);
   useEffect(()=>{const handler=()=>setRefresh(v=>v+1);window.addEventListener('portfolio:projects-updated',handler);return()=>window.removeEventListener('portfolio:projects-updated',handler);},[]);
@@ -65,7 +61,7 @@ export function AdminProjectEditor({ onProjectSaved }: { onProjectSaved?: (proje
           setArticleData({ revision: data.revision, contributions: data.contributions || [], sections: data.sections || [], evidence: data.evidence || [], limitations: data.limitations || [] });
           setStoredBodyHtml(data.body_html || '');
           setEditedBodyHtml(null);
-          setEditorHtml(html);
+          setEditorHtml(toEditorHtml(html));
           setThumbnailUrl(data.thumbnail || '');
         });
     }
@@ -114,20 +110,14 @@ export function AdminProjectEditor({ onProjectSaved }: { onProjectSaved?: (proje
     if (!videoUrl) return;
     const editor = quillRef.current?.getEditor();
     if (editor) {
-      let embedUrl = videoUrl;
-      if (videoUrl.includes('youtube.com/watch?v=')) {
-        const videoId = new URL(videoUrl).searchParams.get('v');
-        embedUrl = `https://www.youtube.com/embed/${videoId}`;
-      } else if (videoUrl.includes('youtu.be/')) {
-        const videoId = videoUrl.split('youtu.be/')[1].split('?')[0];
-        embedUrl = `https://www.youtube.com/embed/${videoId}`;
-      } else if (videoUrl.includes('drive.google.com/file/d/')) {
-        const match = videoUrl.match(/\/d\/([a-zA-Z0-9_-]+)/);
-        if (match) {
-          embedUrl = `https://drive.google.com/file/d/${match[1]}/preview`;
-        }
+      const embedUrl = videoEmbedUrl(videoUrl);
+      if (!embedUrl) {
+        message.error('Only YouTube and Google Drive file links can be embedded.');
+        return;
       }
-      editor.insertEmbed(videoSelection ? videoSelection.index : 0, 'video', embedUrl, 'user');
+      const index = videoSelection ? videoSelection.index : 0;
+      editor.insertEmbed(index, 'video', embedUrl, 'user');
+      editor.setSelection(index + 1, 0, 'silent');
     }
     setIsVideoModalOpen(false);
     setVideoUrl('');
@@ -164,18 +154,27 @@ export function AdminProjectEditor({ onProjectSaved }: { onProjectSaved?: (proje
     };
   };
 
+  useEffect(() => {
+    const editor = quillRef.current?.getEditor?.();
+    if (!editor) return;
+    const onTextChange = (delta: unknown, _old: unknown, source: string) => embedVideoLinkLines(editor, delta, source);
+    editor.on('text-change', onTextChange);
+    return () => editor.off('text-change', onTextChange);
+  }, []);
+
   const modules = useMemo(() => ({
     toolbar: {
       container: [
         [{ 'header': [1, 2, 3, false] }],
         ['bold', 'italic', 'underline', 'strike', 'blockquote'],
         [{'list': 'ordered'}, {'list': 'bullet'}],
-        ['link', 'image', 'video'],
+        ['link', 'image', 'video', 'caption'],
         ['clean']
       ],
       handlers: {
         image: imageHandler,
-        video: videoHandler
+        video: videoHandler,
+        caption(this: any) { toggleCaption(this.quill); }
       }
     }
   }), []);
@@ -184,7 +183,6 @@ export function AdminProjectEditor({ onProjectSaved }: { onProjectSaved?: (proje
     setEditorHtml(html);
     // Quill also fires on load and on programmatic updates (source 'api'); only a user edit
     // makes the body dirty. Once dirty, later changes are tracked too.
-    if (bodyLocked) return;
     setEditedBodyHtml(prev => (source === 'user' || prev !== null ? toStoredHtml(html) : prev));
   };
 
@@ -197,7 +195,7 @@ export function AdminProjectEditor({ onProjectSaved }: { onProjectSaved?: (proje
       ...articleData,
       archive: values.archive ?? false,
       // Always send body_html: when it is missing, the backend rebuilds the body from sections.
-      body_html: bodyLocked || editedBodyHtml === null ? storedBodyHtml : editedBodyHtml
+      body_html: editedBodyHtml === null ? storedBodyHtml : editedBodyHtml
     };
 
     try {
@@ -287,22 +285,15 @@ export function AdminProjectEditor({ onProjectSaved }: { onProjectSaved?: (proje
         </Form.Item>
 
         <Form.Item label="Body Content">
-          {bodyLocked && (
-            <Alert
-              type="warning"
-              showIcon
-              style={{ marginBottom: 12 }}
-              message="Body editing is disabled for this post"
-              description="The body contains an HTML table, which this editor cannot preserve. Saving keeps the stored body unchanged; the preview below may not show the tables correctly."
-            />
-          )}
+          <p style={{ margin: '0 0 8px', color: '#6a7464', fontSize: 13 }}>
+            Paste a YouTube or Google Drive link on its own line to embed the video. To caption an image or video, type the caption on the next line and press Caption. Tables are kept as they are; their cells cannot be edited here.
+          </p>
           <div style={{ background: '#fff' }}>
             <QuillComponent 
               ref={quillRef}
               theme="snow" 
               value={editorHtml} 
               onChange={onBodyChange}
-              readOnly={bodyLocked}
               modules={modules}
               style={{ height: '600px', marginBottom: '60px' }}
             />
@@ -318,7 +309,7 @@ export function AdminProjectEditor({ onProjectSaved }: { onProjectSaved?: (proje
       </Form>
 
       <Modal title="Insert Video" open={isVideoModalOpen} onCancel={() => setIsVideoModalOpen(false)} footer={null}>
-        <p>Paste a YouTube, Vimeo, or Google Drive URL:</p>
+        <p>Paste a YouTube or Google Drive file link:</p>
         <Space.Compact style={{ width: '100%' }}>
           <Input placeholder="https://..." value={videoUrl} onChange={e => setVideoUrl(e.target.value)} onPressEnter={handleVideoUrlSubmit} />
           <Button type="primary" onClick={handleVideoUrlSubmit}>Insert Link</Button>
