@@ -1223,4 +1223,6 @@ html, body {
 /* Phone tables scroll sideways; wider cells keep rows from growing tall around one long value. */
 @media (max-width: 767px) {
   .article-body th, .article-body td { min-width: 10em; }
+  /* The last column usually holds the longest text; extra width keeps it from stretching the row. */
+  .article-body th:last-child, .article-body td:last-child { min-width: 16em; }
 }
