@@ -139,7 +139,7 @@ async def test_visitor_trace_holds_question_answer_tool_arguments_and_usage(trac
         assert span.attributes["langfuse.trace.tags"] == ("visitor-chat",)
 
 
-async def test_admin_trace_sends_no_command_or_tool_text(traced):
+async def test_admin_trace_holds_command_and_reply_but_no_tool_or_attachment_text(traced):
     observer, spans = traced
     tools = ObservedGateway(gateway(), observer, include_arguments=False)
     model = pinned(observer, response())
@@ -148,26 +148,30 @@ async def test_admin_trace_sends_no_command_or_tool_text(traced):
         model = "inner"
 
         async def execute(self, **kwargs):
-            await tools.call("edit_project_body", {"project_id": "p", "edits": [{"find": "secret draft"}]})
+            await tools.call("edit_project_body", {"project_id": "p", "edits": [{"find": "secret draft text"}]})
             await model._generate([], types.GenerateContentConfig())
-            return {"steps": [1, 2], "proposal": {"operations": [{}]}, "answer": "Prepared."}
+            return {"steps": [1, 2], "proposal": {"operations": [{}]}, "answer": "Prepared the edit for review."}
 
         async def revise(self, *args):
             return "revised"
 
     agent = ObservedAdminAgent(Agent(), observer)
-    await agent.execute(command="Rewrite the private draft", attachment=None)
+    attachment = SimpleNamespace(filename="cv.pdf", content=b"private attachment bytes")
+    await agent.execute(user_command="Fix the second paragraph of Part 3", user_email="owner@example.test",
+                        conversation_id="conversation-123456789", attachment=attachment, attached_document=None)
     assert await agent.revise("x") == "revised"
     assert agent.model == "inner"
     found = spans()
     root, tool = found["admin-agent"], found["edit_project_body"]
-    assert "langfuse.observation.input" not in root.attributes
-    assert "langfuse.observation.output" not in root.attributes
+    assert attr(root, "observation.input") == {"command": "Fix the second paragraph of Part 3", "attachment": True}
+    assert root.attributes["langfuse.observation.output"] == "Prepared the edit for review."
     assert attr(root, "observation.metadata.steps") == 2
     assert attr(root, "observation.metadata.operations") == 1
+    # Tool arguments, attachment content and the owner's e-mail never leave the server.
     assert "langfuse.observation.input" not in tool.attributes
-    assert not any("secret draft" in str(v) or "private draft" in str(v)
-                   for span in found.values() for v in span.attributes.values())
+    everything = " ".join(str(v) for span in found.values() for v in span.attributes.values())
+    for private in ("secret draft text", "private attachment bytes", "cv.pdf", "owner@example.test"):
+        assert private not in everything, private
     assert found["gemini-test-flash"].attributes["langfuse.trace.tags"] == ("admin-agent",)
 
 

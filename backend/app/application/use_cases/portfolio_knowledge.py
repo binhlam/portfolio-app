@@ -208,6 +208,35 @@ def sections(project: Project, focus: str = "all") -> list[dict]:
     return [s for s in blocks if not terms or any(t in s["heading"].casefold() for t in terms)]
 
 
+TOPIC_STOPWORDS = frozenset({"and", "the", "for", "with", "work", "data", "questions", "interview", "topic"})
+
+
+def resolve_topics(topic: str) -> tuple[list[InterviewTopic], str | None]:
+    """Interview topics for an exact ID, "all", or a keyword; never fails on an unknown name.
+
+    Models sometimes guess an ID that does not exist (for example "caching-redis"). A failed call costs
+    a round, so an unknown value is read as keywords against each topic's ID, title and technology
+    terms, and falls back to all topics. The note tells the model what was used and the valid IDs.
+    """
+    if topic == "all":
+        return list(TOPICS), None
+    exact = [t for t in TOPICS if t.id == topic]
+    if exact:
+        return exact, None
+    def keywords(text: str) -> set[str]:
+        # Short connecting words such as "and" appear in most titles and would match everything.
+        return {w for w in re.split(r"[^a-z0-9]+", text.casefold()) if len(w) > 2 and w not in TOPIC_STOPWORDS}
+
+    words = keywords(topic)
+    matched = [t for t in TOPICS if words & keywords(" ".join((t.id, t.title, *t.terms)))]
+    ids = ", ".join(t.id for t in TOPICS)
+    if matched:
+        return matched, (f"No interview topic is named '{topic}'; matched it to: "
+                         f"{', '.join(t.id for t in matched)}. Topic IDs: {ids}.")
+    return list(TOPICS), (f"No interview topic is named '{topic}' or matches it; showing all topics. "
+                          f"Topic IDs: {ids}. Project evidence below is not limited by topic.")
+
+
 def topic_matches(project: Project, topic: InterviewTopic) -> bool:
     # Classify the project's stated work, not concepts merely mentioned in reference figures or caveats.
     core = " ".join((project.title, project.summary, *project.contributions, *project.technologies))
@@ -302,17 +331,15 @@ class PortfolioKnowledge:
             projects = [p for p in projects if p.id == project_id]
             if not projects:
                 raise ProjectNotFound(project_id)
-        if topic != "all" and topic not in {t.id for t in TOPICS}:
-            raise ValueError("Unknown interview topic. Use list_portfolio_content to see topic IDs.")
+        chosen, topic_note = resolve_topics(topic)
         groups = []
-        for t in TOPICS:
-            if topic != "all" and t.id != topic:
-                continue
+        for t in chosen:
             matched = [p for p in projects if topic_matches(p, t)]
             if matched:
                 groups.append({"topic": t.id, "name": t.title, "questions": list(t.questions),
                                "answer_project_ids": [p.id for p in matched]})
-        return {"audience": audience, "general_questions": list(RECRUITER_QUESTIONS) if audience == "recruiter" else [
+        note = {"topic_note": topic_note} if topic_note else {}
+        return {**note, "audience": audience, "general_questions": list(RECRUITER_QUESTIONS) if audience == "recruiter" else [
                     "Which technical challenge did you address, and how did the implementation resolve it?",
                     "What limitations or failure cases does the current project account disclose?",
                     "Which outcomes are measurements and which are inspectable artifact counts?"],
