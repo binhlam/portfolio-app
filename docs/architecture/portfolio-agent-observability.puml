@@ -1,0 +1,59 @@
+@startuml
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 20
+skinparam defaultFontColor #243247
+skinparam ArrowColor #54657B
+skinparam ArrowFontSize 15
+skinparam ArrowThickness 1.4
+skinparam packageStyle rectangle
+skinparam packageBackgroundColor white
+skinparam packageBorderColor #A2B0BF
+skinparam rectangleBackgroundColor white
+skinparam rectangleBorderColor #A2B0BF
+skinparam componentStyle rectangle
+skinparam nodesep 26
+skinparam ranksep 34
+skinparam padding 12
+skinparam dpi 150
+hide stereotype
+left to right direction
+title Portfolio · AI agent observability with Langfuse
+
+actor "Visitor\nbrowser tab = session" as Visitor
+actor "Owner\nAdmin + Langfuse UI" as Owner
+
+package "AWS Cloud" {
+ package "<img:aws-icons/vpc.png> VPC · eu-central-1" #F8F7FC {
+  package "<img:aws-icons/public-subnet.png> Public subnet" #F0F8EE {
+   rectangle "<img:aws-icons/ec2.png>\nPublic EC2\nNginx / TLS\nNAT for outbound calls" as Edge
+  }
+  package "<img:aws-icons/private-subnet.png> Private subnet" #EDF6FA {
+   package "<img:aws-icons/ec2.png> Private EC2 · Docker · FastAPI" {
+    rectangle "Visitor chatbot\nbounded agent loop" as Chat
+    rectangle "Admin Agent\norchestrator + sub-agents" as Admin
+    rectangle "MCP tools\npublic / private" as Tools
+    rectangle "Langfuse observer\n(outbound adapter)\ntrace · generation · tool\nsession ID" as Observer #FFF1E8
+   }
+  }
+ }
+}
+
+rectangle "Google Gemini API\ngemini-3.8-flash" as Gemini #F1F5F9
+rectangle "Langfuse Cloud\nEU region · Hobby plan\ntraces · tokens · cost · sessions" as Langfuse #F4F0FA
+
+Visitor --> Edge : HTTPS question\n+ session_id
+Owner --> Edge : HTTPS admin command
+Edge --> Chat
+Edge --> Admin
+Chat --> Tools : validated calls
+Admin --> Tools : validated calls
+Chat -[dashed]-> Observer : question, answer,\ntool arguments, usage
+Admin -[dashed]-> Observer : command, reply,\ntool names, usage
+Observer -[dashed]-> Edge : batched OTLP export
+Edge -[dashed]-> Langfuse : via NAT
+Edge --> Gemini : model calls via NAT
+Owner -[dashed]-> Langfuse : Admin > Agent Observability\nopens the project
+footer Prompts, model thoughts, tool results, admin tool arguments, drafts and attachments stay on the private host
+@enduml
