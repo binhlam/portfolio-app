@@ -31,6 +31,12 @@ ADMIN_CAPABILITIES = {
         "tools": ["inspect_system_monitoring"],
         "unsupported": ["Grafana API is not connected: no live Grafana metrics queries, dashboard edits or alert edits", "restart services, change AWS resources, IAM or .env"],
     },
+    "observability": {
+        "read": ["open the Langfuse project with agent traces, token usage, cost and tool calls"],
+        "prepare": [],
+        "tools": ["navigate_admin_page"],
+        "unsupported": ["Langfuse API is not connected: no reading traces, token or cost figures through chat", "change Langfuse settings, model prices or retention"],
+    },
     "workspace": {
         "read": ["navigate every admin menu", "inspect available capabilities and fields", "read successful upload receipts in this conversation"],
         "prepare": ["refine/remove draft operations", "prepare explicitly requested SNS alert"],

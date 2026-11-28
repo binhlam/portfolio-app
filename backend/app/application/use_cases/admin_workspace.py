@@ -11,6 +11,7 @@ NAVIGATION = {
     "profile": "/admin/profile",
     "diagrams": "/admin/diagrams",
     "monitoring": "/admin/monitoring",
+    "observability": "/admin/observability",
 }
 
 

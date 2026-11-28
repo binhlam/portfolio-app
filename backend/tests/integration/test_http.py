@@ -131,6 +131,10 @@ async def test_admin_monitoring_and_s3_media_switch(repository, project):
             "grafana_url": "https://grafana.portfolio.dev",
             "media_storage_mode": "s3",
         }
+        app.state.langfuse_url = "https://cloud.langfuse.com/project/portfolio"
+        observability = await s3_client.get("/api/admin/observability")
+        assert observability.status_code == 200
+        assert observability.json() == {"langfuse_url": "https://cloud.langfuse.com/project/portfolio"}
         payload = project.to_dict()
         payload["thumbnail"] = "/images/sample-cover.png"
         payload["body_html"] = '<p><img src="/images/inline.png"/></p>'

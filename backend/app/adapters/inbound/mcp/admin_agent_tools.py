@@ -318,7 +318,7 @@ def create_admin_agent_tools(
 
     @server.tool()
     async def navigate_admin_page(
-        page: Literal["projects", "profile", "dashboard", "monitoring", "diagrams"],
+        page: Literal["projects", "profile", "dashboard", "monitoring", "diagrams", "observability"],
     ) -> dict:
         """Navigate to an allowed internal admin page without changing data or abandoning the active draft."""
         workspace.navigation = NAVIGATION[page]

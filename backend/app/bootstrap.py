@@ -15,6 +15,12 @@ from app.adapters.outbound.ai.claude import ClaudeAdminAgentModel, ClaudeClient,
 from app.adapters.outbound.ai.resilient_gemini import PinnedGeminiLanguageModel
 from app.adapters.outbound.mcp.client import MCPToolGateway
 from app.adapters.outbound.metrics.process_metrics import BackendProcessCollector
+from app.adapters.outbound.observability.langfuse_observer import (
+    ObservedAdminAgent,
+    ObservedChat,
+    ObservedGateway,
+    create_agent_observer,
+)
 from app.adapters.outbound.metrics.request_timing import (
     ObservedPool,
     RequestTimingMiddleware,
@@ -72,6 +78,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         admin_levels.setdefault(name, level)
     models_list = list(admin_levels)
     chat_model_names = list(visitor_levels)
+    # Langfuse agent observability; a no-op without LANGFUSE_PUBLIC_KEY/LANGFUSE_SECRET_KEY.
+    agent_observer = create_agent_observer(
+        settings.langfuse_public_key,
+        settings.langfuse_secret_key.get_secret_value(),
+        settings.langfuse_base_url,
+        settings.app_env,
+    )
     # Environment order defines primary and standbys; never choose a model by name here.
     claude = None
     if settings.ai_provider == "anthropic":
@@ -92,17 +105,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     settings.gemini_api_key.get_secret_value(), name,
                     settings.chat_provider_timeout_seconds,
                     visitor_levels[name],
+                    agent_observer,
                 ),
             )
             for name in chat_model_names[:settings.chat_model_attempts]
         ]
         ai_configured = bool(settings.gemini_api_key.get_secret_value().strip())
-    public_gateway = MCPToolGateway(mcp, cache_discovery=True)
-    answer = ResilientChat(
+    # The visitor policy allows its public lookup arguments (keywords, project IDs) in traces.
+    public_gateway = ObservedGateway(
+        MCPToolGateway(mcp, cache_discovery=True), agent_observer, include_arguments=True
+    )
+    answer = ObservedChat(ResilientChat(
         [(name, AnswerProjectQuestion(model, public_gateway)) for name, model in chat_models],
         total_timeout=settings.chat_total_timeout_seconds,
         cooldown_seconds=settings.chat_model_cooldown_seconds,
-    )
+    ), agent_observer)
     media_storage = MediaStorageAdapter(
         use_s3=settings.is_s3_media_enabled,
         s3_bucket_name=settings.s3_bucket_name,
@@ -150,8 +167,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     trace_provider, admin_tracer = create_admin_tracer()
 
     def admin_gateway(workspace, attachment):
-        return TracedAdminGateway(
-            MCPToolGateway(create_admin_agent_tools(workspace, attachment)), admin_tracer
+        # Admin tool arguments can hold draft text, so Langfuse sees tool names and statuses only.
+        return ObservedGateway(
+            TracedAdminGateway(
+                MCPToolGateway(create_admin_agent_tools(workspace, attachment)), admin_tracer
+            ),
+            agent_observer,
+            include_arguments=False,
         )
 
     if claude is not None:
@@ -168,6 +190,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             models=models_list,
             timeout_seconds=settings.model_timeout_seconds,
             thinking_levels=admin_levels,
+            observer=agent_observer,
         )
     agent_metrics = PrometheusAgentMetricsRecorder()
     admin_agent_use_case = AdminAgentUseCase(
@@ -178,7 +201,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         max_iterations=8,
     )
 
-    admin_agent_use_case = TracedAdminAgent(admin_agent_use_case, admin_tracer)
+    admin_agent_use_case = ObservedAdminAgent(
+        TracedAdminAgent(admin_agent_use_case, admin_tracer), agent_observer
+    )
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -197,6 +222,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     await chat_model.close()
                 if cache:
                     await cache.close()
+                # Flush buffered Langfuse traces before the worker exits.
+                await asyncio.to_thread(agent_observer.shutdown)
                 await engine.dispose()
                 trace_provider.shutdown()
 
@@ -310,6 +337,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.google_client_id = settings.google_client_id
     app.state.media_storage = media_storage
     app.state.grafana_public_url = settings.grafana_public_url
+    app.state.langfuse_url = settings.langfuse_project_url or settings.langfuse_base_url
     from app.adapters.inbound.http.diagram_routes import create_diagram_router
     from app.config import BACKEND_ROOT
 

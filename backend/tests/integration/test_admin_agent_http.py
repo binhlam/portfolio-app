@@ -654,6 +654,7 @@ async def test_all_admin_paths_reject_anonymous_fixed_tokens_and_dev_bypass(syst
     for path in [
         "/api/admin/dashboards",
         "/api/admin/monitoring",
+        "/api/admin/observability",
         "/api/analytics/stats",
         "/api/projects?status=&include_archived=true",
     ]:
@@ -1350,7 +1351,7 @@ async def test_all_menus_have_discoverable_search_diagnostics_and_validated_entr
     assert {"prepare_profile_photo", "prepare_project_thumbnail", "search_admin_resources", "describe_admin_capabilities", "edit_profile_entry", "edit_dashboard_widget", "use_diagram_in_project", "inspect_system_monitoring", "read_analytics"} <= tools
     assert "approve" not in tools
     outcomes = {h["name"]: h["result"] for h in model.history if h["role"] == "tool"}
-    assert set(outcomes["describe_admin_capabilities"]["menus"]) == {"projects", "profile", "dashboard", "diagrams", "monitoring", "workspace"}
+    assert set(outcomes["describe_admin_capabilities"]["menus"]) == {"projects", "profile", "dashboard", "diagrams", "monitoring", "observability", "workspace"}
     assert outcomes["search_admin_resources"]["total"] > 0
     assert outcomes["inspect_system_monitoring"]["database"] == "connected"
     assert outcomes["read_analytics"]["total_views"] == 0

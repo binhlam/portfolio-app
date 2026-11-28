@@ -395,6 +395,7 @@ export function Portfolio() {
             <Route path="visitor-chat" element={<VisitorChatHistory />} />
             <Route path="diagrams" element={<AdminResourcePage kind="diagrams" />} />
             <Route path="monitoring" element={<AdminResourcePage kind="monitoring" />} />
+            <Route path="observability" element={<AdminResourcePage kind="observability" />} />
             <Route path="profile" element={<ErrorBoundary><AdminProfileEditor /></ErrorBoundary>} />
             <Route path="projects/new" element={<ErrorBoundary><AdminProjectEditor onProjectSaved={onProjectSaved} /></ErrorBoundary>} />
             <Route path="projects/:id/edit" element={<ErrorBoundary><AdminProjectEditor onProjectSaved={onProjectSaved} /></ErrorBoundary>} />

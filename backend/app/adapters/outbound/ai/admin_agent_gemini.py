@@ -38,9 +38,11 @@ class AdminAgentGeminiAdapter(AdminAgentModelPort):
     def __init__(
         self, api_key: str, models: list[str], timeout_seconds: float = 30.0,
         thinking_levels: dict[str, str | None] | None = None,
+        observer=None,
     ):
         self.models = list(dict.fromkeys(models))
         self.thinking_levels = thinking_levels or {}
+        self.observer = observer
         self.timeout_seconds = timeout_seconds
         self.client = (
             genai.Client(
@@ -66,7 +68,7 @@ class AdminAgentGeminiAdapter(AdminAgentModelPort):
         for index, model in enumerate(models):
             # Reuse the client, but pin each attempt and bound provider retries.
             provider = PinnedGeminiLanguageModel(
-                "", model, self.timeout_seconds, self.thinking_levels.get(model)
+                "", model, self.timeout_seconds, self.thinking_levels.get(model), self.observer
             )
             provider.client = self.client
             try:

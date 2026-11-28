@@ -200,7 +200,7 @@ export function AnalyticsDashboard() {
 export function AdminResourcePage({
   kind,
 }: {
-  kind: "diagrams" | "monitoring";
+  kind: "diagrams" | "monitoring" | "observability";
 }) {
   const [error, setError] = useState("");
   useEffect(() => {
@@ -213,7 +213,7 @@ export function AdminResourcePage({
       })
       .then((d) => {
         if (!alive) return;
-        const destination = kind === "diagrams" ? d.library_url : d.grafana_url;
+        const destination = { diagrams: d.library_url, monitoring: d.grafana_url, observability: d.langfuse_url }[kind];
         if (typeof destination !== "string" || !destination.trim()) {
           throw new Error("This admin resource has no configured destination");
         }
@@ -229,7 +229,7 @@ export function AdminResourcePage({
   }, [kind]);
   return (
     <section>
-      <h2>{kind === "diagrams" ? "Diagram Library" : "System Monitoring"}</h2>
+      <h2>{{ diagrams: "Diagram Library", monitoring: "System Monitoring", observability: "Agent Observability" }[kind]}</h2>
       {error ? <Alert type="error" title={error} /> : <p role="status">Opening…</p>}
     </section>
   );

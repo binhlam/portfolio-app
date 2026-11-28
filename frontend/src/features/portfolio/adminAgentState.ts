@@ -225,6 +225,7 @@ export function useAdminAgent() {
           "/admin/profile",
           "/admin/diagrams",
           "/admin/monitoring",
+          "/admin/observability",
         ].includes(response.navigate_to)
       )
         navigate(response.navigate_to);
