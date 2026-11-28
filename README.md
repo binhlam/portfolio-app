@@ -30,7 +30,7 @@ Both agents run bounded tool loops. The chatbot may take up to three lookup roun
 
 [![AWS system architecture](docs/architecture/portfolio-system-architecture.svg)](docs/architecture/portfolio-system-architecture.png)
 
-The public Nginx gateway forwards traffic to the private EC2 host, where the application, PostgreSQL, Redis and monitoring run. S3/CloudFront serve media; CloudWatch and SNS handle logs and deployment notifications.
+The public Nginx gateway forwards traffic to the private EC2 host, where the application, PostgreSQL, Redis and monitoring run. S3/CloudFront serve media; CloudWatch handles logs, SNS emails host alerts, and the pipeline reports deployments to Slack.
 
 [Full-size image](docs/architecture/portfolio-system-architecture.png) · [Editable source](docs/architecture/portfolio-system-architecture.puml)
 
@@ -86,6 +86,6 @@ Open the [website](http://localhost), [admin portal](http://localhost/admin), [A
 
 On AWS, a public EC2 Nginx gateway forwards requests to the Docker application on a private EC2 instance. S3 and CloudFront handle media, CloudWatch collects container logs, and Grafana provides monitoring.
 
-[GitHub Actions](.github/workflows/deploy.yml) checks the frontend, backend and infrastructure. After successful checks on `main` or `production`, the configured deployment connects through the SSH gateway, builds images, applies migrations, starts the production containers and sends an SNS email notification.
+[GitHub Actions](.github/workflows/deploy.yml) checks the frontend, backend and infrastructure. After successful checks on `main` or `production`, the configured deployment connects through the SSH gateway, builds images, applies migrations, starts the production containers. A final job posts the result of every `main` or `production` push to Slack.
 
 See [production Compose](docker-compose.prod.yml), [runtime configuration](docs/runtime-configuration.md) and the [admin workspace guide](docs/admin-review-workspace.md) for setup details.

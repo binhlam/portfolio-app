@@ -214,19 +214,72 @@ jobs:
             # Each deploy builds images; drop build cache older than 3 days so it cannot fill the disk.
             docker builder prune -f --filter until=72h < /dev/null
             sudo infra/monitoring/disk-alert/install.sh < /dev/null || echo "Disk alert install skipped; check sudo on the host."
-
-            echo "Publishing deployment notification to AWS SNS..."
-            aws sns publish \
-              --region eu-central-1 \
-              --topic-arn "arn:aws:sns:eu-central-1:123456789012:portfolio-deploy-alerts" \
-              --subject "[Portfolio] Production Deploy Succeeded (${GITHUB_REF_NAME})" \
-              --message "Production deployment completed successfully!
-
-          Repository: ${GITHUB_REPOSITORY}
-          Branch: ${GITHUB_REF_NAME}
-          Commit: ${GITHUB_SHA}
-          Triggered by: ${GITHUB_ACTOR}
-          Live URL: https://portfolio.lbapps.dev
-          Workflow Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" < /dev/null \
-              || echo "SNS notification skipped (ensure portfolio-deploy-alerts topic and IAM role permissions exist)."
           ENDSSH
+
+  notify-slack:
+    name: notify-slack
+    needs: [frontend-ci, backend-ci, terraform-ci, deploy-to-aws]
+    # Report every push to main or production, also when a check failed and the deployment was skipped.
+    if: always() && github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/production')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Post the result to Slack
+        env:
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          SLACK_CHANNEL: ${{ vars.SLACK_DEPLOY_CHANNEL }}
+          FRONTEND: ${{ needs.frontend-ci.result }}
+          BACKEND: ${{ needs.backend-ci.result }}
+          TERRAFORM: ${{ needs.terraform-ci.result }}
+          DEPLOY: ${{ needs.deploy-to-aws.result }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          COMMIT_URL: ${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}
+        run: |
+          if [ -z "$SLACK_BOT_TOKEN" ] || [ -z "$SLACK_CHANNEL" ]; then
+            echo "SLACK_BOT_TOKEN or SLACK_DEPLOY_CHANNEL is not configured. Skipping the Slack notification."
+            exit 0
+          fi
+
+          if [ "$DEPLOY" = "success" ]; then
+            icon="✅"; headline="Production deploy succeeded"
+          elif [ "$DEPLOY" = "failure" ]; then
+            icon="❌"; headline="Production deploy failed"
+          elif [ "$DEPLOY" = "cancelled" ]; then
+            icon="⚪"; headline="Production deploy cancelled"
+          else
+            icon="❌"; headline="Checks failed, nothing was deployed"
+          fi
+
+          payload=$(jq -n \
+            --arg channel "$SLACK_CHANNEL" \
+            --arg text "$icon $headline ($GITHUB_REF_NAME)" \
+            --arg kicker "PORTFOLIO · ${GITHUB_REF_NAME}" \
+            --arg headline "$icon $headline" \
+            --arg frontend "$FRONTEND" --arg backend "$BACKEND" --arg terraform "$TERRAFORM" --arg deploy "$DEPLOY" \
+            --arg subject "$(printf '%s' "$COMMIT_MESSAGE" | head -n 1 | cut -c1-150)" \
+            --arg sha "${GITHUB_SHA:0:7}" --arg actor "$GITHUB_ACTOR" \
+            --arg run_url "$RUN_URL" --arg commit_url "$COMMIT_URL" \
+            '{
+              channel: $channel, text: $text, unfurl_links: false, unfurl_media: false,
+              blocks: [
+                {type: "context", elements: [{type: "mrkdwn", text: $kicker}]},
+                {type: "header", text: {type: "plain_text", text: $headline}},
+                {type: "section", fields: [
+                  {type: "mrkdwn", text: ("*frontend-ci*\n" + $frontend)},
+                  {type: "mrkdwn", text: ("*backend-ci*\n" + $backend)},
+                  {type: "mrkdwn", text: ("*terraform-ci*\n" + $terraform)},
+                  {type: "mrkdwn", text: ("*deploy-to-aws*\n" + $deploy)}
+                ]},
+                {type: "section", text: {type: "plain_text", text: $subject}},
+                {type: "context", elements: [{type: "mrkdwn",
+                  text: ("<" + $commit_url + "|" + $sha + "> by " + $actor + " · <" + $run_url + "|workflow run> · <https://portfolio.lbapps.dev|live site>")}]}
+              ]
+            }')
+
+          response=$(curl -sS --max-time 20 -X POST https://slack.com/api/chat.postMessage \
+            -H "Authorization: Bearer $SLACK_BOT_TOKEN" \
+            -H "Content-Type: application/json; charset=utf-8" \
+            --data "$payload") || { echo "Slack was not reachable. The notification was not sent."; exit 0; }
+          if [ "$(printf '%s' "$response" | jq -r '.ok')" != "true" ]; then
+            echo "Slack refused the notification: $(printf '%s' "$response" | jq -r '.error')"
+          fi

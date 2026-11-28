@@ -13,7 +13,7 @@ This directory contains the complete **Infrastructure as Code (IaC)** definition
    - `private-sg`: Strictly allows ports `80` (Frontend), `8000` (Backend), `3000` (Central Grafana Hub), and `22` (SSH ProxyJump / DBeaver Tunnel) **only** from `public-sg`.
 3. **IAM, CloudWatch & AWS SNS (`iam.tf`)**:
    - Least-privilege EC2 Instance Profile granting `s3:GetObject`, `s3:PutObject`, `s3:DeleteObject`, `s3:ListBucket` on the media bucket, `sns:Publish` on the deployment alerts topic, and `CloudWatchAgentServerPolicy`.
-   - AWS SNS Topic (`portfolio-deploy-alerts`) + optional Email subscription (`var.alert_email`) for CI/CD release notifications.
+   - AWS SNS Topic (`portfolio-deploy-alerts`) + optional Email subscription (`var.alert_email`) for host disk alerts and Admin Agent alerts. Deployment results are posted to Slack by the `notify-slack` job of the pipeline, not to this topic.
    - CloudWatch Log Group (`/portfolio/production`, 14-day retention).
 4. **Compute (`compute.tf`)**:
    - **Public Edge Node (`t4g.nano`, Amazon Linux 2023 ARM64)**: Attached Elastic IP, `source_dest_check = false`, automated `user_data` configuring IPv4 forwarding, `iptables-services` NAT Masquerade, Nginx, Certbot, and Prometheus `node_exporter` (`:9100`).
