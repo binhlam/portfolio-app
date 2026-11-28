@@ -87,7 +87,7 @@ def create_mcp_server(get_project: GetProject, list_projects: ListProjects | Non
             audience: Literal["recruiter", "tech_lead"] = "tech_lead",
             topic: SearchTerm = "all", project_id: ProjectID | None = None,
         ) -> dict:
-            """Get likely recruiter or tech-lead questions with current project evidence to answer them. Topic is 'all' or an interview-topic ID from list_portfolio_content; optionally restrict to a public project. Questions are preparation prompts, not claims that every answer is documented. Never invent a missing answer."""
+            """Get likely recruiter or tech-lead questions with current project evidence to answer them. Topic is 'all', an interview-topic ID from list_portfolio_content, or a short keyword such as a technology; an unknown topic falls back to matching keywords or all topics, with a topic_note. Optionally restrict to a public project. Questions are preparation prompts, not claims that every answer is documented. Never invent a missing answer."""
             try:
                 return await knowledge.interview(audience, topic, project_id)
             except ProjectNotFound as exc:

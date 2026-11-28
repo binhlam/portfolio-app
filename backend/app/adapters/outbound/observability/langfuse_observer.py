@@ -4,7 +4,8 @@ unchanged.
 
 What leaves the server is decided here, per agent:
 - visitor chat: the visitor's question and the answer, and tool arguments (search keywords, IDs);
-- Admin Agent: names, statuses, counts, tokens and timings only — no command, draft or document text;
+- Admin Agent: the owner's command and the agent's final reply, plus names, statuses, counts, tokens
+  and timings — never tool arguments or results, draft content, attachments or document text;
 - model calls (both agents): model, thinking level and token usage — never prompts or model thoughts.
 Observability never fails a request: setup or update errors are logged and ignored.
 """
@@ -198,7 +199,7 @@ class ObservedGateway:
 
 
 class ObservedAdminAgent:
-    """Admin Agent: counts and statuses only, never the command, draft or attachment text."""
+    """Admin Agent: the command and the final reply, never tool arguments, drafts or attachments."""
 
     def __init__(self, agent: Any, observer: AgentObserver):
         self.agent, self.observer = agent, observer
@@ -214,10 +215,16 @@ class ObservedAdminAgent:
     async def execute(self, **kwargs: Any):
         # One admin conversation (the chat panel's conversation_id) is one Langfuse session.
         conversation = kwargs.get("conversation_id")
-        with self.observer.request("admin-agent", session_id=str(conversation) if conversation else None) as trace:
+        # The owner's command and the final reply make the conversation readable in Langfuse Sessions.
+        # Attachments only appear as a flag; their content and every draft stay on the server.
+        attached = bool(kwargs.get("attached_document") or kwargs.get("attachment"))
+        with self.observer.request(
+            "admin-agent", input={"command": kwargs.get("user_command"), "attachment": attached},
+            session_id=str(conversation) if conversation else None,
+        ) as trace:
             result = await self.agent.execute(**kwargs)
             proposal = result.get("proposal") or {}
-            trace.update(metadata={
+            trace.update(output=result.get("answer"), metadata={
                 "steps": len(result.get("steps") or []),
                 "operations": len(proposal.get("operations") or []),
             })

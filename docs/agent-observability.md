@@ -8,7 +8,7 @@ One trace per agent request, named and tagged by agent:
 
 | Observation | Visitor chat (`visitor-chat`) | Admin Agent (`admin-agent`) |
 |---|---|---|
-| Trace input / output | Question and selected project / answer text | None |
+| Trace input / output | Question and selected project / answer text | The owner's command and whether something was attached / the agent's final reply |
 | Trace metadata | Answer status, number of sources | Number of steps and draft operations |
 | Tool call (`tool`) | Tool name, arguments (search keywords, project IDs), error status | Tool name and error status only — arguments can hold draft text |
 | Model call (`generation`) | Model, thinking level, token usage, latency, error status | Same |
@@ -18,7 +18,7 @@ One trace per agent request, named and tagged by agent:
 - Visitor chat: the browser creates a random ID on the first question and keeps it in `sessionStorage`, so every question in one browser tab shares a session; closing the tab ends it. It is not a cookie, not tied to the IP or any identity, and sent only as `session_id` with chat questions (validated: 8–64 letters, digits, `-` or `_`). If storage is blocked, the ID lives in memory for the page.
 - Admin Agent: the chat panel's `conversation_id` is the session, so one admin conversation is one session.
 
-Never sent: system prompts, model thoughts, tool results, admin commands, draft or document text, attachments, IP addresses, credentials. Each provider attempt is its own generation, so retries and model fallbacks are visible.
+Never sent: system prompts, model thoughts, tool results, admin tool arguments, draft or document text, attachment content, IP addresses, credentials. The admin command is sent as typed, so text pasted into the Admin Agent chat leaves the server; attach documents instead of pasting private content. Each provider attempt is its own generation, so retries and model fallbacks are visible.
 
 Token usage follows Langfuse's non-overlapping buckets: `input` (prompt tokens minus cached), `input_cached_tokens`, `output` (answer tokens) and `output_reasoning_tokens` (thinking tokens). Gemini bills thinking tokens as output.
 

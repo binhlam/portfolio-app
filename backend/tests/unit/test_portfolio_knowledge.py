@@ -93,8 +93,24 @@ async def test_interview_prompts_have_current_answer_context_and_honest_limits(p
     assert any("V1" in q and "V2" in q for q in prep["topics"][0]["questions"])
     assert prep["projects"][0]["contributions"] == list(p.contributions)
     assert prep["projects"][0]["limitations"] == list(p.limitations)
-    with pytest.raises(ValueError):
-        await use_case.interview(topic="invented-topic")
+    assert "topic_note" not in prep
+
+
+async def test_guessed_interview_topic_falls_back_instead_of_failing(project):
+    """A model once guessed "caching-redis"; that cost a failed lookup round."""
+    p = replace(project, technologies=("JWT", "Kafka"), body_html="<p>Kafka consumers and JWT checks.</p>")
+    use_case, _ = knowledge([p])
+    unknown = await use_case.interview("tech_lead", "caching-redis")
+    assert "No interview topic is named 'caching-redis'" in unknown["topic_note"]
+    assert "event-processing" in unknown["topic_note"] and "authentication-authorization" in unknown["topic_note"]
+    assert {t["topic"] for t in unknown["topics"]} >= {"event-processing", "authentication-authorization"}
+    assert unknown["projects"][0]["id"] == p.id
+    keyword = await use_case.interview("tech_lead", "Kafka events")
+    assert [t["topic"] for t in keyword["topics"]] == ["event-processing"]
+    assert "matched it to: event-processing" in keyword["topic_note"]
+    # Connecting words must not match every title ("Events and asynchronous work", ...).
+    connected = await use_case.interview("tech_lead", "caching and redis")
+    assert "showing all topics" in connected["topic_note"]
 
 
 async def test_sso_alias_retrieves_authentication_without_fabricating_a_tag(project):
