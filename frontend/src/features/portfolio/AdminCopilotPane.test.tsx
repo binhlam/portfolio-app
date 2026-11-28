@@ -188,6 +188,31 @@ describe("Admin draft conversation", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.getByRole("textbox", {name: "Message Admin Agent"})).toHaveValue("Read unsupported attachment");
   });
+  it("opens Agent Observability in a new tab, like System Monitoring", () => {
+    mount();
+    for (const [name, href] of [["System Monitoring", "/admin/monitoring"], ["Agent Observability", "/admin/observability"]]) {
+      const link = screen.getByRole("link", { name });
+      expect(link).toHaveAttribute("href", href);
+      expect(link).toHaveAttribute("target", "_blank");
+      expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    }
+    expect(screen.getByRole("link", { name: "Projects" })).not.toHaveAttribute("target");
+  });
+  it("lets the agent navigate to Agent Observability", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValueOnce(
+        response({ answer: "Opening Agent Observability", proposal: { ...candidate(), operations: [] }, navigate_to: "/admin/observability" }),
+      ),
+    );
+    const user = userEvent.setup();
+    mount();
+    await send(user, "Show me the agent token usage");
+    await screen.findByText("Opening Agent Observability");
+    await waitFor(() =>
+      expect(screen.getByTestId("page-path")).toHaveTextContent("/admin/observability"),
+    );
+  });
   it("keeps chat in the review and allows navigation to profile without losing the draft", async () => {
     const p = candidate();
     vi.stubGlobal(

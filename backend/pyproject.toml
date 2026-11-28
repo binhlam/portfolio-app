@@ -29,6 +29,7 @@ dependencies = [
   "bleach>=6.2,<7",
   "Pillow>=11,<13",
   "opentelemetry-sdk>=1.45,<2",
+  "langfuse>=5.2,<6",
 ]
 
 [project.optional-dependencies]

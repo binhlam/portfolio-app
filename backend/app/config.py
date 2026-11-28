@@ -52,6 +52,12 @@ class Settings(BaseSettings):
     admin_gemini_models: str = ""
     anthropic_api_key: SecretStr = SecretStr("")
     anthropic_model: NonBlank = "claude-opus-5-5"
+    # Agent observability in Langfuse; off unless both keys are set. The base URL is the region
+    # (cloud.langfuse.com is the EU region); the project URL is where Admin "Agent Observability" opens.
+    langfuse_public_key: str = ""
+    langfuse_secret_key: SecretStr = SecretStr("")
+    langfuse_base_url: str = "https://cloud.langfuse.com"
+    langfuse_project_url: str = ""
     model_timeout_seconds: float = Field(default=60, ge=1, le=120)
     chat_provider_timeout_seconds: float = Field(default=20, ge=1, le=60)
     chat_total_timeout_seconds: float = Field(default=50, ge=2, le=75)

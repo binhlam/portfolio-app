@@ -128,6 +128,6 @@ export function ChatPanel({ projectId, health, onRefresh, onFilter }: {
           disabled={!question.trim()} aria-label="Send question" />
       </div>
     </form>
-    <p className="chat-footnote">Earlier questions are not sent as context. Submitted questions, replies, IP and approximate country are saved for private owner review until deleted.</p>
+    <p className="chat-footnote">Earlier questions are not sent as context. Submitted questions, replies, IP and approximate country are saved for private owner review until deleted. Questions and replies, without IP, are also sent to Langfuse (EU) to monitor answer quality.</p>
   </section>;
 }

@@ -83,6 +83,12 @@ def create_router(
             "media_storage_mode": storage.storage_mode,
         }
 
+    @router.get("/admin/observability")
+    async def get_observability_config(request: Request):
+        await require_admin_session(request)
+        # The Langfuse project page; the region's start page until LANGFUSE_PROJECT_URL is set.
+        return {"langfuse_url": getattr(request.app.state, "langfuse_url", "")}
+
     @router.get("/projects")
     async def projects(
         request: Request, status: str | None = "published", include_archived: bool = False

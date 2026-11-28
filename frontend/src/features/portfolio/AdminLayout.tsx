@@ -10,6 +10,7 @@ import {
   LineChartOutlined,
   RobotOutlined,
   MessageOutlined,
+  RadarChartOutlined,
 } from "@ant-design/icons";
 import { AdminCopilotPane } from "./AdminCopilotPane";
 import { AdminProjectWizard } from "./AdminProjectWizard";
@@ -50,8 +51,11 @@ export function AdminLayout() {
     ["/admin/visitor-chat", "Visitor Chat", <MessageOutlined />],
     ["/admin/diagrams", "Diagram Library", <ApartmentOutlined />],
     ["/admin/monitoring", "System Monitoring", <LineChartOutlined />],
+    ["/admin/observability", "Agent Observability", <RadarChartOutlined />],
     ["/admin/profile", "Account Profile", <UserOutlined />],
   ] as const;
+  // External tools (Grafana, Langfuse) open in a new tab so the admin page and its chat stay put.
+  const external = new Set<string>(["/admin/monitoring", "/admin/observability"]);
   return (
     <div
       ref={split.containerRef}
@@ -63,9 +67,9 @@ export function AdminLayout() {
         <nav aria-label="Admin navigation">
           {items.map(([to, label, icon]) => (
             <NavLink key={to} to={to} title={label} aria-label={label}
-              target={to === "/admin/monitoring" ? "_blank" : undefined}
-              rel={to === "/admin/monitoring" ? "noopener noreferrer" : undefined}
-              onClick={() => { if (to !== "/admin/monitoring" && window.matchMedia('(max-width: 900px)').matches) agent.setOpen(false); }}>
+              target={external.has(to) ? "_blank" : undefined}
+              rel={external.has(to) ? "noopener noreferrer" : undefined}
+              onClick={() => { if (!external.has(to) && window.matchMedia('(max-width: 900px)').matches) agent.setOpen(false); }}>
               {icon}
               <span>{label}</span>
             </NavLink>
