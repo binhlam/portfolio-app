@@ -13,6 +13,8 @@ import logging
 from contextlib import contextmanager
 from typing import Any
 
+from app.adapters.request_context import chat_session
+
 logger = logging.getLogger("agent.observability")
 
 
@@ -71,7 +73,10 @@ class AgentObserver:
         return self.client is not None
 
     @contextmanager
-    def _observe(self, *, trace_name: str | None = None, tags: list[str] | None = None, **kwargs: Any):
+    def _observe(
+        self, *, trace_name: str | None = None, tags: list[str] | None = None,
+        session_id: str | None = None, **kwargs: Any,
+    ):
         if self.client is None:
             yield NOOP
             return
@@ -87,7 +92,7 @@ class AgentObserver:
             try:
                 from langfuse import propagate_attributes
 
-                propagation = propagate_attributes(trace_name=trace_name, tags=tags)
+                propagation = propagate_attributes(trace_name=trace_name, tags=tags, session_id=session_id)
                 propagation.__enter__()
             except Exception:  # noqa: BLE001
                 logger.warning("langfuse_propagation_failed", exc_info=True)
@@ -112,9 +117,15 @@ class AgentObserver:
                 except Exception:  # noqa: BLE001
                     logger.warning("langfuse_close_failed", exc_info=True)
 
-    def request(self, agent: str, *, input: Any = None):
-        """Root observation of one agent request; ``agent`` becomes the trace name and tag."""
-        return self._observe(name=agent, as_type="agent", input=input, trace_name=agent, tags=[agent])
+    def request(self, agent: str, *, input: Any = None, session_id: str | None = None):
+        """Root observation of one agent request; ``agent`` becomes the trace name and tag.
+
+        ``session_id`` groups the requests of one conversation into a Langfuse session.
+        """
+        return self._observe(
+            name=agent, as_type="agent", input=input, trace_name=agent, tags=[agent],
+            session_id=session_id or None,
+        )
 
     def generation(self, model: str, thinking_level: str | None):
         return self._observe(
@@ -142,11 +153,13 @@ def create_agent_observer(
         return AgentObserver()
     try:
         from langfuse import Langfuse
+        from opentelemetry.sdk.resources import Resource
         from opentelemetry.sdk.trace import TracerProvider
 
+        provider = TracerProvider(resource=Resource.create({"service.name": "portfolio-backend"}))
         client = Langfuse(
             public_key=public_key, secret_key=secret_key, base_url=base_url,
-            environment=environment, tracer_provider=TracerProvider(), span_exporter=span_exporter,
+            environment=environment, tracer_provider=provider, span_exporter=span_exporter,
         )
     except Exception:  # noqa: BLE001 - a broken observability setup must not stop the app
         logger.warning("langfuse_setup_failed", exc_info=True)
@@ -155,13 +168,16 @@ def create_agent_observer(
 
 
 class ObservedChat:
-    """Visitor chat: the question and answer are the trace input and output."""
+    """Visitor chat: the question and answer are the trace input and output; the tab's session groups them."""
 
     def __init__(self, chat: Any, observer: AgentObserver):
         self.chat, self.observer = chat, observer
 
     async def execute(self, question: str, project_id: str | None = None):
-        with self.observer.request("visitor-chat", input={"question": question, "project_id": project_id}) as trace:
+        with self.observer.request(
+            "visitor-chat", input={"question": question, "project_id": project_id},
+            session_id=chat_session.get(),
+        ) as trace:
             result = await self.chat.execute(question, project_id)
             trace.update(output=result.answer, metadata={"status": result.status, "sources": len(result.sources)})
             return result
@@ -196,7 +212,9 @@ class ObservedAdminAgent:
         self.agent.model = value
 
     async def execute(self, **kwargs: Any):
-        with self.observer.request("admin-agent") as trace:
+        # One admin conversation (the chat panel's conversation_id) is one Langfuse session.
+        conversation = kwargs.get("conversation_id")
+        with self.observer.request("admin-agent", session_id=str(conversation) if conversation else None) as trace:
             result = await self.agent.execute(**kwargs)
             proposal = result.get("proposal") or {}
             trace.update(metadata={

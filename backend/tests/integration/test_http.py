@@ -49,6 +49,44 @@ async def test_invalid_questions_rejected(client, project, question):
     assert response.status_code == 422
 
 
+@pytest.mark.parametrize("session_id", ["short", "has space here", "x" * 65, "<script>alert(1)</script>"])
+async def test_invalid_chat_session_ids_are_rejected(client, project, session_id):
+    response = await client.post(
+        "/api/chat", json={"project_id": project.id, "question": "Explain", "session_id": session_id}
+    )
+    assert response.status_code == 422
+
+
+async def test_chat_session_is_visible_during_the_answer_and_reset_after(repository, project):
+    from dataclasses import dataclass, field
+
+    from app.adapters.request_context import chat_session
+
+    seen = []
+
+    @dataclass
+    class Result:
+        request_id: str = "r"
+        answer: str = "ok"
+        sources: list = field(default_factory=list)
+        trace: list = field(default_factory=list)
+        status: str = "answered"
+
+    class Answer:
+        async def execute(self, question, project_id=None):
+            seen.append(chat_session.get())
+            return Result()
+
+    app = FastAPI()
+    app.include_router(create_router(GetProject(repository), ListProjects(repository), SaveProject(repository), Answer()))
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://testserver") as client:
+        ok = await client.post("/api/chat", json={"question": "Explain", "session_id": "3f6c2a9e-tab-session"})
+        assert ok.status_code == 200
+        assert (await client.post("/api/chat", json={"question": "Explain"})).status_code == 200
+    assert seen == ["3f6c2a9e-tab-session", None]
+    assert chat_session.get() is None
+
+
 async def test_missing_key_has_structured_failure(client, project):
     response = await client.post(
         "/api/chat", json={"project_id": project.id, "question": "Explain"}

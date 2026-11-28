@@ -12,6 +12,7 @@ from app.adapters.inbound.http.admin_session import require_admin_session
 from app.adapters.inbound.http.visitor_chat_routes import capture_chat
 from app.adapters.outbound.content import normalize_project
 from app.adapters.outbound.storage.media_storage import MediaStorageAdapter
+from app.adapters.request_context import chat_session
 from app.application.use_cases.answer_project_question import AnswerProjectQuestion, ChatFailure
 from app.application.use_cases.projects import (
     GetProject,
@@ -29,6 +30,8 @@ class ChatRequest(BaseModel):
     ]
     project_id: str | None = Field(None, max_length=100)
     source: Literal["typed", "suggested"] = "typed"
+    # Random per-tab chat session from the browser; groups questions in observability only.
+    session_id: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{8,64}$")] | None = None
 
 
 class ProjectSaveRequest(ProjectCreate):
@@ -249,10 +252,14 @@ def create_router(
                 },
             ) from exc
         try:
-            async with asyncio.timeout(80):
-                result = asdict(await answer.execute(body.question, body.project_id))
-                record(result["answer"], result["status"])
-                return result
+            session = chat_session.set(body.session_id)
+            try:
+                async with asyncio.timeout(80):
+                    result = asdict(await answer.execute(body.question, body.project_id))
+            finally:
+                chat_session.reset(session)
+            record(result["answer"], result["status"])
+            return result
         except ChatFailure as exc:
             if exc.code == "timeout":
                 status = 504

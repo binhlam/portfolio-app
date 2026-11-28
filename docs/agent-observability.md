@@ -13,6 +13,11 @@ One trace per agent request, named and tagged by agent:
 | Tool call (`tool`) | Tool name, arguments (search keywords, project IDs), error status | Tool name and error status only — arguments can hold draft text |
 | Model call (`generation`) | Model, thinking level, token usage, latency, error status | Same |
 
+**Sessions** group the requests of one conversation (Langfuse > Sessions):
+
+- Visitor chat: the browser creates a random ID on the first question and keeps it in `sessionStorage`, so every question in one browser tab shares a session; closing the tab ends it. It is not a cookie, not tied to the IP or any identity, and sent only as `session_id` with chat questions (validated: 8–64 letters, digits, `-` or `_`). If storage is blocked, the ID lives in memory for the page.
+- Admin Agent: the chat panel's `conversation_id` is the session, so one admin conversation is one session.
+
 Never sent: system prompts, model thoughts, tool results, admin commands, draft or document text, attachments, IP addresses, credentials. Each provider attempt is its own generation, so retries and model fallbacks are visible.
 
 Token usage follows Langfuse's non-overlapping buckets: `input` (prompt tokens minus cached), `input_cached_tokens`, `output` (answer tokens) and `output_reasoning_tokens` (thinking tokens). Gemini bills thinking tokens as output.
