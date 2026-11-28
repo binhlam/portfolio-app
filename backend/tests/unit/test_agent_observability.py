@@ -207,3 +207,38 @@ async def test_a_broken_observability_client_never_breaks_the_request():
                                  pinned(observer, response())), observer)
     assert (await chat.execute("q")).answer == "Binh added Redis."
     observer.shutdown()
+
+
+async def test_visitor_questions_of_one_tab_share_a_session(traced):
+    from app.adapters.request_context import chat_session
+
+    observer, spans = traced
+    chat = ObservedChat(FakeChat(ObservedGateway(gateway(), observer, include_arguments=True),
+                                 pinned(observer, response())), observer)
+    token = chat_session.set("tab-session-1234")
+    try:
+        await chat.execute("First question")
+    finally:
+        chat_session.reset(token)
+    found = spans()
+    for name in ("visitor-chat", "search_projects", "gemini-test-flash"):
+        assert found[name].attributes["session.id"] == "tab-session-1234", name
+    assert found["visitor-chat"].resource.attributes["service.name"] == "portfolio-backend"
+
+
+async def test_admin_conversation_is_the_session(traced):
+    observer, spans = traced
+
+    class Agent:
+        async def execute(self, **kwargs):
+            return {"steps": [], "proposal": {"operations": []}}
+
+    await ObservedAdminAgent(Agent(), observer).execute(command="x", conversation_id="conversation-123456789")
+    assert spans()["admin-agent"].attributes["session.id"] == "conversation-123456789"
+
+
+async def test_no_session_leaves_the_trace_unsessioned(traced):
+    observer, spans = traced
+    with observer.request("visitor-chat", input={"question": "q"}):
+        pass
+    assert "session.id" not in spans()["visitor-chat"].attributes

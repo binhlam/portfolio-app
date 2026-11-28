@@ -14,6 +14,23 @@ const EXAMPLES = [
   'Who is Thai Binh Lam?',
   "What are Binh's tech stack and strengths?",
 ];
+const SESSION_KEY = 'portfolio-chat-session';
+const SESSION_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
+let memorySession: string | null = null;
+
+/** One random ID per browser-tab visit. It groups a visitor's questions in observability and identifies no one. */
+export function chatSessionId(): string {
+  try {
+    const stored = sessionStorage.getItem(SESSION_KEY);
+    if (stored && SESSION_PATTERN.test(stored)) return stored;
+  } catch { /* Storage can be blocked (private mode); the ID then lives in memory for this page. */ }
+  memorySession ??= typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+  try { sessionStorage.setItem(SESSION_KEY, memorySession); } catch { /* keep the in-memory ID */ }
+  return memorySession;
+}
+
 type QuestionSource = 'typed' | 'suggested';
 type Exchange = { question: string; source: QuestionSource; response?: ChatResponse; error?: ApiError };
 
@@ -53,7 +70,7 @@ export function ChatPanel({ projectId, health, onRefresh, onFilter }: {
     setExchanges(previous => [...previous, { question: text, source: origin }]);
     try {
       const response = await request<ChatResponse>('/chat', {
-        method: 'POST', body: JSON.stringify({ question: text, project_id: projectId || null, source: origin }),
+        method: 'POST', body: JSON.stringify({ question: text, project_id: projectId || null, source: origin, session_id: chatSessionId() }),
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(85000)]),
       });
       setExchanges(previous => [...previous.slice(0, -1), { question: text, source: origin, response }]);
