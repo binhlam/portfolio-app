@@ -12,6 +12,27 @@ on:
       - production
 
 jobs:
+  notify-start:
+    name: notify-start
+    # Tell Slack that checks are running: for every pull request update, and for every push to main or production.
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/production'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout the notification script
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+      - name: Post the start to Slack
+        env:
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          SLACK_CHANNEL: ${{ vars.SLACK_DEPLOY_CHANNEL }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+        run: .github/scripts/notify-slack.sh ${{ github.event_name == 'pull_request' && 'ci-started' || 'merged' }}
+
   frontend-ci:
     name: frontend-ci
     runs-on: ubuntu-latest
@@ -171,6 +192,21 @@ jobs:
     if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/production') && github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout the notification script
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+      - name: Post the deployment start to Slack
+        env:
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          SLACK_CHANNEL: ${{ vars.SLACK_DEPLOY_CHANNEL }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+        run: .github/scripts/notify-slack.sh deploying
+
       - name: Deploy to Private EC2 via Bastion ProxyJump
         env:
           SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
@@ -214,19 +250,31 @@ jobs:
             # Each deploy builds images; drop build cache older than 3 days so it cannot fill the disk.
             docker builder prune -f --filter until=72h < /dev/null
             sudo infra/monitoring/disk-alert/install.sh < /dev/null || echo "Disk alert install skipped; check sudo on the host."
-
-            echo "Publishing deployment notification to AWS SNS..."
-            aws sns publish \
-              --region eu-central-1 \
-              --topic-arn "arn:aws:sns:eu-central-1:123456789012:portfolio-deploy-alerts" \
-              --subject "[Portfolio] Production Deploy Succeeded (${GITHUB_REF_NAME})" \
-              --message "Production deployment completed successfully!
-
-          Repository: ${GITHUB_REPOSITORY}
-          Branch: ${GITHUB_REF_NAME}
-          Commit: ${GITHUB_SHA}
-          Triggered by: ${GITHUB_ACTOR}
-          Live URL: https://portfolio.lbapps.dev
-          Workflow Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" < /dev/null \
-              || echo "SNS notification skipped (ensure portfolio-deploy-alerts topic and IAM role permissions exist)."
           ENDSSH
+
+  notify-slack:
+    name: notify-slack
+    needs: [frontend-ci, backend-ci, terraform-ci, deploy-to-aws]
+    # Report the outcome of every pull request run and of every push to main or production,
+    # also when a check failed and the deployment was skipped.
+    if: always() && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/production')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout the notification script
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+      - name: Post the result to Slack
+        env:
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          SLACK_CHANNEL: ${{ vars.SLACK_DEPLOY_CHANNEL }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+          FRONTEND: ${{ needs.frontend-ci.result }}
+          BACKEND: ${{ needs.backend-ci.result }}
+          TERRAFORM: ${{ needs.terraform-ci.result }}
+          DEPLOY: ${{ needs.deploy-to-aws.result }}
+        run: .github/scripts/notify-slack.sh result
