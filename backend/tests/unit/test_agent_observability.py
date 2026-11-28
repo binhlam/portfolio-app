@@ -122,7 +122,9 @@ async def test_visitor_trace_holds_question_answer_tool_arguments_and_usage(trac
     found = spans()
     root, tool, generation = found["visitor-chat"], found["search_projects"], found["gemini-test-flash"]
     assert attr(root, "observation.type") == "agent"
-    assert attr(root, "observation.input") == {"question": "How did Binh use Redis?", "project_id": "part-3"}
+    # Plain-text input so Langfuse Sessions shows it as the visitor's message; the project goes to metadata.
+    assert root.attributes["langfuse.observation.input"] == "How did Binh use Redis?"
+    assert attr(root, "observation.metadata.project_id") == "part-3"
     assert root.attributes["langfuse.observation.output"] == "Binh added Redis."
     assert attr(root, "observation.metadata.status") == "answered"
     assert attr(tool, "observation.type") == "tool"
@@ -163,7 +165,8 @@ async def test_admin_trace_holds_command_and_reply_but_no_tool_or_attachment_tex
     assert agent.model == "inner"
     found = spans()
     root, tool = found["admin-agent"], found["edit_project_body"]
-    assert attr(root, "observation.input") == {"command": "Fix the second paragraph of Part 3", "attachment": True}
+    assert root.attributes["langfuse.observation.input"] == "Fix the second paragraph of Part 3"
+    assert attr(root, "observation.metadata.attachment") is True
     assert root.attributes["langfuse.observation.output"] == "Prepared the edit for review."
     assert attr(root, "observation.metadata.steps") == 2
     assert attr(root, "observation.metadata.operations") == 1
