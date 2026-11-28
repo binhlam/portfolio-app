@@ -118,14 +118,19 @@ class AgentObserver:
                 except Exception:  # noqa: BLE001
                     logger.warning("langfuse_close_failed", exc_info=True)
 
-    def request(self, agent: str, *, input: Any = None, session_id: str | None = None):
+    def request(
+        self, agent: str, *, input: Any = None, session_id: str | None = None, metadata: dict | None = None,
+    ):
         """Root observation of one agent request; ``agent`` becomes the trace name and tag.
 
-        ``session_id`` groups the requests of one conversation into a Langfuse session.
+        ``session_id`` groups the requests of one conversation into a Langfuse session. Keep ``input``
+        and the later ``output`` as plain text: Langfuse Sessions shows plain text as chat messages and
+        a JSON object only as "JSON-only message"; supporting fields belong in ``metadata``.
         """
         return self._observe(
             name=agent, as_type="agent", input=input, trace_name=agent, tags=[agent],
             session_id=session_id or None,
+            metadata={k: v for k, v in (metadata or {}).items() if v is not None} or None,
         )
 
     def generation(self, model: str, thinking_level: str | None):
@@ -176,7 +181,7 @@ class ObservedChat:
 
     async def execute(self, question: str, project_id: str | None = None):
         with self.observer.request(
-            "visitor-chat", input={"question": question, "project_id": project_id},
+            "visitor-chat", input=question, metadata={"project_id": project_id},
             session_id=chat_session.get(),
         ) as trace:
             result = await self.chat.execute(question, project_id)
@@ -219,7 +224,7 @@ class ObservedAdminAgent:
         # Attachments only appear as a flag; their content and every draft stay on the server.
         attached = bool(kwargs.get("attached_document") or kwargs.get("attachment"))
         with self.observer.request(
-            "admin-agent", input={"command": kwargs.get("user_command"), "attachment": attached},
+            "admin-agent", input=kwargs.get("user_command"), metadata={"attachment": attached},
             session_id=str(conversation) if conversation else None,
         ) as trace:
             result = await self.agent.execute(**kwargs)

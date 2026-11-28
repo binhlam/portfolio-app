@@ -8,7 +8,7 @@ One trace per agent request, named and tagged by agent:
 
 | Observation | Visitor chat (`visitor-chat`) | Admin Agent (`admin-agent`) |
 |---|---|---|
-| Trace input / output | Question and selected project / answer text | The owner's command and whether something was attached / the agent's final reply |
+| Trace input / output | Question / answer, as plain text so Sessions shows them as messages; the selected project is metadata | The owner's command / the agent's final reply; whether something was attached is metadata |
 | Trace metadata | Answer status, number of sources | Number of steps and draft operations |
 | Tool call (`tool`) | Tool name, arguments (search keywords, project IDs), error status | Tool name and error status only — arguments can hold draft text |
 | Model call (`generation`) | Model, thinking level, token usage, latency, error status | Same |
