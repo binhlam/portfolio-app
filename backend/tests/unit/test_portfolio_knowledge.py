@@ -139,3 +139,26 @@ async def test_working_practice_query_uses_explicit_contribution_not_a_personali
     assert result["documented_in_projects"] is True
     assert result["projects"][0]["contributions"] == list(p.contributions)
     assert (await use_case.skill_evidence("leadership"))["documented_in_projects"] is False
+
+
+async def test_narrowed_interview_topic_returns_only_its_projects_and_sources(project):
+    """A Redis/Kafka question once listed every project as a source under the answer."""
+    kafka = replace(project, id="kafka", title="Kafka consumers", technologies=("Kafka",))
+    other = replace(project, id="other", title="Dashboard", technologies=("Tableau",), body_html="<p>Charts.</p>")
+    use_case, _ = knowledge([kafka, other])
+    narrowed = await use_case.interview("tech_lead", "event-processing")
+    assert [p["id"] for p in narrowed["projects"]] == ["kafka"]
+    assert [s["title"] for s in narrowed["sources"]] == ["Kafka consumers"]
+    everything = await use_case.interview("tech_lead", "all")
+    assert {p["id"] for p in everything["projects"]} == {"kafka", "other"}
+
+
+async def test_answer_policy_says_there_is_no_publication_date(project):
+    use_case, _ = knowledge([project])
+    policy = " ".join((await use_case.inventory())["answer_policy"])
+    assert "no publication date is recorded" in policy
+
+
+def test_admin_prompt_says_there_is_no_publication_date():
+    from app.adapters.outbound.ai.prompts import ADMIN_SYSTEM_INSTRUCTION
+    assert "no publication date is recorded" in ADMIN_SYSTEM_INSTRUCTION

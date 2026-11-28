@@ -111,6 +111,7 @@ POLICY = (
     "Preserve professional/team, coursework and lab scope. Do not infer sole ownership, tenure extensions or production guarantees from a project date or diagram.",
     "Retain each result's stated scope and limitations. Artifact counts are not performance benchmarks; resume-reported KPIs lack underlying measurement logs here.",
     "Missing evidence means not documented, not that the engineer lacks the skill. Do not invent design rationale, infrastructure, scale, security guarantees or certifications.",
+    "Records have a project year, not a publication date. For questions about when a post was published or which is newest, say that no publication date is recorded and name the year as the only basis.",
 )
 
 
@@ -338,6 +339,11 @@ class PortfolioKnowledge:
             if matched:
                 groups.append({"topic": t.id, "name": t.title, "questions": list(t.questions),
                                "answer_project_ids": [p.id for p in matched]})
+        if topic != "all" and groups and len(chosen) < len(TOPICS):
+            # A narrowed topic returns only the projects that answer it, so the evidence and the
+            # sources shown under the answer stay limited to that topic.
+            answering = {pid for g in groups for pid in g["answer_project_ids"]}
+            projects = [p for p in projects if p.id in answering]
         note = {"topic_note": topic_note} if topic_note else {}
         return {**note, "audience": audience, "general_questions": list(RECRUITER_QUESTIONS) if audience == "recruiter" else [
                     "Which technical challenge did you address, and how did the implementation resolve it?",
