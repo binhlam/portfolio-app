@@ -15,6 +15,7 @@ dist/
 .coverage
 coverage/
 test-results/
+playwright-report/
 .local/
 .scratch/
 .terraform/
