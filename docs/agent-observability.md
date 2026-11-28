@@ -2,6 +2,10 @@
 
 Each AI request is recorded in [Langfuse Cloud](https://langfuse.com) (EU region) so the owner can review token use, cost, latency and tool calls per agent. Admin > **Agent Observability** opens the Langfuse project in a new tab; the Admin Agent can also navigate there, but it cannot read Langfuse data through chat.
 
+[![Agent observability with Langfuse](architecture/portfolio-agent-observability.svg)](architecture/portfolio-agent-observability.png)
+
+[Full-size image](architecture/portfolio-agent-observability.png) · [Editable source](architecture/portfolio-agent-observability.puml) · used in the portfolio post *Building My Portfolio, Part 4*.
+
 ## What is recorded
 
 One trace per agent request, named and tagged by agent:
