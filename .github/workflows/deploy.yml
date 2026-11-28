@@ -12,6 +12,27 @@ on:
       - production
 
 jobs:
+  notify-start:
+    name: notify-start
+    # Tell Slack that checks are running: for every pull request update, and for every push to main or production.
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/production'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout the notification script
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+      - name: Post the start to Slack
+        env:
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          SLACK_CHANNEL: ${{ vars.SLACK_DEPLOY_CHANNEL }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+        run: .github/scripts/notify-slack.sh ${{ github.event_name == 'pull_request' && 'ci-started' || 'merged' }}
+
   frontend-ci:
     name: frontend-ci
     runs-on: ubuntu-latest
@@ -171,6 +192,21 @@ jobs:
     if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/production') && github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout the notification script
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+      - name: Post the deployment start to Slack
+        env:
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          SLACK_CHANNEL: ${{ vars.SLACK_DEPLOY_CHANNEL }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+        run: .github/scripts/notify-slack.sh deploying
+
       - name: Deploy to Private EC2 via Bastion ProxyJump
         env:
           SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
@@ -219,67 +255,26 @@ jobs:
   notify-slack:
     name: notify-slack
     needs: [frontend-ci, backend-ci, terraform-ci, deploy-to-aws]
-    # Report every push to main or production, also when a check failed and the deployment was skipped.
-    if: always() && github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/production')
+    # Report the outcome of every pull request run and of every push to main or production,
+    # also when a check failed and the deployment was skipped.
+    if: always() && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/production')
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout the notification script
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
       - name: Post the result to Slack
         env:
           SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
           SLACK_CHANNEL: ${{ vars.SLACK_DEPLOY_CHANNEL }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
           FRONTEND: ${{ needs.frontend-ci.result }}
           BACKEND: ${{ needs.backend-ci.result }}
           TERRAFORM: ${{ needs.terraform-ci.result }}
           DEPLOY: ${{ needs.deploy-to-aws.result }}
-          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          COMMIT_URL: ${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}
-        run: |
-          if [ -z "$SLACK_BOT_TOKEN" ] || [ -z "$SLACK_CHANNEL" ]; then
-            echo "SLACK_BOT_TOKEN or SLACK_DEPLOY_CHANNEL is not configured. Skipping the Slack notification."
-            exit 0
-          fi
-
-          if [ "$DEPLOY" = "success" ]; then
-            icon="✅"; headline="Production deploy succeeded"
-          elif [ "$DEPLOY" = "failure" ]; then
-            icon="❌"; headline="Production deploy failed"
-          elif [ "$DEPLOY" = "cancelled" ]; then
-            icon="⚪"; headline="Production deploy cancelled"
-          else
-            icon="❌"; headline="Checks failed, nothing was deployed"
-          fi
-
-          payload=$(jq -n \
-            --arg channel "$SLACK_CHANNEL" \
-            --arg text "$icon $headline ($GITHUB_REF_NAME)" \
-            --arg kicker "PORTFOLIO · ${GITHUB_REF_NAME}" \
-            --arg headline "$icon $headline" \
-            --arg frontend "$FRONTEND" --arg backend "$BACKEND" --arg terraform "$TERRAFORM" --arg deploy "$DEPLOY" \
-            --arg subject "$(printf '%s' "$COMMIT_MESSAGE" | head -n 1 | cut -c1-150)" \
-            --arg sha "${GITHUB_SHA:0:7}" --arg actor "$GITHUB_ACTOR" \
-            --arg run_url "$RUN_URL" --arg commit_url "$COMMIT_URL" \
-            '{
-              channel: $channel, text: $text, unfurl_links: false, unfurl_media: false,
-              blocks: [
-                {type: "context", elements: [{type: "mrkdwn", text: $kicker}]},
-                {type: "header", text: {type: "plain_text", text: $headline}},
-                {type: "section", fields: [
-                  {type: "mrkdwn", text: ("*frontend-ci*\n" + $frontend)},
-                  {type: "mrkdwn", text: ("*backend-ci*\n" + $backend)},
-                  {type: "mrkdwn", text: ("*terraform-ci*\n" + $terraform)},
-                  {type: "mrkdwn", text: ("*deploy-to-aws*\n" + $deploy)}
-                ]},
-                {type: "section", text: {type: "plain_text", text: $subject}},
-                {type: "context", elements: [{type: "mrkdwn",
-                  text: ("<" + $commit_url + "|" + $sha + "> by " + $actor + " · <" + $run_url + "|workflow run> · <https://portfolio.lbapps.dev|live site>")}]}
-              ]
-            }')
-
-          response=$(curl -sS --max-time 20 -X POST https://slack.com/api/chat.postMessage \
-            -H "Authorization: Bearer $SLACK_BOT_TOKEN" \
-            -H "Content-Type: application/json; charset=utf-8" \
-            --data "$payload") || { echo "Slack was not reachable. The notification was not sent."; exit 0; }
-          if [ "$(printf '%s' "$response" | jq -r '.ok')" != "true" ]; then
-            echo "Slack refused the notification: $(printf '%s' "$response" | jq -r '.error')"
-          fi
+        run: .github/scripts/notify-slack.sh result
