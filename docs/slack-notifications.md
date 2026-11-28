@@ -18,6 +18,10 @@ run still passes.
 
 Each message lists the checks one per line with `:ci-passed:`, `:ci-failed:`, `:ci-running:` or `:ci-skipped:`.
 
+A message about a pull request ends with an **Open PR #N** button. It is a plain link: on a phone it opens the
+pull request in the GitHub app, where it can be reviewed and merged. Nothing is merged from Slack. If Slack shows
+a warning mark beside the button, the Slack app has no interactivity URL; the link still opens.
+
 ## Custom emoji
 
 All icons except `:rocket:` are custom emoji. Add the files of [`slack-emoji/`](slack-emoji/) to the
