@@ -1195,10 +1195,10 @@ html, body {
   color: var(--muted);
   text-align: center;
 }
-/* On wider screens a table fills the column; phones keep the sideways-scrolling block below. */
-@media (min-width: 768px) {
-  .article-body table { display: table; width: 100%; }
-}
+/* The reader wraps each table: it fills the column when it fits and scrolls inside the column when not.
+   Without the wrapper (before the reader runs), the scrolling block above still applies. */
+.article-body .article-table-scroll { overflow-x: auto; margin: 24px 0; }
+.article-body .article-table-scroll > table { display: table; width: 100%; max-width: none; overflow: visible; margin: 0; }
 .article-body h2 { font-weight: 600; }
 /* A table scrolls sideways on a narrow screen; its words are never broken letter by letter. */
 .article-body table { word-break: normal !important; overflow-wrap: normal !important; }

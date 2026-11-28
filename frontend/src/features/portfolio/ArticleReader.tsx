@@ -63,6 +63,16 @@ export function ArticleReader({ children, contentKey = children }: { children: R
       });
     }
 
+    // A table fills the reading column when it fits and scrolls inside it when it does not.
+    for (const table of Array.from(article.querySelectorAll<HTMLTableElement>('.article-body table'))) {
+      if (table.parentElement?.classList.contains('article-table-scroll')) continue;
+      const frame = document.createElement('div');
+      frame.className = 'article-table-scroll';
+      table.before(frame);
+      frame.append(table);
+      restore.push(() => frame.replaceWith(table));
+    }
+
     const nodes = Array.from(article.querySelectorAll<HTMLImageElement>('.article-body img, img.case-study-cover'));
     imageNodes.current = nodes;
     setImages(nodes.map((image, index) => {
