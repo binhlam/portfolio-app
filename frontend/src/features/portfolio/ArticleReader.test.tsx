@@ -68,6 +68,19 @@ describe('Public article reading interactions', () => {
     expect(await navigator.clipboard.readText()).toBe(`${window.location.origin}/projects/example#deploiement-ci-cd-2`);
   });
 
+  it('wraps each article table once in a scroll frame and restores it on unmount', () => {
+    const view = (status: string) => <ArticleReader contentKey="tables-v1"><div className="article-body">
+      <table><tbody><tr><td>EC2 host</td></tr></tbody></table>
+    </div><span>{status}</span></ArticleReader>;
+    const { rerender, unmount, container } = render(view('a'));
+    const table = screen.getByRole('table');
+    expect(table.parentElement).toHaveClass('article-table-scroll');
+    rerender(view('b'));
+    expect(container.querySelectorAll('.article-table-scroll')).toHaveLength(1);
+    unmount();
+    expect(table.parentElement?.classList.contains('article-table-scroll')).toBe(false);
+  });
+
   it('keeps the reading position when unrelated UI updates rerender the same article', () => {
     const scroll = vi.spyOn(Element.prototype, 'scrollIntoView');
     window.history.replaceState({}, '', '/projects/example#results');
