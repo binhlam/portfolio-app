@@ -990,7 +990,7 @@ p {
 
 /* Custom overrides for post detail */
 .case-study {
-  max-width: 720px !important;
+  max-width: 760px !important;
   margin: 0 auto !important;
 }
 .article-body {
@@ -1187,9 +1187,17 @@ html, body {
   .article-heading-copy { flex-basis: 44px; width: 44px; height: 44px; }
 }
 
-/* Reading column: about 75 characters per line; diagrams and tables may use the wider page. */
-@media (min-width: 1280px) {
-  .article-body figure:has(img), .article-body table { width: calc(100% + 160px); max-width: none; margin-inline: -80px !important; }
+/* Text, diagrams and tables share one column and one left edge; nothing breaks out of it. */
+.article-body figure img { display: block; margin-inline: auto; }
+.article-body figcaption {
+  margin-top: 10px;
+  font: 400 14px/1.6 Inter, sans-serif;
+  color: var(--muted);
+  text-align: center;
+}
+/* On wider screens a table fills the column; phones keep the sideways-scrolling block below. */
+@media (min-width: 768px) {
+  .article-body table { display: table; width: 100%; }
 }
 .article-body h2 { font-weight: 600; }
 /* A table scrolls sideways on a narrow screen; its words are never broken letter by letter. */
@@ -1210,15 +1218,9 @@ html, body {
 /* Docked assistant (wide screens): the page is narrower, so the layout follows the space that is left. */
 @media (min-width: 1280px) {
   .portfolio-app--chat-docked .project-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); }
-  .portfolio-app--chat-docked .article-body figure:has(img),
-  .portfolio-app--chat-docked .article-body table { width: 100%; margin-inline: 0 !important; }
 }
 @media (min-width: 1280px) and (max-width: 1599px) {
   .portfolio-app--chat-docked .main-content { padding-inline: 36px; }
-}
-@media (min-width: 1720px) {
-  .portfolio-app--chat-docked .article-body figure:has(img),
-  .portfolio-app--chat-docked .article-body table { width: calc(100% + 160px); margin-inline: -80px !important; }
 }
 /* Phone tables scroll sideways; wider cells keep rows from growing tall around one long value. */
 @media (max-width: 767px) {
