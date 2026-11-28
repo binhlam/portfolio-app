@@ -29,13 +29,19 @@ def retry_delay(exc) -> float:
 class PinnedGeminiLanguageModel(GeminiLanguageModel):
     """Never forwards another model's signed function-call history."""
 
-    def __init__(self, api_key: str, model: str, timeout_seconds: float):
+    def __init__(self, api_key: str, model: str, timeout_seconds: float, thinking_level: str | None = None):
         super().__init__(api_key, [model], timeout_seconds, sdk_attempts=1)
         self.timeout_seconds = timeout_seconds
+        # None keeps the model's default thinking; levels a model does not support fail with HTTP 400.
+        self.thinking_level = thinking_level
 
     async def _generate(self, contents, config):
         if self.client is None or not self.models:
             raise ModelUnavailable("missing_api_key", "Chat is not connected yet.")
+        if self.thinking_level:
+            config = config.model_copy(update={
+                "thinking_config": types.ThinkingConfig(thinking_level=self.thinking_level),
+            })
         for attempt in range(2):
             try:
                 async with asyncio.timeout(self.timeout_seconds):

@@ -35,8 +35,12 @@ class AdminGeminiState:
 class AdminAgentGeminiAdapter(AdminAgentModelPort):
     """Adapts Google Gemini Flash API for multi-turn ReAct reasoning and FastMCP tool execution."""
 
-    def __init__(self, api_key: str, models: list[str], timeout_seconds: float = 30.0):
+    def __init__(
+        self, api_key: str, models: list[str], timeout_seconds: float = 30.0,
+        thinking_levels: dict[str, str | None] | None = None,
+    ):
         self.models = list(dict.fromkeys(models))
+        self.thinking_levels = thinking_levels or {}
         self.timeout_seconds = timeout_seconds
         self.client = (
             genai.Client(
@@ -61,7 +65,9 @@ class AdminAgentGeminiAdapter(AdminAgentModelPort):
         last_error = None
         for index, model in enumerate(models):
             # Reuse the client, but pin each attempt and bound provider retries.
-            provider = PinnedGeminiLanguageModel("", model, self.timeout_seconds)
+            provider = PinnedGeminiLanguageModel(
+                "", model, self.timeout_seconds, self.thinking_levels.get(model)
+            )
             provider.client = self.client
             try:
                 response = await provider._generate(

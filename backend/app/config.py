@@ -8,6 +8,21 @@ from sqlalchemy import URL
 BACKEND_ROOT = Path(__file__).resolve().parent.parent
 ENV_FILE = BACKEND_ROOT.parent / ".env"
 NonBlank = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+THINKING_LEVELS = ("minimal", "low", "medium", "high")
+
+
+def parse_model_specs(value: str, field: str = "model list") -> list[tuple[str, str | None]]:
+    """Parse "model[:thinking_level],..." into (model, level) pairs; no level keeps the model default."""
+    specs: list[tuple[str, str | None]] = []
+    for part in value.split(","):
+        name, _, level = part.strip().partition(":")
+        name, level = name.strip(), level.strip().lower()
+        if not name:
+            continue
+        if level and level not in THINKING_LEVELS:
+            raise ValueError(f"{field}: unknown thinking level '{level}' for {name}; use one of {', '.join(THINKING_LEVELS)}")
+        specs.append((name, level or None))
+    return specs
 
 
 class Settings(BaseSettings):
@@ -31,6 +46,10 @@ class Settings(BaseSettings):
     ai_provider: Literal["gemini", "anthropic"] = "gemini"
     gemini_api_key: SecretStr = SecretStr("")
     gemini_models: NonBlank = "gemini-3.8-flash,gemini-3.6-flash"
+    # Per-agent model order; empty means "use GEMINI_MODELS". Each entry may carry a thinking
+    # level, e.g. "gemini-3.5-flash-lite,gemini-3.8-flash:low".
+    visitor_gemini_models: str = ""
+    admin_gemini_models: str = ""
     anthropic_api_key: SecretStr = SecretStr("")
     anthropic_model: NonBlank = "claude-opus-5-5"
     model_timeout_seconds: float = Field(default=60, ge=1, le=120)
@@ -51,14 +70,25 @@ class Settings(BaseSettings):
 
     @property
     def gemini_model_list(self) -> list[str]:
-        return [m.strip() for m in self.gemini_models.split(",") if m.strip()]
+        return [name for name, _ in parse_model_specs(self.gemini_models)]
+
+    @property
+    def visitor_model_specs(self) -> list[tuple[str, str | None]]:
+        """Visitor chat models in fallback order, each with an optional thinking level."""
+        return parse_model_specs(self.visitor_gemini_models or self.gemini_models)
+
+    @property
+    def admin_model_specs(self) -> list[tuple[str, str | None]]:
+        """Admin Agent models in fallback order, each with an optional thinking level."""
+        return parse_model_specs(self.admin_gemini_models or self.gemini_models)
 
     @model_validator(mode="after")
     def validate_operating_mode(self):
-        for field in ("gemini_models",):
+        for field in ("gemini_models", "visitor_gemini_models", "admin_gemini_models"):
             value = getattr(self, field)
             if value.strip() and not any(part.strip() for part in value.split(",")):
                 raise ValueError(f"{field} must contain at least one model ID")
+            parse_model_specs(value, field)
         if self.app_env == "production" and (
             self.allow_dev_admin_login or self.local_admin_proxy_token.get_secret_value()
         ):

@@ -62,12 +62,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     save_project = SaveProject(repository)
     mcp = create_mcp_server(get_project, list_projects, get_profile, cache=cache)
     mcp_http = mcp.http_app(path="/")
-    models_list = [m.strip() for m in settings.gemini_models.split(",") if m.strip()]
-    chat_model_names = [
-        m.strip()
-        for m in settings.gemini_models.split(",")
-        if m.strip()
-    ]
+    # Each agent has its own model order (VISITOR_/ADMIN_GEMINI_MODELS, falling back to
+    # GEMINI_MODELS) and an optional thinking level per model. The first spec for a name wins.
+    visitor_levels: dict[str, str | None] = {}
+    for name, level in settings.visitor_model_specs:
+        visitor_levels.setdefault(name, level)
+    admin_levels: dict[str, str | None] = {}
+    for name, level in settings.admin_model_specs:
+        admin_levels.setdefault(name, level)
+    models_list = list(admin_levels)
+    chat_model_names = list(visitor_levels)
     # Environment order defines primary and standbys; never choose a model by name here.
     claude = None
     if settings.ai_provider == "anthropic":
@@ -87,9 +91,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 PinnedGeminiLanguageModel(
                     settings.gemini_api_key.get_secret_value(), name,
                     settings.chat_provider_timeout_seconds,
+                    visitor_levels[name],
                 ),
             )
-            for name in list(dict.fromkeys(chat_model_names))[:settings.chat_model_attempts]
+            for name in chat_model_names[:settings.chat_model_attempts]
         ]
         ai_configured = bool(settings.gemini_api_key.get_secret_value().strip())
     public_gateway = MCPToolGateway(mcp, cache_discovery=True)
@@ -162,6 +167,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             api_key=settings.gemini_api_key.get_secret_value(),
             models=models_list,
             timeout_seconds=settings.model_timeout_seconds,
+            thinking_levels=admin_levels,
         )
     agent_metrics = PrometheusAgentMetricsRecorder()
     admin_agent_use_case = AdminAgentUseCase(
