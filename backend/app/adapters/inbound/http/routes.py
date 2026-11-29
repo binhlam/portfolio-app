@@ -62,7 +62,7 @@ def create_router(
     chat_daily_limit: int = 0,
 ) -> APIRouter:
     router = APIRouter(prefix="/api")
-    chat_slots = asyncio.Semaphore(2)
+    chat_slots = asyncio.Semaphore(4)
     storage = media_storage or MediaStorageAdapter(use_s3=False)
 
     @router.get("/media/{filename}")
@@ -273,7 +273,7 @@ def create_router(
                 429,
                 detail={
                     "code": "busy",
-                    "message": "Two questions are already being answered. Try again shortly.",
+                    "message": "The assistant is answering other questions right now. Try again shortly.",
                 },
             ) from exc
         try:
