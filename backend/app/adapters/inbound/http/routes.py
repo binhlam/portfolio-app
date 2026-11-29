@@ -13,7 +13,6 @@ from app.adapters.inbound.http.visitor_chat_routes import capture_chat
 from app.adapters.outbound.content import normalize_project
 from app.adapters.outbound.storage.media_storage import MediaStorageAdapter
 from app.adapters.request_context import chat_session
-from app.application.use_cases.public_queries import public_project
 from app.application.use_cases.answer_project_question import AnswerProjectQuestion, ChatFailure
 from app.application.use_cases.projects import (
     GetProject,
@@ -21,6 +20,7 @@ from app.application.use_cases.projects import (
     ReorderProjects,
     SaveProject,
 )
+from app.application.use_cases.public_queries import public_project
 from app.domain.project import Evidence, InvalidProjectOrder, Project, ProjectNotFound, Section
 
 
