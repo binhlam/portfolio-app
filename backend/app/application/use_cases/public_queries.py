@@ -6,6 +6,13 @@ from collections.abc import Awaitable, Callable
 from app.application.ports.query_cache import QueryCache
 from app.domain.project import ProjectNotFound
 
+# Author working notes: kept for the admin editor and the agents, not sent to anonymous readers.
+PUBLIC_HIDDEN_FIELDS = ("evidence", "limitations")
+
+
+def public_project(data: dict) -> dict:
+    return {key: value for key, value in data.items() if key not in PUBLIC_HIDDEN_FIELDS}
+
 
 class PublicQueries:
     def __init__(self, get_project, list_projects, cache: QueryCache, project_view):
@@ -26,18 +33,18 @@ class PublicQueries:
         async def load():
             items = await self.list_projects.execute()
             return [
-                self.project_view(p.to_dict())
+                public_project(self.project_view(p.to_dict()))
                 for p in items
                 if p.status == "published" and not p.archive
             ]
 
-        return await self.json("http.projects", {}, load)
+        return await self.json("http.projects.public", {}, load)
 
     async def project(self, project_id: str) -> str:
         async def load():
             p = await self.get_project.execute(project_id)
             if p.status != "published" or p.archive:
                 raise ProjectNotFound(project_id)
-            return self.project_view(p.to_dict())
+            return public_project(self.project_view(p.to_dict()))
 
-        return await self.json("http.project", {"id": project_id}, load)
+        return await self.json("http.project.public", {"id": project_id}, load)

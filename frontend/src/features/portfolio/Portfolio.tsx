@@ -8,6 +8,7 @@ import { GoogleOAuthProvider, GoogleLogin } from '@react-oauth/google';
 import { ArrowLeftOutlined, ArrowRightOutlined, AppstoreOutlined, DashboardOutlined, GithubOutlined, LinkedinOutlined, LogoutOutlined, MailOutlined, MessageOutlined, PhoneOutlined, UserOutlined } from '@ant-design/icons';
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ProjectCard } from './ProjectCard';
+import { StartHere } from './StartHere';
 import { ArticleReader } from './ArticleReader';
 import { request, type Health, type Project } from '../../shared/api/client';
 import { AdminProjects } from './AdminProjects';
@@ -47,6 +48,8 @@ export function Home({ projects }: { projects: Project[] }) {
     <header className="page-heading"><p className="eyebrow">THAI BINH LAM / PORTFOLIO</p><h1>Projects</h1>
       <p>Software architecture, backend integration,<br className="desktop-break" /> and the workflows that connect them.</p></header>
     
+    {activeFilter === null && <StartHere projects={visibleProjects} />}
+
     {projectTypes.length > 0 && (
       <div className="project-filters" style={{ marginBottom: '24px', display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
         <Tag.CheckableTag 
@@ -143,7 +146,7 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
   return children;
 }
 
-function About() {
+function About({ projects = [] }: { projects?: Project[] }) {
   const [profile, setProfile] = useState<any>(null);
   const [profileRefresh,setProfileRefresh]=useState(0);
   useEffect(()=>{const refresh=()=>setProfileRefresh(v=>v+1);window.addEventListener('portfolio:admin-updated',refresh);return()=>window.removeEventListener('portfolio:admin-updated',refresh);},[]);
@@ -183,6 +186,7 @@ function About() {
               <p key={i}>{p}</p>
             ))}
           </div>
+          <StartHere projects={projects} />
         </Col>
 
         {/* Right Column: Experience, Education, Tech Stack */}
@@ -386,7 +390,7 @@ export function Portfolio() {
           <Route path="/" element={<Navigate to="/about" replace />} />
           <Route path="/projects" element={<Home projects={activeFilter ? projects.filter(p => p.technologies.some(t => activeFilter.includes(t)) || p.summary.toLowerCase().includes(activeFilter[0]?.toLowerCase() ?? '')) : projects} />} />
           <Route path="/projects/:projectId" element={<ProjectDetail onAsk={() => { setIsChatOpen(true); setActiveChatProjectId(urlProjectId); }} />} />
-          <Route path="/about" element={<About />} />
+          <Route path="/about" element={<About projects={projects} />} />
           <Route path="/admin/login" element={<Login />} />
           <Route path="/admin" element={<ProtectedRoute><AdminLayout /></ProtectedRoute>}>
             <Route index element={<Navigate to="analytics" replace />} />
