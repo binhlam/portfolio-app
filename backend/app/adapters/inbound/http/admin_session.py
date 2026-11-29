@@ -119,6 +119,17 @@ async def require_admin_session(request) -> str:
     return email
 
 
+async def has_admin_session(request) -> bool:
+    """Like require_admin_session, but answers False instead of raising."""
+    if not request.cookies.get(COOKIE_NAME):
+        return False
+    try:
+        await require_admin_session(request)
+    except HTTPException:
+        return False
+    return True
+
+
 async def end_session(request, response):
     token = request.cookies.get(COOKIE_NAME)
     if token:

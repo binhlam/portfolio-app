@@ -194,3 +194,20 @@ async def test_resilient_chat_http_failure_and_slot_release(repository, code, st
             response = await client.post('/api/chat', json={'question':'Explain'})
             assert response.status_code == status  # A failure must release the concurrency slot.
             assert response.json()['detail']['request_id'] == 'request-1'
+
+
+async def test_public_reads_hide_author_notes_but_admin_editor_keeps_them(client, project):
+    assert project.evidence and project.limitations
+    listed = (await client.get("/api/projects")).json()[0]
+    detail = (await client.get(f"/api/projects/{project.id}")).json()
+    for view in (listed, detail):
+        assert "evidence" not in view and "limitations" not in view
+        assert view["title"] == project.title
+
+    authorize_test_app(client.test_app, client)
+    detail = (await client.get(f"/api/projects/{project.id}")).json()
+    assert detail["limitations"] == list(project.limitations)
+    assert len(detail["evidence"]) == len(project.evidence)
+    # Saving what the editor loaded must keep the notes in the record.
+    assert (await client.put(f"/api/projects/{project.id}", json=detail)).status_code == 200
+    assert (await client.get("/api/projects")).json()[0]["limitations"] == list(project.limitations)

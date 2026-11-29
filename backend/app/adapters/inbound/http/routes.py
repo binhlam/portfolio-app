@@ -8,11 +8,12 @@ from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from app.adapters.inbound.http.admin_schemas import Category, ProjectCreate
-from app.adapters.inbound.http.admin_session import require_admin_session
+from app.adapters.inbound.http.admin_session import has_admin_session, require_admin_session
 from app.adapters.inbound.http.visitor_chat_routes import capture_chat
 from app.adapters.outbound.content import normalize_project
 from app.adapters.outbound.storage.media_storage import MediaStorageAdapter
 from app.adapters.request_context import chat_session
+from app.application.use_cases.public_queries import public_project
 from app.application.use_cases.answer_project_question import AnswerProjectQuestion, ChatFailure
 from app.application.use_cases.projects import (
     GetProject,
@@ -98,11 +99,15 @@ def create_router(
     ):
         if status != "published" or include_archived:
             await require_admin_session(request)
+            admin = True
+        else:
+            admin = await has_admin_session(request)
 
-        if public_queries and status == "published" and not include_archived:
+        if public_queries and not admin:
             return Response(await public_queries.projects(), media_type="application/json")
         items = await list_projects.execute(status=status, include_archived=include_archived)
-        return [storage.resolve_project_dict(project.to_dict()) for project in items]
+        views = [storage.resolve_project_dict(project.to_dict()) for project in items]
+        return views if admin else [public_project(view) for view in views]
 
     @router.post("/projects/order")
     async def reorder_project_endpoint(request: Request, body: ProjectOrderRequest):
@@ -121,15 +126,19 @@ def create_router(
     @router.get("/projects/{project_id}")
     async def project(request: Request, project_id: str):
         try:
-            if public_queries:
+            # The admin editor loads and saves the full record, so a signed-in admin
+            # must receive evidence and limitations or the next save would erase them.
+            admin = await has_admin_session(request)
+            if public_queries and not admin:
                 try:
                     return Response(await public_queries.project(project_id), media_type="application/json")
                 except ProjectNotFound:
                     pass
             item = await get_project.execute(project_id)
-            if item.status != "published":
+            if item.status != "published" and not admin:
                 await require_admin_session(request)
-            return storage.resolve_project_dict(item.to_dict())
+            view = storage.resolve_project_dict(item.to_dict())
+            return view if admin else public_project(view)
         except ProjectNotFound as exc:
             raise HTTPException(
                 404, detail={"code": "project_not_found", "message": "Project not found."}
