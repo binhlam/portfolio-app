@@ -211,3 +211,39 @@ async def test_public_reads_hide_author_notes_but_admin_editor_keeps_them(client
     # Saving what the editor loaded must keep the notes in the record.
     assert (await client.put(f"/api/projects/{project.id}", json=detail)).status_code == 200
     assert (await client.get("/api/projects")).json()[0]["limitations"] == list(project.limitations)
+
+
+async def test_chat_daily_limit_stops_visitors_but_not_the_signed_in_admin(repository):
+    answer = AsyncMock()
+    answer.execute.side_effect = ChatFailure("provider_unavailable", "Safe failure", "request-1", [])
+    used = {"count": 2}
+
+    async def chats_today():
+        return used["count"]
+
+    app = FastAPI()
+    app.include_router(create_router(GetProject(repository), ListProjects(repository), SaveProject(repository),
+                                     answer, chats_today=chats_today, chat_daily_limit=3))
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        assert (await client.post("/api/chat", json={"question": "Explain"})).status_code == 503  # under the limit
+        used["count"] = 3
+        blocked = await client.post("/api/chat", json={"question": "Explain"})
+        assert blocked.status_code == 429 and blocked.json()["detail"]["code"] == "daily_limit"
+        assert answer.execute.await_count == 1   # the model is not called once the budget is spent
+
+        authorize_test_app(app, client)
+        assert (await client.post("/api/chat", json={"question": "Explain"})).status_code == 503
+
+
+async def test_a_failing_limit_check_does_not_block_the_chat(repository):
+    answer = AsyncMock()
+    answer.execute.side_effect = ChatFailure("provider_unavailable", "Safe failure", "request-1", [])
+
+    async def broken():
+        raise RuntimeError("database down")
+
+    app = FastAPI()
+    app.include_router(create_router(GetProject(repository), ListProjects(repository), SaveProject(repository),
+                                     answer, chats_today=broken, chat_daily_limit=1))
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        assert (await client.post("/api/chat", json={"question": "Explain"})).status_code == 503

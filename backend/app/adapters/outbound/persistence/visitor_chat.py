@@ -1,6 +1,7 @@
 """Private visitor history, separate from public content and model context."""
 
 import logging
+from datetime import UTC, datetime
 from uuid import uuid4
 
 from sqlalchemy import delete, func, select
@@ -15,6 +16,14 @@ async def exclude_ip(sessions, ip):
     if ip:
         async with sessions() as session, session.begin():
             await session.execute(insert(AnalyticsExcludedIP).values(ip_address=ip).on_conflict_do_nothing())
+
+
+async def chats_today(sessions) -> int:
+    """Visitor questions recorded since 00:00 UTC; the basis of the daily chat limit."""
+    start = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
+    async with sessions() as session:
+        return await session.scalar(
+            select(func.count(VisitorChatEvent.id)).where(VisitorChatEvent.created_at >= start)) or 0
 
 
 async def record_chat(sessions, *, ip, country_lookup, question, answer, status, source, project_id):

@@ -58,6 +58,8 @@ def create_router(
     media_storage: MediaStorageAdapter | None = None,
     grafana_public_url: str = "https://grafana.lbapps.dev",
     public_queries=None,
+    chats_today=None,
+    chat_daily_limit: int = 0,
 ) -> APIRouter:
     router = APIRouter(prefix="/api")
     chat_slots = asyncio.Semaphore(2)
@@ -250,6 +252,20 @@ def create_router(
                 raise HTTPException(
                     404, detail={"code": "project_not_found", "message": "Project not found."}
                 ) from exc
+        # One budget for the whole site: every answer costs a paid model call.
+        if chats_today and chat_daily_limit and not await has_admin_session(request):
+            try:
+                used = await chats_today()
+            except Exception:  # the limit must not take the chat down with the database
+                used = 0
+            if used >= chat_daily_limit:
+                raise HTTPException(
+                    429,
+                    detail={
+                        "code": "daily_limit",
+                        "message": "The assistant has answered its questions for today. Please try again tomorrow.",
+                    },
+                )
         try:
             await asyncio.wait_for(chat_slots.acquire(), timeout=0.1)
         except TimeoutError as exc:

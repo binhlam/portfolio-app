@@ -1,7 +1,8 @@
 import json
+import re
 
 from fastapi import APIRouter, File, HTTPException, Request, Response, UploadFile
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -14,12 +15,18 @@ from app.adapters.outbound.persistence.models import PageView
 router = APIRouter(prefix="/api/analytics")
 
 
+# Only pages of the public site are counted: /about, /projects and /projects/<id>.
+PUBLIC_PAGE = re.compile(r"^/(about|projects(/[A-Za-z0-9][A-Za-z0-9-]{0,119})?)$")
+
+
 class TrackRequest(BaseModel):
-    path: str
+    path: str = Field(max_length=200)
 
 
 @router.post("/track")
 async def track_view(request: Request, body: TrackRequest):
+    if not PUBLIC_PAGE.fullmatch(body.path):
+        return {"status": "ignored"}
     ip = visitor_ip(request) or "local"
     country = await get_country_from_ip(ip)
 
@@ -92,12 +99,12 @@ async def get_public_stats(request: Request):
     """Public endpoint: returns total views and per-path view counts (no auth needed)."""
     sessions: async_sessionmaker[AsyncSession] = request.app.state.sessions
     async with sessions() as session:
-        total_views = await session.scalar(select(func.count(PageView.id))) or 0
         path_views_result = await session.execute(
             select(PageView.path, func.count(PageView.id)).group_by(PageView.path)
         )
-        path_views = {row[0]: row[1] for row in path_views_result.all()}
-        return {"total": total_views, "paths": path_views}
+        # Older rows may hold arbitrary paths sent by scanners; publish only real pages.
+        path_views = {row[0]: row[1] for row in path_views_result.all() if PUBLIC_PAGE.fullmatch(row[0] or "")}
+        return {"total": sum(path_views.values()), "paths": path_views}
 
 
 @router.get("/profile")
