@@ -344,6 +344,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(create_diagram_router(BACKEND_ROOT / "data/diagrams"))
     app.include_router(analytics_router)
     from app.adapters.inbound.http.visitor_chat_routes import router as visitor_chat_router
+    from app.adapters.outbound.persistence.visitor_chat import chats_today
     app.include_router(visitor_chat_router)
     app.include_router(
         create_router(
@@ -355,6 +356,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             public_queries=public_queries,
             media_storage=media_storage,
             grafana_public_url=settings.grafana_public_url,
+            chats_today=lambda: chats_today(app.state.sessions),
+            chat_daily_limit=settings.chat_daily_limit,
         )
     )
     from app.adapters.outbound.parsers.unified_document_parser import UnifiedDocumentParser

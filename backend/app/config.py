@@ -45,6 +45,8 @@ class Settings(BaseSettings):
     # Gemini stays the default until an Anthropic key is provisioned; switch with AI_PROVIDER=anthropic.
     ai_provider: Literal["gemini", "anthropic"] = "gemini"
     gemini_api_key: SecretStr = SecretStr("")
+    # Visitor questions answered per UTC day across the whole site; 0 turns the limit off.
+    chat_daily_limit: int = Field(default=200, ge=0)
     gemini_models: NonBlank = "gemini-3.8-flash,gemini-3.6-flash"
     # Per-agent model order; empty means "use GEMINI_MODELS". Each entry may carry a thinking
     # level, e.g. "gemini-3.5-flash-lite,gemini-3.8-flash:low".
