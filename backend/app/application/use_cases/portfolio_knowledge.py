@@ -114,6 +114,13 @@ POLICY = (
     "Records have a project year, not a publication date. For questions about when a post was published or which is newest, say that no publication date is recorded and name the year as the only basis.",
 )
 
+# The About page's "Tech Stack & Skills" list is the only basis for stack overviews.
+# Project tags describe individual projects; enumerating them overstates the core stack.
+STACK_POLICY = (
+    "core_stack is the public About-page Tech Stack & Skills list. For questions about Binh's tech stack, skills, strengths or main technologies, list only core_stack entries, grouped by their categories.",
+    "project_technology_tags label individual projects. Never present them as his tech stack and never enumerate them in an overview. Mention one only when the visitor asks about that specific technology or project, and name the project and its scope.",
+)
+
 
 class ArticleText(HTMLParser):
     """Visible text only, including tables/formulas that structured sections may omit."""
@@ -283,20 +290,24 @@ class PortfolioKnowledge:
         matches.sort(key=lambda p: -sum(contains(" ".join((p.title, *p.technologies)), t) for t in terms))
         return [{**brief(p), "sections": sections(p), "answer_policy": list(POLICY)} for p in matches[:limit]]
 
+    async def core_stack(self) -> list[dict]:
+        profile = await self.get_profile.execute() if self.get_profile else None
+        return list(profile.tech_stack) if profile else []
+
     async def skills(self) -> dict:
         projects = await self.public_projects()
         catalog: dict[str, dict] = {}
         for p in projects:
             for tag in p.technologies:
                 key = tag.casefold()
-                row = catalog.setdefault(key, {"skill": tag, "basis": "project technology tag; inspect contribution and article before claiming depth",
+                row = catalog.setdefault(key, {"technology": tag, "basis": "project technology tag; not part of the core stack unless listed in core_stack",
                                                "professional_projects": [], "academic_projects": [], "personal_projects": []})
                 bucket = {"Professional project": "professional_projects", "Personal project": "personal_projects"}.get(p.project_type, "academic_projects")
                 row[bucket].append(source(p))
-        profile = await self.get_profile.execute() if self.get_profile else None
-        return {"project_skills": list(catalog.values()),
-                "profile_declared_skills": list(profile.tech_stack) if profile else [],
-                "answer_policy": list(POLICY), "sources": [source(p) for p in projects] + ([{"title": "Public profile", "url": "/about"}] if profile else [])}
+        core = await self.core_stack()
+        return {"core_stack": core, "stack_policy": list(STACK_POLICY),
+                "project_technology_tags": list(catalog.values()),
+                "answer_policy": list(POLICY), "sources": ([{"title": "Public profile", "url": "/about"}] if core else []) + [source(p) for p in projects]}
 
     async def skill_evidence(self, skill: str, limit: int = 5) -> dict:
         projects = await self.search(skill, limit)
@@ -319,9 +330,11 @@ class PortfolioKnowledge:
             if matched:
                 domains.append({"topic": t.id, "name": t.title, "projects": [source(p) for p in matched]})
         return {"profile": public_profile, "engineering_domains": domains,
-                "project_highlights": [{**brief(p), "challenges": sections(p, "challenges"),
+                # Highlights omit technology tags so an overview cannot turn them into a stack list.
+                "project_highlights": [{**{k: v for k, v in brief(p).items() if k != "technologies"},
+                                        "challenges": sections(p, "challenges"),
                                         "approach": sections(p, "approach"), "outcomes": sections(p, "outcomes")} for p in projects],
-                "skills": await self.skills(), "answer_policy": list(POLICY),
+                "core_stack": await self.core_stack(), "stack_policy": list(STACK_POLICY), "answer_policy": list(POLICY),
                 "sources": [source(p) for p in projects] + ([{"title": "Public profile", "url": "/about"}] if profile else [])}
 
     async def interview(self, audience: str = "tech_lead", topic: str = "all", project_id: str | None = None) -> dict:
