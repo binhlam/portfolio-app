@@ -97,13 +97,20 @@ async def test_owner_exclusion_also_filters_existing_country_counts(history_syst
         assert await session.scalar(select(func.count()).select_from(VisitorChatEvent)) == 1  # Original only.
 
 
-@pytest.mark.parametrize("headers", [{"origin": "http://localhost:5173"}, {"x-forwarded-for": "127.0.0.1, 10.0.0.5"}])
-async def test_local_tests_are_not_recorded(history_system, headers):
+async def test_requests_without_a_public_address_are_not_recorded(history_system):
     client, sessions, _, country = history_system
-    await ask(client, **headers)
+    await ask(client, **{"x-forwarded-for": "127.0.0.1, 10.0.0.5"})
     async with sessions() as session:
         assert await session.scalar(select(func.count()).select_from(VisitorChatEvent)) == 0
     country.assert_not_awaited()
+
+
+async def test_a_claimed_local_origin_is_still_recorded_and_counted(history_system):
+    # The daily chat limit counts this history, so a header the client controls must not skip it.
+    client, sessions, _, _ = history_system
+    await ask(client, origin="http://localhost:5173")
+    async with sessions() as session:
+        assert await session.scalar(select(func.count()).select_from(VisitorChatEvent)) == 1
 
 
 async def test_admin_chat_and_invalid_source_are_not_recorded(history_system):
