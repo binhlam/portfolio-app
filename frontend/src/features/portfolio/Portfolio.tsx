@@ -120,7 +120,8 @@ function ProjectDetail({ onAsk }: { onAsk: () => void }) {
     </header>
     <div className="case-toolbar"><div>{project.technologies.map(technology => <Tag key={technology} bordered={false}>{technology}</Tag>)}</div>
       <Button type="text" icon={<MessageOutlined />} onClick={onAsk}>Ask about this project</Button></div>
-    {project.contributions.length > 0 && <section className="contribution-summary"><span className="small-label">MY CONTRIBUTION</span>
+    {/* A personal project is the author's own work as a whole, so only academic and professional projects show the box. */}
+    {(project.project_type || 'Academic project') !== 'Personal project' && project.contributions.length > 0 && <section className="contribution-summary"><span className="small-label">MY CONTRIBUTION</span>
       <ul>{project.contributions.map(contribution => <li key={contribution}>{contribution}</li>)}</ul></section>}
     <div className="article-body">
       {project.body_html ? (
