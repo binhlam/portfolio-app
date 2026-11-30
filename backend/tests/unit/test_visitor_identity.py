@@ -15,7 +15,9 @@ def test_local_reserved_and_invalid_addresses_are_not_visitors():
     assert public_ip("2001:4860:4860::8888") == "2001:4860:4860::8888"
 
 
-def test_malformed_origin_does_not_break_identity_resolution():
-    request = Request({"type": "http", "scheme": "https", "path": "/api/chat", "server": ("portfolio.test", 443),
-                       "client": ("8.8.8.8", 8000), "headers": [(b"origin", b"http://[invalid")]})
-    assert visitor_ip(request) == "8.8.8.8"
+def test_a_claimed_local_origin_or_host_does_not_hide_a_public_visitor():
+    for header in ((b"origin", b"http://localhost"), (b"origin", b"http://[invalid"), (b"host", b"localhost")):
+        request = Request({"type": "http", "scheme": "https", "path": "/api/chat", "server": ("localhost", 443),
+                           "client": ("10.0.2.5", 8000),
+                           "headers": [header, (b"x-forwarded-for", b"8.8.8.8, 10.0.1.5")]})
+        assert visitor_ip(request) == "8.8.8.8"
