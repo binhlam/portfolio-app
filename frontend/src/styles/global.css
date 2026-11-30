@@ -1152,7 +1152,11 @@ html, body {
 .about-page .eyebrow { margin: 0 0 8px; }
 .about-page .about-name { font-size: 36px; line-height: 1.2; margin: 0 0 8px; }
 .about-page .about-lead { margin: 0 0 12px; line-height: 1.5; }
-.about-page .about-links { gap: 8px 12px; margin: 0 0 20px; padding: 0; }
+/* The links keep 8px of padding for their hover background; the negative margin
+   puts the first icon on the same left edge as the name and the title above. */
+.about-page .about-links { gap: 8px 12px; margin: 0 0 20px -8px; padding: 0; }
+.about-page .about-links .anticon { margin-right: 0; font-size: 16px; width: 16px; justify-content: center; }
+.about-page .about-social-link { gap: 8px; line-height: 20px; }
 .about-page .about-introduction p { margin: 0 0 14px; }
 .about-page .about-introduction p:last-child { margin-bottom: 0; }
 .about-page .timeline-item { margin-bottom: 20px; }
