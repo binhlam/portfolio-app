@@ -120,8 +120,8 @@ function ProjectDetail({ onAsk }: { onAsk: () => void }) {
     </header>
     <div className="case-toolbar"><div>{project.technologies.map(technology => <Tag key={technology} bordered={false}>{technology}</Tag>)}</div>
       <Button type="text" icon={<MessageOutlined />} onClick={onAsk}>Ask about this project</Button></div>
-    <section className="contribution-summary"><span className="small-label">MY CONTRIBUTION</span>
-      <ul>{project.contributions.map(contribution => <li key={contribution}>{contribution}</li>)}</ul></section>
+    {project.contributions.length > 0 && <section className="contribution-summary"><span className="small-label">MY CONTRIBUTION</span>
+      <ul>{project.contributions.map(contribution => <li key={contribution}>{contribution}</li>)}</ul></section>}
     <div className="article-body">
       {project.body_html ? (
         <div dangerouslySetInnerHTML={{ __html: sanitizeArticleHtml(project.body_html) }} />

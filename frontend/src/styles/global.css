@@ -1058,6 +1058,21 @@ html, body {
   margin: 22px 0 !important;
 }
 
+/* A blockquote is the article's note box (for example the note on AI-assisted development). */
+.ql-editor blockquote,
+.article-body blockquote {
+  background: #f1f8f6;
+  border-left: 4px solid #1f8a70;
+  border-radius: 6px;
+  padding: 14px 18px;
+  margin: 0 0 28px;
+}
+
+.ql-editor blockquote > :last-child,
+.article-body blockquote > :last-child {
+  margin-bottom: 0;
+}
+
 .article-body > div > :first-child {
   margin-top: 0;
 }
