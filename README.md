@@ -94,3 +94,7 @@ On AWS, a public EC2 Nginx gateway forwards requests to the Docker application o
 [GitHub Actions](.github/workflows/deploy.yml) checks the frontend, backend and infrastructure. After successful checks on `main` or `production`, the configured deployment connects through the SSH gateway, builds images, applies migrations and starts the production containers. The pipeline posts each stage to Slack through [`notify-slack.sh`](.github/scripts/notify-slack.sh): checks running for a pull request, their result, the merge, the start of the deployment and its outcome.
 
 See [production Compose](docker-compose.prod.yml), [runtime configuration](docs/runtime-configuration.md) and the [admin workspace guide](docs/admin-review-workspace.md) for setup details.
+
+## License
+
+The code is released under the [MIT License](LICENSE). The portfolio articles, images and diagrams describe the author's own work and are not covered by that license.
