@@ -11,6 +11,8 @@ The project also brings together the engineering work covered in my portfolio se
 
 [Visit the portfolio](https://portfolio.lbapps.dev)
 
+This code is published at [binhlam/portfolio-app](https://github.com/binhlam/portfolio-app), the public mirror of the private repository that runs the site. The commit history is the original one; private working records and local credentials were removed from it before publication, and deployment runs from the private repository.
+
 ## Stack and components
 
 The local Docker Compose stack contains **7 services: 4 application services and 3 monitoring services**.
@@ -52,8 +54,8 @@ HTTP routes and MCP tools share application use cases through **Clean Architectu
 Install Docker with Docker Compose, then clone the repository:
 
 ```bash
-git clone https://github.com/binhlam/Portfolio.git
-cd Portfolio
+git clone https://github.com/binhlam/portfolio-app.git
+cd portfolio-app
 cp .env.example .env
 ```
 
