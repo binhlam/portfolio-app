@@ -96,7 +96,7 @@ def create_mcp_server(get_project: GetProject, list_projects: ListProjects | Non
         @server.tool(annotations=READ_ONLY)
         @cached
         async def get_technical_skills() -> dict:
-            """List current project technology tags with linked professional/academic/personal evidence, separately from skills declared in the public profile. This inventory does not rate current proficiency or prove deployment from a tag."""
+            """Return core_stack, the About-page Tech Stack & Skills list that is the only basis for tech-stack overviews, and separately the project technology tags with linked professional/academic/personal projects. Tags answer questions about one named technology; they are not the core stack and do not rate proficiency or prove deployment."""
             return await knowledge.skills()
 
     if get_profile:

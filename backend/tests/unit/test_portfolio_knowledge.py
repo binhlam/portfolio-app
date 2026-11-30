@@ -58,8 +58,8 @@ async def test_skill_inventory_separates_scope_and_does_not_invent_proficiency(p
     professional = replace(project, id="professional", project_type="Professional project", technologies=("Python",))
     personal = replace(project, id="personal", project_type="Personal project", technologies=("Python",))
     use_case, _ = knowledge([academic, professional, personal])
-    skills = (await use_case.skills())["project_skills"]
-    python = next(s for s in skills if s["skill"] == "Python")
+    skills = (await use_case.skills())["project_technology_tags"]
+    python = next(s for s in skills if s["technology"] == "Python")
     assert [p["id"] for p in python["professional_projects"]] == ["professional"]
     assert [p["id"] for p in python["academic_projects"]] == ["academic"]
     assert [p["id"] for p in python["personal_projects"]] == ["personal"]
@@ -82,6 +82,28 @@ async def test_profile_only_skill_is_declared_not_presented_as_project_evidence(
     assert result["documented_in_projects"] is False
     assert result["profile_declarations"] == ["Grafana (initial experience)"]
     assert result["sources"] == [{"title": "Public profile", "url": "/about"}]
+
+
+async def test_stack_overview_uses_about_list_not_project_tags(project):
+    """A visitor asked for Binh's tech stack and got every project tag (Rails, BigQuery, RSpec...)."""
+    from app.domain.profile import Profile
+    about = ({"category": "Backend Development", "items": ["Python", "FastAPI / Flask"]},)
+    profile = AsyncMock()
+    profile.execute.return_value = Profile(name="Binh", title="Engineer", body=("Summary",), email=None, linkedin=None, github=None,
+                                           experience=(), education=(), tech_stack=about)
+    rails = replace(project, id="rails", project_type="Professional project", technologies=("Ruby", "Rails", "RSpec"))
+    use_case, _ = knowledge([rails], profile)
+    skills = await use_case.skills()
+    assert skills["core_stack"] == list(about)
+    assert "Rails" not in str(skills["core_stack"])
+    assert any(t["technology"] == "Rails" for t in skills["project_technology_tags"])
+    assert any("only core_stack" in rule for rule in skills["stack_policy"])
+    background = await use_case.background()
+    assert background["core_stack"] == list(about)
+    assert "Rails" not in str(background)
+    assert all("technologies" not in h for h in background["project_highlights"])
+    evidence = await use_case.skill_evidence("Rails")
+    assert [p["id"] for p in evidence["projects"]] == ["rails"]
 
 
 async def test_interview_prompts_have_current_answer_context_and_honest_limits(project):
