@@ -2,6 +2,11 @@
 
 I built this portfolio to explain the backend and integration work that a CV can only mention briefly. Visitors can read project accounts and ask an AI chatbot about the published material, while an Admin Agent helps me prepare content changes for review before saving.
 
+> [!NOTE]
+> This project was developed with an AI coding agent. The Clean Architecture structure, the AWS
+> architecture and the choice of components were defined by the author, and all changes were reviewed
+> and approved by the author before merging.
+
 The project also brings together the engineering work covered in my portfolio series: application and AWS architecture, AI agents connected through MCP, and performance improvements using Nginx connection reuse and Redis caching.
 
 [Visit the portfolio](https://portfolio.lbapps.dev)
