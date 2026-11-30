@@ -407,7 +407,7 @@ Following Clean Architecture principles:
 - **Adapter (`adapters/outbound/parsers/unified_document_parser.py`)**:
   - Handles parsing without leaking external libraries into the core domain.
 - **Prompt Grounding with Portfolio Standards**:
-  - The extracted document text is combined with the portfolio standard schema (`docs/content-provenance.md`):
+  - The extracted document text is combined with the portfolio standard schema:
     - **Header**: Title, slug, category.
     - **Sections**:
       1. *What I worked on*

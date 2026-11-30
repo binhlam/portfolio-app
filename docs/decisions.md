@@ -1,10 +1,10 @@
 # First local milestone: decisions from the brainstorming
 
-Source: the author's brainstorming discussion, reviewed across all 15 turns on 28 September 2026. Current implementation request: create the project after reviewing that discussion.
+Source: the author's brainstorming discussion on explaining MCP through a portfolio demo, reviewed on 28 September 2026. Current implementation request: create the project after reviewing that discussion.
 
 ## Accepted scope
 
-- Repository: `/home/author/work/mine/code/projects/Portfolio`, one local Git repository with frontend and backend.
+- Repository: one local Git repository with frontend and backend.
 - UI: React, TypeScript, Vite, Ant Design, custom CSS. The Medium screenshot informs whitespace, restrained green, thin rules, and typography. The later card-layout reference replaces the original horizontal article rows with a responsive project grid while preserving that visual theme. It is a visual reference; this is not a copy of Medium's proprietary fonts or source.
 - Backend: Python, FastAPI, FastMCP, one process and one port. The MCP client lives in the backend; ordinary project browsing uses REST.
 - Database: PostgreSQL, using the already available local installation. Lowercase `portfolio` avoids mixed-case SQL quoting. This supersedes the earlier JSON runtime storage proposal.

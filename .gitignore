@@ -30,6 +30,9 @@ data/uploads/
 skills/
 patch.py
 docs/content-revisions/
+# Private working records: source provenance and recorded tool results stay local.
+docs/content-provenance.md
+docs/mcp-knowledge/
 
 
 # Transient documents and upload workspaces must never be committed or packaged.

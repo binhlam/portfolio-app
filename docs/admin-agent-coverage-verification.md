@@ -40,7 +40,7 @@ Saved URL:
 `https://cdn.lbapps.dev/images/review-42bff9097b10b6351601524a7a48a5867404474da3944142ba82aad2553b3f28.jpg`
 
 Evidence directory (outside the Portfolio Git repository):
-`/private/review/outputs/portfolio-review/2026-10-20/thumbnail-manual/`
+the author's private review folder (`portfolio-review/2026-10-20/thumbnail-manual/`)
 
 - `before-content.json`: protected baseline of local CMS content.
 - `pre-approval-check.json`: pending revision and unchanged live-content assertion.

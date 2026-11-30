@@ -38,9 +38,7 @@ Review screenshots were inspected at 390, 768, 1024, 1440 and 1920 CSS pixels. T
 
 Screenshots show synthetic test content, not changes to the real portfolio:
 
-- [Desktop wizard](</private/review/outputs/portfolio-review/2026-10-19/admin-wizard-desktop.png>)
-- [Mobile wizard](</private/review/outputs/portfolio-review/2026-10-19/admin-wizard-mobile.png>)
-- [Saved test logs and worker evidence](</private/review/outputs/portfolio-review/2026-10-19>)
+- Desktop wizard, mobile wizard, and the saved test logs with worker evidence are kept in the author's private review folder, outside this repository.
 
 ## Remaining deployment boundaries
 
@@ -75,7 +73,7 @@ All interactions used the in-app browser. The isolated application uses PostgreS
 
 The real CV and rendered source-page copies were not added to the repository. Temporary page renders were deleted; the user's original PDF remains intact. PDF cleanup and profile-persistence semantics are described in the workspace contract. Full AWS delivery, every possible model-generated action combination and arbitrary Grafana/diagram editing have not been manually validated.
 
-Manual screenshots and deployment evidence are retained outside the repository under `outputs/portfolio-review/2026-10-19/` in the user's private review workspace. The evidence report does not reproduce personal CV contents.
+Manual screenshots and deployment evidence are retained outside the repository in the author's private review folder. The evidence report does not reproduce personal CV contents.
 
 ## Brave manual run and document import extension
 
