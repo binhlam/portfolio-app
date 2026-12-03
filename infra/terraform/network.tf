@@ -58,7 +58,7 @@ resource "aws_route_table_association" "public" {
   route_table_id = aws_route_table.public.id
 }
 
-# Private Subnet routes outbound internet traffic (Gemini API, S3, CloudWatch, OS updates)
+# Private Subnet routes outbound internet traffic (Claude API, S3, CloudWatch, OS updates)
 # through the Public Edge / Linux NAT Instance's primary ENI, saving ~$32.85/month vs Managed NAT Gateway.
 resource "aws_route_table" "private" {
   vpc_id = aws_vpc.main.id

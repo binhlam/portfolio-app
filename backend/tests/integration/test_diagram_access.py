@@ -136,7 +136,7 @@ async def test_missing_google_audience_fails_closed(private_library):
 
 async def test_login_options_expose_only_public_runtime_settings(private_library):
     client, app, _, _ = private_library
-    app.state.gemini_api_key = "fixture-secret-never-public"
+    app.state.anthropic_api_key = "fixture-secret-never-public"
     response = await client.get("/api/analytics/login-options")
     assert response.status_code == 200
     assert response.headers["cache-control"] == "no-store"

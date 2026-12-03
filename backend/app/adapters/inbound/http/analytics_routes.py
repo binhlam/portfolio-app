@@ -204,33 +204,7 @@ async def parse_cv(request: Request, file: UploadFile = File(...)):
     Respond STRICTLY in JSON format matching this exact structure.
     """
 
-    if settings.ai_provider == "anthropic":
-        return await _parse_cv_with_claude(settings, contents, prompt)
-    return await _parse_cv_with_gemini(settings, contents, file.content_type, prompt)
-
-
-async def _parse_cv_with_gemini(settings, contents: bytes, mime_type: str, prompt: str):
-    from google import genai
-    from google.genai import types
-
-    api_key = settings.gemini_api_key.get_secret_value()
-    if not api_key:
-        raise HTTPException(status_code=500, detail="GEMINI_API_KEY not configured")
-    client = genai.Client(api_key=api_key)
-    try:
-        response = await client.aio.models.generate_content(
-            model=settings.gemini_model_list[0],
-            contents=[types.Part.from_bytes(data=contents, mime_type=mime_type), prompt],
-            config=types.GenerateContentConfig(response_mime_type="application/json"),
-        )
-        return json.loads(response.text)
-    except Exception as e:
-        raise HTTPException(
-            status_code=502, detail="CV extraction failed. Please try again."
-        ) from e
-    finally:
-        await client.aio.aclose()
-        client.close()
+    return await _parse_cv_with_claude(settings, contents, prompt)
 
 
 async def _parse_cv_with_claude(settings, contents: bytes, prompt: str):
@@ -241,13 +215,11 @@ async def _parse_cv_with_claude(settings, contents: bytes, prompt: str):
 
     if not settings.anthropic_api_key.get_secret_value():
         raise HTTPException(status_code=500, detail="ANTHROPIC_API_KEY not configured")
-    client = ClaudeClient(
-        settings.anthropic_api_key.get_secret_value(),
-        settings.anthropic_model,
-        settings.model_timeout_seconds,
-    )
+    client = ClaudeClient(settings.anthropic_api_key.get_secret_value(), settings.model_timeout_seconds)
+    model, effort = settings.anthropic_model_specs[0]
     try:
         response = await client.create(
+            model=model,
             system=[{"type": "text", "text": prompt}],
             messages=[{
                 "role": "user",
@@ -263,7 +235,7 @@ async def _parse_cv_with_claude(settings, contents: bytes, prompt: str):
                     {"type": "text", "text": "Extract the CV fields. Reply with the JSON object only."},
                 ],
             }],
-            effort="low",
+            effort=effort or "low",
             max_tokens=8000,
             missing_key_message="ANTHROPIC_API_KEY not configured",
         )

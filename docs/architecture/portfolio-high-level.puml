@@ -1,5 +1,5 @@
 @startuml
-' Current implementation, reviewed 2026-10-09. No credentials are included.
+' Current implementation, reviewed 2026-12-03. No credentials are included.
 skinparam backgroundColor #F1F5FC
 skinparam shadowing false
 skinparam defaultFontName SansSerif
@@ -43,14 +43,14 @@ package "Backend container · FastAPI :8000 · Gunicorn / Uvicorn" {
   together {
     component "Google identity + admin session\nVerify ID token / audience / email\nCheck database admin role\nHttpOnly cookie · per-worker memory · 8h" as auth
     component "Project / profile use cases\nRead · save · archive · reorder\nApplication ports + domain entities" as core
-    component "Chat orchestration + adapters\nGemini: select tool -> validate call\nMCP client: retrieve evidence\nGemini: answer + sources" as chat #E0F5ED
+    component "Chat orchestration + adapters\nClaude: select tool -> validate call\nMCP client: retrieve evidence\nClaude: answer + sources" as chat #E0F5ED
   }
   component "SQLAlchemy persistence\nRepositories + profile / analytics queries" as sql
   component "FastMCP server + portfolio tools\nPublished, non-archived projects\nProfile / skills / interview evidence" as mcp
   folder "Private library files\nbackend/data/diagrams" as files #EADFF2
 }
 cloud "Google Identity Services\nBrowser sign-in + ID token\nPublic keys for verification" as google #E0F5ED
-cloud "Google Gemini API\nConfigured model(s)" as gemini #E0F5ED
+cloud "Claude API (Anthropic)\nConfigured model(s)" as claude #E0F5ED
 database "PostgreSQL · outside Compose\nprojects · about_profile\npage_views · users (admin role)\nAlembic schema migrations" as db
 
 user -down-> ui
@@ -66,8 +66,8 @@ rest --> sql : profile / analytics
 core -down-> sql : repository ports
 chat -down-> mcp : in-process tool discovery / call
 mcp -[norank]-> core : public retrieval
-chat -right-> gemini : model API: selection + answer
-rest -[norank,dashed]-> gemini : optional admin CV parsing
+chat -right-> claude : model API: selection + answer
+rest -[norank,dashed]-> claude : optional admin CV parsing
 auth -left-> google : ID token verification
 auth --> sql : admin-role lookup
 sql -down-> db : async read / write

@@ -2,6 +2,8 @@
 
 # Technical Specification: Autonomous Admin AI Agent
 
+> Provider note (2026-12-03): this dated record describes the Google Gemini adapter the project used at the time. That adapter was removed and the application now calls the Claude API; see [decisions](decisions.md). The text below is kept unchanged as a record.
+
 - **Document Version**: 3.1 (Industry Standard: Autonomous Agent Pattern, OpenTelemetry Observability & 1-Session Sprint)
 - **Target Application**: Portfolio CMS & Admin Platform (`https://portfolio.lbapps.dev/admin`)
 - **Core Technology Stack**: 

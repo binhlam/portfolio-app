@@ -21,30 +21,30 @@ def connection_components(monkeypatch):
 
 
 def test_model_is_read_from_environment(monkeypatch):
-    monkeypatch.setenv("GEMINI_MODELS", "  gemini-test-flash  ")
-    assert Settings(_env_file=None).gemini_models == "gemini-test-flash"
+    monkeypatch.setenv("ANTHROPIC_MODELS", "  claude-test-model  ")
+    assert Settings(_env_file=None).anthropic_models == "claude-test-model"
 
 
 def test_process_environment_overrides_env_file(monkeypatch, tmp_path):
     env_file = tmp_path / "model.env"
-    env_file.write_text("GEMINI_MODELS=file-model\n")
-    monkeypatch.setenv("GEMINI_MODELS", "process-model")
-    assert Settings(_env_file=env_file).gemini_models == "process-model"
+    env_file.write_text("ANTHROPIC_MODELS=file-model\n")
+    monkeypatch.setenv("ANTHROPIC_MODELS", "process-model")
+    assert Settings(_env_file=env_file).anthropic_models == "process-model"
 
 
 @pytest.mark.parametrize("value", ["", "   "])
 def test_missing_or_blank_model_is_rejected(monkeypatch, value):
     if value is None:
-        monkeypatch.delenv("GEMINI_MODELS", raising=False)
+        monkeypatch.delenv("ANTHROPIC_MODELS", raising=False)
     else:
-        monkeypatch.setenv("GEMINI_MODELS", value)
+        monkeypatch.setenv("ANTHROPIC_MODELS", value)
     with pytest.raises(ValidationError) as captured:
         Settings(_env_file=None)
-    assert captured.value.errors()[0]["loc"] == ("gemini_models",)
+    assert captured.value.errors()[0]["loc"] == ("anthropic_models",)
 
 
 def test_media_storage_defaults_to_repository(monkeypatch):
-    monkeypatch.setenv("GEMINI_MODELS", "gemini-test-flash")
+    monkeypatch.setenv("ANTHROPIC_MODELS", "claude-test-model")
     monkeypatch.delenv("MEDIA_STORAGE_MODE", raising=False)
     monkeypatch.delenv("USE_S3_MEDIA", raising=False)
     settings = Settings(_env_file=None)
@@ -53,7 +53,7 @@ def test_media_storage_defaults_to_repository(monkeypatch):
 
 
 def test_media_storage_switches_to_s3_via_env_flag(monkeypatch):
-    monkeypatch.setenv("GEMINI_MODELS", "gemini-test-flash")
+    monkeypatch.setenv("ANTHROPIC_MODELS", "claude-test-model")
     monkeypatch.setenv("MEDIA_STORAGE_MODE", "s3")
     assert Settings(_env_file=None).is_s3_media_enabled is True
 
@@ -138,7 +138,7 @@ def test_python_builds_url_from_components_and_escapes_credentials(monkeypatch):
     monkeypatch.setenv("POSTGRES_USER", "fixture@user")
     monkeypatch.setenv("DB_HOST", "::1")
     monkeypatch.setenv("DB_PORT", "5544")
-    monkeypatch.setenv("GEMINI_MODELS", "fixture")
+    monkeypatch.setenv("ANTHROPIC_MODELS", "fixture")
     # Retired URL variables cannot override the canonical connection components.
     monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://stale@wrong/stale")
     monkeypatch.setenv("DOCKER_DATABASE_URL", "postgresql+psycopg://stale@wrong/stale")
@@ -153,7 +153,7 @@ def test_python_builds_url_from_components_and_escapes_credentials(monkeypatch):
 
 @pytest.mark.parametrize("key", ["APP_ENV", "DB_HOST", "DB_PORT", "POSTGRES_USER", "DB_PASSWORD", "POSTGRES_DB"])
 def test_connection_keys_are_required_without_hidden_compose_defaults(monkeypatch, key):
-    monkeypatch.setenv("GEMINI_MODELS", "fixture")
+    monkeypatch.setenv("ANTHROPIC_MODELS", "fixture")
     monkeypatch.delenv(key)
     with pytest.raises(ValidationError) as captured:
         Settings(_env_file=None)
@@ -162,7 +162,7 @@ def test_connection_keys_are_required_without_hidden_compose_defaults(monkeypatc
 
 @pytest.mark.parametrize("port", ["0", "65536", "not-a-number"])
 def test_invalid_database_port_is_rejected(monkeypatch, port):
-    monkeypatch.setenv("GEMINI_MODELS", "fixture")
+    monkeypatch.setenv("ANTHROPIC_MODELS", "fixture")
     monkeypatch.setenv("DB_PORT", port)
     with pytest.raises(ValidationError):
         Settings(_env_file=None)
@@ -170,7 +170,7 @@ def test_invalid_database_port_is_rejected(monkeypatch, port):
 
 @pytest.mark.parametrize("flag,token", [("true", ""), ("false", "fixture-private-token")])
 def test_production_rejects_local_login_instead_of_overriding_env(monkeypatch, flag, token):
-    monkeypatch.setenv("GEMINI_MODELS", "fixture")
+    monkeypatch.setenv("ANTHROPIC_MODELS", "fixture")
     monkeypatch.setenv("APP_ENV", "production")
     monkeypatch.setenv("ALLOW_DEV_ADMIN_LOGIN", flag)
     monkeypatch.setenv("LOCAL_ADMIN_PROXY_TOKEN", token)
@@ -182,18 +182,18 @@ def test_production_rejects_local_login_instead_of_overriding_env(monkeypatch, f
 
 def test_production_preserves_explicit_env_values(monkeypatch):
     monkeypatch.setenv("APP_ENV", "production")
-    monkeypatch.setenv("GEMINI_MODELS", "my-production-model")
+    monkeypatch.setenv("ANTHROPIC_MODELS", "my-production-model")
     monkeypatch.setenv("MODEL_TIMEOUT_SECONDS", "77")
     settings = Settings(_env_file=None)
     assert settings.model_timeout_seconds == 77
-    assert settings.gemini_models == "my-production-model"
+    assert settings.anthropic_models == "my-production-model"
     assert settings.allow_dev_admin_login is False
 
 
 def test_migrations_use_explicit_owner_components_without_changing_runtime(monkeypatch):
     from sqlalchemy.engine import make_url
 
-    monkeypatch.setenv("GEMINI_MODELS", "fixture")
+    monkeypatch.setenv("ANTHROPIC_MODELS", "fixture")
     monkeypatch.setenv("MIGRATION_DB_USER", "owner")
     monkeypatch.setenv("MIGRATION_DB_PASSWORD", "fixture-owner:@/")
     settings = Settings(_env_file=None)
@@ -235,40 +235,37 @@ def test_local_login_helper_respects_mode_and_reuses_quoted_token(tmp_path, mode
 
 
 def test_default_model_order_and_environment_override(monkeypatch):
-    monkeypatch.delenv("GEMINI_MODELS", raising=False)
-    assert Settings(_env_file=None).gemini_models == "gemini-3.8-flash,gemini-3.6-flash"
-    monkeypatch.setenv("GEMINI_MODELS", "custom-primary,custom-standby")
-    assert Settings(_env_file=None).gemini_models == "custom-primary,custom-standby"
+    monkeypatch.delenv("ANTHROPIC_MODELS", raising=False)
+    assert Settings(_env_file=None).anthropic_models == "claude-sonnet-5-5,claude-sonnet-5"
+    monkeypatch.setenv("ANTHROPIC_MODELS", "custom-primary,custom-standby")
+    assert Settings(_env_file=None).anthropic_models == "custom-primary,custom-standby"
 
 
 def test_comma_only_model_configuration_rejected(monkeypatch):
-    monkeypatch.setenv("GEMINI_MODELS", ", ,")
+    monkeypatch.setenv("ANTHROPIC_MODELS", ", ,")
     with pytest.raises(ValueError):
         Settings(_env_file=None)
 
 
-def test_ai_provider_defaults_to_gemini(monkeypatch):
+def test_claude_is_the_only_provider(monkeypatch):
     monkeypatch.delenv("AI_PROVIDER", raising=False)
-    monkeypatch.delenv("ANTHROPIC_MODEL", raising=False)
-    settings = Settings(_env_file=None)
-    assert settings.ai_provider == "gemini"
-    assert settings.anthropic_model == "claude-opus-5-5"
+    assert Settings(_env_file=None).ai_provider == "anthropic"
 
 
-def test_gemini_models_are_split_for_adapters(monkeypatch):
-    monkeypatch.setenv("GEMINI_MODELS", " first , second ,")
-    assert Settings(_env_file=None).gemini_model_list == ["first", "second"]
+def test_anthropic_models_are_split_for_adapters(monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_MODELS", " first , second:low ,")
+    assert Settings(_env_file=None).anthropic_model_specs == [("first", None), ("second", "low")]
 
 
-def test_anthropic_provider_and_model_are_read(monkeypatch):
-    monkeypatch.setenv("AI_PROVIDER", "anthropic")
-    monkeypatch.setenv("ANTHROPIC_MODEL", "  claude-test-model  ")
-    settings = Settings(_env_file=None)
-    assert (settings.ai_provider, settings.anthropic_model) == ("anthropic", "claude-test-model")
-
-
-@pytest.mark.parametrize(("name", "value"), [("AI_PROVIDER", "openai"), ("ANTHROPIC_MODEL", "  ")])
+@pytest.mark.parametrize(("name", "value"), [("AI_PROVIDER", "gemini"), ("AI_PROVIDER", "openai"), ("ANTHROPIC_MODELS", "  ")])
 def test_invalid_ai_provider_settings_are_rejected(monkeypatch, name, value):
     monkeypatch.setenv(name, value)
     with pytest.raises(ValidationError):
         Settings(_env_file=None)
+
+
+def test_a_leftover_gemini_key_is_never_read(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "leftover-value")
+    settings = Settings(_env_file=None)
+    assert "leftover-value" not in repr(settings.model_dump())
+    assert not hasattr(settings, "gemini_api_key")

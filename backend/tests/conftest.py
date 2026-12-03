@@ -44,3 +44,10 @@ class MemoryRepository:
 def repository(project):
     return MemoryRepository(project)
 
+
+@pytest.fixture
+def no_retry_pause(monkeypatch):
+    """The Claude adapter's one quick retry of a transient failure happens without waiting."""
+    async def instant(_seconds):
+        return None
+    monkeypatch.setattr("app.adapters.outbound.ai.claude.asyncio.sleep", instant)

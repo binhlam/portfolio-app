@@ -9,21 +9,22 @@ from itertools import count
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
+import anthropic
 import pytest
-from google.genai import errors, types
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
-from app.adapters.outbound.ai.resilient_gemini import PinnedGeminiLanguageModel
+from app.adapters.outbound.ai.claude import ClaudeClient
 from app.adapters.outbound.observability.langfuse_observer import (
     NOOP,
     AgentObserver,
     ObservedAdminAgent,
     ObservedChat,
     ObservedGateway,
+    claude_usage,
     create_agent_observer,
-    gemini_usage,
 )
 from app.application.ports.chat import ModelUnavailable
+from tests.unit.test_claude_adapter import FakeMessages, status_error
 
 _keys = count()
 
@@ -55,21 +56,34 @@ def attr(span, key):
         return value
 
 
-def response(prompt=5000, cached=4096, candidates=12, thoughts=300):
-    return types.GenerateContentResponse(
-        candidates=[types.Candidate(content=types.Content(role="model", parts=[types.Part(text="ok")]))],
-        usage_metadata=types.GenerateContentResponseUsageMetadata(
-            prompt_token_count=prompt, cached_content_token_count=cached,
-            candidates_token_count=candidates, thoughts_token_count=thoughts,
+def response(uncached=904, cached=4096, written=0, output=312, stop_reason="end_turn"):
+    return SimpleNamespace(
+        content=[SimpleNamespace(type="text", text="ok")], stop_reason=stop_reason,
+        usage=SimpleNamespace(
+            input_tokens=uncached, cache_read_input_tokens=cached,
+            cache_creation_input_tokens=written, output_tokens=output,
         ),
     )
 
 
-def pinned(observer, *results, level="low"):
-    model = PinnedGeminiLanguageModel("", "gemini-test-flash", 5, level, observer)
-    call = AsyncMock(side_effect=list(results))
-    model.client = SimpleNamespace(aio=SimpleNamespace(models=SimpleNamespace(generate_content=call)))
-    return model
+USAGE = {"input": 904, "input_cached_tokens": 4096, "input_cache_creation": 0, "output": 312}
+
+
+class Pinned:
+    """One Claude model behind the shared client, as the agent adapters call it."""
+
+    def __init__(self, observer, *results, effort="low"):
+        self.client, self.effort = ClaudeClient("fixture-key", 5, observer), effort
+        self.client.client = SimpleNamespace(beta=SimpleNamespace(messages=FakeMessages(results)))
+
+    async def generate(self):
+        return await self.client.create(
+            model="claude-test-model", system=[], messages=[], effort=self.effort,
+            missing_key_message="missing",
+        )
+
+
+pinned = Pinned
 
 
 @dataclass
@@ -87,7 +101,7 @@ class FakeChat:
 
     async def execute(self, question, project_id=None):
         await self.gateway.call("search_projects", {"keyword": "redis"})
-        await self.model._generate([], types.GenerateContentConfig())
+        await self.model.generate()
         return Result("Binh added Redis.")
 
 
@@ -97,11 +111,9 @@ def gateway():
     return g
 
 
-def test_gemini_usage_uses_non_overlapping_buckets():
-    assert gemini_usage(response()) == {
-        "input": 904, "input_cached_tokens": 4096, "output": 12, "output_reasoning_tokens": 300,
-    }
-    assert gemini_usage(SimpleNamespace(usage_metadata=None)) == {}
+def test_claude_usage_uses_non_overlapping_buckets():
+    assert claude_usage(response()) == USAGE
+    assert claude_usage(SimpleNamespace(usage=None)) == {}
 
 
 async def test_without_keys_everything_is_a_no_op():
@@ -120,7 +132,7 @@ async def test_visitor_trace_holds_question_answer_tool_arguments_and_usage(trac
     chat = ObservedChat(FakeChat(tools, pinned(observer, response())), observer)
     await chat.execute("How did Binh use Redis?", "part-3")
     found = spans()
-    root, tool, generation = found["visitor-chat"], found["search_projects"], found["gemini-test-flash"]
+    root, tool, generation = found["visitor-chat"], found["search_projects"], found["claude-test-model"]
     assert attr(root, "observation.type") == "agent"
     # Plain-text input so Langfuse Sessions shows it as the visitor's message; the project goes to metadata.
     assert root.attributes["langfuse.observation.input"] == "How did Binh use Redis?"
@@ -129,10 +141,8 @@ async def test_visitor_trace_holds_question_answer_tool_arguments_and_usage(trac
     assert attr(root, "observation.metadata.status") == "answered"
     assert attr(tool, "observation.type") == "tool"
     assert attr(tool, "observation.input") == {"keyword": "redis"}
-    assert attr(generation, "observation.model.parameters") == {"thinking_level": "low"}
-    assert attr(generation, "observation.usage_details") == {
-        "input": 904, "input_cached_tokens": 4096, "output": 12, "output_reasoning_tokens": 300,
-    }
+    assert attr(generation, "observation.model.parameters") == {"effort": "low"}
+    assert attr(generation, "observation.usage_details") == USAGE
     # The prompt never leaves the server, and every observation belongs to the visitor trace.
     assert "langfuse.observation.input" not in generation.attributes
     for span in (tool, generation):
@@ -151,7 +161,7 @@ async def test_admin_trace_holds_command_and_reply_but_no_tool_or_attachment_tex
 
         async def execute(self, **kwargs):
             await tools.call("edit_project_body", {"project_id": "p", "edits": [{"find": "secret draft text"}]})
-            await model._generate([], types.GenerateContentConfig())
+            await model.generate()
             return {"steps": [1, 2], "proposal": {"operations": [{}]}, "answer": "Prepared the edit for review."}
 
         async def revise(self, *args):
@@ -175,30 +185,27 @@ async def test_admin_trace_holds_command_and_reply_but_no_tool_or_attachment_tex
     everything = " ".join(str(v) for span in found.values() for v in span.attributes.values())
     for private in ("secret draft text", "private attachment bytes", "cv.pdf", "owner@example.test"):
         assert private not in everything, private
-    assert found["gemini-test-flash"].attributes["langfuse.trace.tags"] == ("admin-agent",)
+    assert found["claude-test-model"].attributes["langfuse.trace.tags"] == ("admin-agent",)
 
 
 async def test_failed_model_attempt_is_an_error_generation_and_still_raises(traced, monkeypatch):
-    monkeypatch.setattr("app.adapters.outbound.ai.resilient_gemini.asyncio.sleep", AsyncMock())
     observer, spans = traced
-    model = pinned(observer, *[errors.ClientError(429, {"error": {"message": "quota"}})] * 2)
+    model = pinned(observer, status_error(anthropic.RateLimitError, 429))
     with observer.request("visitor-chat", input={"question": "q"}):
         with pytest.raises(ModelUnavailable):
-            await model._generate([], types.GenerateContentConfig())
-    generation = spans()["gemini-test-flash"]
+            await model.generate()
+    generation = spans()["claude-test-model"]
     assert attr(generation, "observation.level") == "ERROR"
 
 
 async def test_truncated_answer_keeps_its_usage_and_is_marked_as_error(traced):
     observer, spans = traced
-    truncated = response()
-    truncated.candidates[0].finish_reason = types.FinishReason.MAX_TOKENS
     with pytest.raises(ModelUnavailable):
-        await pinned(observer, truncated)._generate([], types.GenerateContentConfig())
-    generation = spans()["gemini-test-flash"]
+        await pinned(observer, response(stop_reason="max_tokens")).generate()
+    generation = spans()["claude-test-model"]
     assert attr(generation, "observation.level") == "ERROR"
     assert attr(generation, "observation.status_message") == "truncated_response"
-    assert attr(generation, "observation.usage_details")["output"] == 12
+    assert attr(generation, "observation.usage_details")["output"] == 312
 
 
 async def test_a_broken_observability_client_never_breaks_the_request():
@@ -228,7 +235,7 @@ async def test_visitor_questions_of_one_tab_share_a_session(traced):
     finally:
         chat_session.reset(token)
     found = spans()
-    for name in ("visitor-chat", "search_projects", "gemini-test-flash"):
+    for name in ("visitor-chat", "search_projects", "claude-test-model"):
         assert found[name].attributes["session.id"] == "tab-session-1234", name
     assert found["visitor-chat"].resource.attributes["service.name"] == "portfolio-backend"
 

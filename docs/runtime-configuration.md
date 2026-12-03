@@ -18,7 +18,7 @@ Legacy ignored files are not automatically deleted or imported. Do not use them 
 configuration sources. Update existing files in place rather than replacing real
 passwords with example placeholders.
 
-`APP_ENV`, `DB_HOST`, `DB_PORT`, `POSTGRES_USER`, `DB_PASSWORD` and `POSTGRES_DB` are required backend settings. `GEMINI_MODELS` defaults to `gemini-3.8-flash,gemini-3.6-flash` for both agents when omitted; an explicit environment order overrides that default. `VISITOR_GEMINI_MODELS` and `ADMIN_GEMINI_MODELS` give each agent its own order and fall back to `GEMINI_MODELS` when empty. An entry may add a thinking level after a colon (`gemini-3.8-flash:low`; `minimal`, `low`, `medium` or `high`, as the model supports); without one the model's default applies, and an unknown level is rejected at startup. `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` turn on agent observability (both empty keeps it off); `LANGFUSE_BASE_URL` selects the Langfuse region and `LANGFUSE_PROJECT_URL` is the page Admin > Agent Observability opens. See [agent observability](agent-observability.md). Blank or comma-only values are rejected. Python Settings validates them and
+`APP_ENV`, `DB_HOST`, `DB_PORT`, `POSTGRES_USER`, `DB_PASSWORD` and `POSTGRES_DB` are required backend settings. The AI features call the Claude API with `ANTHROPIC_API_KEY`; `AI_PROVIDER` accepts only `anthropic`, the one provider adapter. `ANTHROPIC_MODELS` is the model order of the Admin Agent (the CV parser uses its first entry, without a fallback) and defaults to `claude-sonnet-5-5,claude-sonnet-5`. `VISITOR_ANTHROPIC_MODELS` (default `claude-sonnet-5-5:low,claude-haiku-5-5`) and `ADMIN_ANTHROPIC_MODELS` give each agent its own order and fall back to `ANTHROPIC_MODELS` when empty. An entry may add an effort level after a colon (`claude-sonnet-5-5:low`; `low`, `medium`, `high`, `xhigh` or `max`); without one the agent's default applies (visitor chat low; Admin Agent medium, its researcher low), and an unknown level is rejected at startup. A leftover `GEMINI_*` variable is ignored: no code reads it. In production the deployment writes `AI_PROVIDER` and `ANTHROPIC_API_KEY` into the host's `.env` from the `ANTHROPIC_API_KEY` repository secret and deletes `GEMINI_*` lines (`.github/scripts/sync-ai-env.sh`). The author sets that secret by hand (`gh secret set ANTHROPIC_API_KEY`, which asks for the value); no script that copies a key is kept in this repository. `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` turn on agent observability (both empty keeps it off); `LANGFUSE_BASE_URL` selects the Langfuse region and `LANGFUSE_PROJECT_URL` is the page Admin > Agent Observability opens. See [agent observability](agent-observability.md). Blank or comma-only values are rejected. Python Settings validates them and
 constructs the PostgreSQL URL internally using SQLAlchemy URL construction, correctly
 escaping passwords/usernames with special characters. `DATABASE_URL`,
 `DOCKER_DATABASE_URL` and `MIGRATION_DATABASE_URL` are no longer application inputs;
@@ -96,7 +96,7 @@ existing environment until replaced.
    replacement is insufficient for the initial local-login transition.
 7. Verify API/database health, a fresh Google login page and a real authorized S3
    upload whose returned URL uses the CDN domain. Unit/fixture tests do not prove
-   live IAM, OAuth origins, Gemini quota or bucket access.
+   live IAM, OAuth origins, Claude API quota or bucket access.
 
 If session transcripts are enabled, terminal input/output can be captured. Use your
 approved secret-entry method; avoid echoing secrets into history/logs and never print
@@ -179,7 +179,7 @@ through a safe public runtime reader. Never expose secrets or an environment dum
 Verified on 20 October 2026:
 
 - Full backend regression: **186 passed, 3 skipped** against a newly migrated
-  disposable PostgreSQL 16 database. The three skipped cases are opt-in live Gemini
+  disposable PostgreSQL 16 database. The three skipped cases are opt-in live model
   checks; model/AWS behavior in regression/browser tests is fixture-based.
 - Both real Compose definitions have no backend `environment` block. Tests verify
   arbitrary new/updated/deleted keys, explicit .env values, no reintroduced YAML
@@ -211,7 +211,7 @@ All disposable containers/networks are removed afterward. Existing local root .e
 values were preserved and missing formerly implicit values materialized from the
 running local configuration; the shared proxy-token key was renamed in that same
 ignored file. No runtime Portfolio container was restarted/replaced and no runtime
-content was mutated. AWS permissions, OAuth origins, Gemini quota and live S3/CDN
+content was mutated. AWS permissions, OAuth origins, Claude API quota and live S3/CDN
 still require production acceptance checks. No production deployment was performed.
 
 To repeat the focused configuration checks from `backend/`:

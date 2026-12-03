@@ -12,20 +12,19 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from app.adapters.inbound.http.routes import create_router
 from app.adapters.inbound.mcp.server import create_mcp_server
 from app.adapters.outbound.ai.claude import ClaudeAdminAgentModel, ClaudeClient, ClaudeLanguageModel
-from app.adapters.outbound.ai.resilient_gemini import PinnedGeminiLanguageModel
 from app.adapters.outbound.mcp.client import MCPToolGateway
 from app.adapters.outbound.metrics.process_metrics import BackendProcessCollector
-from app.adapters.outbound.observability.langfuse_observer import (
-    ObservedAdminAgent,
-    ObservedChat,
-    ObservedGateway,
-    create_agent_observer,
-)
 from app.adapters.outbound.metrics.request_timing import (
     ObservedPool,
     RequestTimingMiddleware,
     instrument_engine,
     observe_event_loop,
+)
+from app.adapters.outbound.observability.langfuse_observer import (
+    ObservedAdminAgent,
+    ObservedChat,
+    ObservedGateway,
+    create_agent_observer,
 )
 from app.adapters.outbound.persistence.repository import (
     PostgresProfileRepository,
@@ -34,13 +33,13 @@ from app.adapters.outbound.persistence.repository import (
 from app.adapters.outbound.storage.media_storage import MediaStorageAdapter
 from app.application.use_cases.answer_project_question import AnswerProjectQuestion
 from app.application.use_cases.profile import GetProfile
-from app.application.use_cases.resilient_chat import ResilientChat
 from app.application.use_cases.projects import (
     GetProject,
     ListProjects,
     ReorderProjects,
     SaveProject,
 )
+from app.application.use_cases.resilient_chat import ResilientChat
 from app.config import Settings
 
 
@@ -68,16 +67,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     save_project = SaveProject(repository)
     mcp = create_mcp_server(get_project, list_projects, get_profile, cache=cache)
     mcp_http = mcp.http_app(path="/")
-    # Each agent has its own model order (VISITOR_/ADMIN_GEMINI_MODELS, falling back to
-    # GEMINI_MODELS) and an optional thinking level per model. The first spec for a name wins.
-    visitor_levels: dict[str, str | None] = {}
-    for name, level in settings.visitor_model_specs:
-        visitor_levels.setdefault(name, level)
-    admin_levels: dict[str, str | None] = {}
-    for name, level in settings.admin_model_specs:
-        admin_levels.setdefault(name, level)
-    models_list = list(admin_levels)
-    chat_model_names = list(visitor_levels)
     # Langfuse agent observability; a no-op without LANGFUSE_PUBLIC_KEY/LANGFUSE_SECRET_KEY.
     agent_observer = create_agent_observer(
         settings.langfuse_public_key,
@@ -85,32 +74,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         settings.langfuse_base_url,
         settings.app_env,
     )
+    # Each agent has its own model order (VISITOR_/ADMIN_ANTHROPIC_MODELS, falling back to
+    # ANTHROPIC_MODELS) and an optional effort level per model. The first spec for a name wins.
     # Environment order defines primary and standbys; never choose a model by name here.
-    claude = None
-    if settings.ai_provider == "anthropic":
-        # One Claude model; ResilientChat still bounds the turn and applies its cooldown.
-        claude = ClaudeClient(
-            settings.anthropic_api_key.get_secret_value(),
-            settings.anthropic_model,
-            settings.chat_provider_timeout_seconds,
-        )
-        chat_model_names = [settings.anthropic_model]
-        chat_models = [(settings.anthropic_model, ClaudeLanguageModel(claude))]
-        ai_configured = claude.configured
-    else:
-        chat_models = [
-            (
-                name,
-                PinnedGeminiLanguageModel(
-                    settings.gemini_api_key.get_secret_value(), name,
-                    settings.chat_provider_timeout_seconds,
-                    visitor_levels[name],
-                    agent_observer,
-                ),
-            )
-            for name in chat_model_names[:settings.chat_model_attempts]
-        ]
-        ai_configured = bool(settings.gemini_api_key.get_secret_value().strip())
+    visitor_efforts: dict[str, str | None] = {}
+    for name, effort in settings.visitor_model_specs:
+        visitor_efforts.setdefault(name, effort)
+    chat_model_names = list(visitor_efforts)[:settings.chat_model_attempts]
+    api_key = settings.anthropic_api_key.get_secret_value().strip()
+    # The chat and the Admin Agent have different timeouts, so each gets its own client.
+    chat_client = ClaudeClient(api_key, settings.chat_provider_timeout_seconds, agent_observer)
+    chat_models = [
+        (name, ClaudeLanguageModel(chat_client, name, visitor_efforts[name]))
+        for name in chat_model_names
+    ]
+    ai_configured = chat_client.configured
     # The visitor policy allows its public lookup arguments (keywords, project IDs) in traces.
     public_gateway = ObservedGateway(
         MCPToolGateway(mcp, cache_discovery=True), agent_observer, include_arguments=True
@@ -130,7 +108,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     from app.adapters.inbound.http.admin_agent_routes import create_admin_agent_router
     from app.adapters.inbound.mcp.admin_agent_tools import create_admin_agent_tools
-    from app.adapters.outbound.ai.admin_agent_gemini import AdminAgentGeminiAdapter
     from app.adapters.outbound.alert.sns_alert import SnsAlertAdapter
     from app.adapters.outbound.metrics.admin_agent_metrics import PrometheusAgentMetricsRecorder
     from app.application.use_cases.admin_agent import AdminAgentUseCase
@@ -176,22 +153,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             include_arguments=False,
         )
 
-    if claude is not None:
-        admin_agent_model = ClaudeAdminAgentModel(
-            ClaudeClient(
-                settings.anthropic_api_key.get_secret_value(),
-                settings.anthropic_model,
-                settings.model_timeout_seconds,
-            )
-        )
-    else:
-        admin_agent_model = AdminAgentGeminiAdapter(
-            api_key=settings.gemini_api_key.get_secret_value(),
-            models=models_list,
-            timeout_seconds=settings.model_timeout_seconds,
-            thinking_levels=admin_levels,
-            observer=agent_observer,
-        )
+    admin_agent_model = ClaudeAdminAgentModel(
+        ClaudeClient(api_key, settings.model_timeout_seconds, agent_observer),
+        settings.admin_model_specs,
+    )
     agent_metrics = PrometheusAgentMetricsRecorder()
     admin_agent_use_case = AdminAgentUseCase(
         model=admin_agent_model,
@@ -230,9 +195,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(title="Portfolio", version="0.1.0", lifespan=lifespan)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["*"])
     import os
+
     from fastapi.responses import Response
-    from prometheus_client import CONTENT_TYPE_LATEST, REGISTRY, CollectorRegistry, generate_latest, multiprocess
+    from prometheus_client import (
+        CONTENT_TYPE_LATEST,
+        REGISTRY,
+        CollectorRegistry,
+        generate_latest,
+        multiprocess,
+    )
     from starlette.concurrency import run_in_threadpool
+
     from app.adapters.outbound.metrics.cache_metrics import redis_metrics
 
     @app.get("/metrics", include_in_schema=False)

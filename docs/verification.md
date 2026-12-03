@@ -1,5 +1,7 @@
 # Local verification — 28 September 2026
 
+> Provider note (2026-12-03): this dated record describes the Google Gemini adapter the project used at the time. That adapter was removed and the application now calls the Claude API; see [decisions](decisions.md). The text below is kept unchanged as a record.
+
 ## Verified
 
 - Backend suite: **35 tests passed**, including a dependency-direction check, use cases, invalid/out-of-scope tool requests, provider errors, MCP protocol behavior, HTTP validation, PostgreSQL repository access, read-only application privileges, and required model configuration with environment override precedence.

@@ -27,9 +27,9 @@ The local Docker Compose stack contains **7 services: 4 application services and
 | Metrics store | Prometheus | Collect application, Redis and database metrics |
 | Dashboards | Grafana | Central monitoring hub |
 
-Both AI features use the Google Gemini API, with configurable model fallback. Each agent can have its own models and thinking level (`VISITOR_GEMINI_MODELS`, `ADMIN_GEMINI_MODELS`): the visitor chat answers with Gemini Flash at low thinking, while the Admin Agent keeps its own Flash order for preparing edits. [Langfuse](docs/agent-observability.md) records each agent request with its model calls, tokens, cost and tool calls; the admin menu opens it under Agent Observability. The admin portal also provides visitor analytics, chat history and access to the diagram library.
+Both AI features use the Claude API (Anthropic), with configurable model fallback. Each agent can have its own models and effort level (`VISITOR_ANTHROPIC_MODELS`, `ADMIN_ANTHROPIC_MODELS`): the visitor chat answers with Claude Sonnet 5.5 at low effort and falls back to Claude Haiku 5.5, while the Admin Agent prepares edits with Sonnet 5.5 and falls back to Sonnet 5. The model sits behind an application port, so the provider is one outbound adapter. [Langfuse](docs/agent-observability.md) records each agent request with its model calls, tokens, cost and tool calls; the admin menu opens it under Agent Observability. The admin portal also provides visitor analytics, chat history and access to the diagram library.
 
-Both agents run bounded tool loops. The chatbot may take up to three lookup rounds of up to three read-only calls each, validated before dispatch; after the last round it must answer from the evidence it has. The Admin Agent can delegate a self-contained task to a `researcher` (read-only tools) or `content_editor` (reads plus article preparation) sub-agent. Sub-agents work in the same review draft, cannot delegate further and share one token, tool-error and delegation budget per request. `AI_PROVIDER=anthropic` switches both agents to the Claude API (`ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`). Prompts keep a stable prefix (instructions, then tool definitions, then request data) so the provider can reuse it from its prompt cache; cached prompt tokens appear in the chat trace and in `admin_agent_tokens_total{token_type="cached_prompt"}`.
+Both agents run bounded tool loops. The chatbot may take up to three lookup rounds of up to three read-only calls each, validated before dispatch; after the last round it must answer from the evidence it has. The Admin Agent can delegate a self-contained task to a `researcher` (read-only tools) or `content_editor` (reads plus article preparation) sub-agent. Sub-agents work in the same review draft, cannot delegate further and share one token, tool-error and delegation budget per request. Prompts keep a stable prefix (instructions, then tool definitions, then request data) so the provider can reuse it from its prompt cache; cached prompt tokens appear in the chat trace and in `admin_agent_tokens_total{token_type="cached_prompt"}`.
 
 ## Architecture
 
@@ -69,7 +69,7 @@ REDIS_URL=redis://redis:6379/0
 GRAFANA_ANONYMOUS_ENABLED=false
 ```
 
-Add `GEMINI_API_KEY` to enable the AI features. Ordinary browsing works without it, and this local setup does not need AWS credentials.
+Add `ANTHROPIC_API_KEY` to enable the AI features. Ordinary browsing works without it, and this local setup does not need AWS credentials.
 
 ```bash
 docker compose build
