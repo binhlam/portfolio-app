@@ -19,7 +19,7 @@ key="$(cat)"
 if [ -z "$key" ]; then
   key="$(sed -n -E 's/^(export +)?ANTHROPIC_API_KEY=//p' "$env_file" | tail -n 1)"
   [ -n "$key" ] || {
-    echo "sync-ai-env: no Claude key. Set the ANTHROPIC_API_KEY repository secret (scripts/sync_anthropic_key.sh)." >&2
+    echo "sync-ai-env: no Claude key. Set the ANTHROPIC_API_KEY repository secret (gh secret set ANTHROPIC_API_KEY)." >&2
     exit 1
   }
   echo "sync-ai-env: ANTHROPIC_API_KEY secret is empty; keeping the key already on the host."
