@@ -13,6 +13,7 @@ from app.adapters.outbound.ai.claude import (
     ClaudeAdminAgentModel,
     ClaudeClient,
     ClaudeLanguageModel,
+    settled,
 )
 from app.application.ports.chat import ModelUnavailable, ToolDefinition, ToolResult
 
@@ -118,9 +119,10 @@ async def test_admin_history_groups_tool_results_and_selects_role_instructions()
     assert result.raw_state.content[0].type == "text"
 
 
-def status_error(cls, code):
+def status_error(cls, code, kind=None):
     response = httpx2.Response(code, request=httpx2.Request("POST", "https://api.anthropic.com/v1/messages"))
-    return cls("fixture", response=response, body=None)
+    body = {"type": "error", "error": {"type": kind, "message": "fixture"}} if kind else None
+    return cls("fixture", response=response, body=body)
 
 
 @pytest.mark.parametrize(("error", "code"), [
@@ -130,6 +132,14 @@ def status_error(cls, code):
     (status_error(anthropic.InternalServerError, 500), "provider_error"),
     (status_error(anthropic.BadRequestError, 400), "invalid_request"),
     (anthropic.APITimeoutError(httpx2.Request("POST", "https://api.anthropic.com/v1/messages")), "provider_timeout"),
+    # An error event inside an open stream has the stream's 200 status; its type decides.
+    (status_error(anthropic.APIStatusError, 200, "overloaded_error"), "provider_error"),
+    (status_error(anthropic.APIStatusError, 200, "api_error"), "provider_error"),
+    (status_error(anthropic.APIStatusError, 200, "rate_limit_error"), "quota_exceeded"),
+    (status_error(anthropic.APIStatusError, 200, "invalid_request_error"), "invalid_request"),
+    # A transport failure while the stream body is read is not wrapped by the SDK.
+    (httpx2.ReadTimeout("fixture"), "provider_timeout"),
+    (httpx2.RemoteProtocolError("fixture"), "provider_unreachable"),
 ])
 async def test_provider_errors_are_normalized(error, code, no_retry_pause):
     client, _ = client_with(error, error)
@@ -164,3 +174,27 @@ async def test_rate_limit_carries_the_retry_after_delay():
     with pytest.raises(ModelUnavailable) as captured:
         await ClaudeLanguageModel(client, "claude-sonnet-5-5").select_tool("q", None, TOOLS)
     assert captured.value.retry_after == 12
+
+
+def fallback_block():
+    return SimpleNamespace(type="fallback")
+
+
+async def test_blocks_abandoned_by_a_fallback_inside_one_response_are_not_run_or_replayed():
+    client, fake = client_with(
+        message(
+            thinking(), tool_use("old", "get_project", {"project_id": "a"}), text("Kept text."),
+            fallback_block(),
+            tool_use("new", "get_project", {"project_id": "b"}),
+            stop_reason="tool_use",
+        ),
+    )
+    turn = await ClaudeAdminAgentModel(client, [("claude-sonnet-5-5", None)]).react_step("Read", [], [])
+    assert [call.id for call in turn.calls] == ["new"]
+    assert [block.type for block in turn.raw_state.content] == ["text", "fallback", "tool_use"]
+
+
+def test_a_response_without_a_fallback_is_kept_unchanged():
+    content = [thinking(), tool_use("c1", "get_project", {})]
+    assert settled(content) is content
+

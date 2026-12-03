@@ -14,17 +14,17 @@ from app.adapters.inbound.mcp.server import create_mcp_server
 from app.adapters.outbound.ai.claude import ClaudeAdminAgentModel, ClaudeClient, ClaudeLanguageModel
 from app.adapters.outbound.mcp.client import MCPToolGateway
 from app.adapters.outbound.metrics.process_metrics import BackendProcessCollector
-from app.adapters.outbound.observability.langfuse_observer import (
-    ObservedAdminAgent,
-    ObservedChat,
-    ObservedGateway,
-    create_agent_observer,
-)
 from app.adapters.outbound.metrics.request_timing import (
     ObservedPool,
     RequestTimingMiddleware,
     instrument_engine,
     observe_event_loop,
+)
+from app.adapters.outbound.observability.langfuse_observer import (
+    ObservedAdminAgent,
+    ObservedChat,
+    ObservedGateway,
+    create_agent_observer,
 )
 from app.adapters.outbound.persistence.repository import (
     PostgresProfileRepository,
@@ -33,13 +33,13 @@ from app.adapters.outbound.persistence.repository import (
 from app.adapters.outbound.storage.media_storage import MediaStorageAdapter
 from app.application.use_cases.answer_project_question import AnswerProjectQuestion
 from app.application.use_cases.profile import GetProfile
-from app.application.use_cases.resilient_chat import ResilientChat
 from app.application.use_cases.projects import (
     GetProject,
     ListProjects,
     ReorderProjects,
     SaveProject,
 )
+from app.application.use_cases.resilient_chat import ResilientChat
 from app.config import Settings
 
 
@@ -195,9 +195,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(title="Portfolio", version="0.1.0", lifespan=lifespan)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["*"])
     import os
+
     from fastapi.responses import Response
-    from prometheus_client import CONTENT_TYPE_LATEST, REGISTRY, CollectorRegistry, generate_latest, multiprocess
+    from prometheus_client import (
+        CONTENT_TYPE_LATEST,
+        REGISTRY,
+        CollectorRegistry,
+        generate_latest,
+        multiprocess,
+    )
     from starlette.concurrency import run_in_threadpool
+
     from app.adapters.outbound.metrics.cache_metrics import redis_metrics
 
     @app.get("/metrics", include_in_schema=False)

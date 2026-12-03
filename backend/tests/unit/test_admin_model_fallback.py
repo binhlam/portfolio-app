@@ -18,7 +18,7 @@ from tests.unit.test_claude_adapter import (
 MODELS = [("claude-sonnet-5-5", None), ("claude-sonnet-5", None)]
 
 
-async def test_admin_fallback_keeps_tool_history_but_drops_foreign_thinking(no_retry_pause):
+async def test_admin_fallback_sends_the_history_unchanged_to_the_standby(no_retry_pause):
     client, fake = client_with(
         message(thinking(), tool_use("c1", "get_project", {"project_id": "p"}), stop_reason="tool_use"),
         *busy(),
@@ -38,11 +38,11 @@ async def test_admin_fallback_keeps_tool_history_but_drops_foreign_thinking(no_r
     primary_retry = fake.requests[1]
     assert primary_retry["model"] == "claude-sonnet-5-5"
     assert [b.type for b in primary_retry["messages"][1]["content"]] == ["thinking", "tool_use"]
-    # The standby receives the tool call and its result, without the primary's thinking block.
+    # The standby receives the same turn: the API itself leaves out a thinking block it cannot read.
     assert fake.requests[2]["model"] == "claude-sonnet-5-5"  # One quick retry, then failover.
     standby = fake.requests[3]
     assert standby["model"] == "claude-sonnet-5"
-    assert [b.type for b in standby["messages"][1]["content"]] == ["tool_use"]
+    assert [b.type for b in standby["messages"][1]["content"]] == ["thinking", "tool_use"]
     assert "Current candidate" in standby["messages"][2]["content"][0]["content"]
     history.append({"role": "model", "raw_state": second.raw_state, "text": second.text})
     await model.react_step("Read p", history, [])

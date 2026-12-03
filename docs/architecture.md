@@ -50,7 +50,7 @@ sequenceDiagram
     API-->>UI: Answer, project source, actual trace
 ```
 
-The model adapter (Claude, `backend/app/adapters/outbound/ai/claude.py`) never executes tools itself, so the application owns validation and MCP execution. It replays the full assistant response, including thinking blocks and call IDs, when returning results; when the Admin Agent fails over to another model, that model receives the tool calls and results without the first model's thinking blocks. The application rejects unknown tool names, extra arguments, alternate project IDs, multiple calls, and mismatched returned IDs. A no-tool response becomes a fixed supported-scope explanation rather than an ungrounded portfolio answer.
+The model adapter (Claude, `backend/app/adapters/outbound/ai/claude.py`) never executes tools itself, so the application owns validation and MCP execution. It replays the full assistant response, including thinking blocks and call IDs, when returning results; when the Admin Agent fails over to another model, that model receives the same history, and the API leaves out the thinking blocks it cannot read. When the API itself falls back to another model inside one response, the thinking and tool calls written before the switch are dropped and no tool runs for them. The application rejects unknown tool names, extra arguments, alternate project IDs, multiple calls, and mismatched returned IDs. A no-tool response becomes a fixed supported-scope explanation rather than an ungrounded portfolio answer.
 
 The trace includes public tool data, not credentials, raw provider errors, hidden model reasoning, or private CV files. It is created from executed operations; mocked traces exist only in tests. Elapsed times are cumulative from the start of a chat request.
 

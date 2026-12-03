@@ -184,7 +184,7 @@ async def test_partial_token_limited_answer_is_not_returned_as_complete():
     m = Pinned(reply("max_tokens"))
     with pytest.raises(ModelUnavailable) as e:
         await m.generate()
-    assert e.value.code == "response_truncated"
+    assert e.value.code == "truncated_response"
 
 
 async def test_all_models_unavailable_fail_fast_during_cooldown_then_recover(monkeypatch):

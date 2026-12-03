@@ -6,8 +6,8 @@
 # - The Claude API key is read from stdin (never an argument, so it is in no process list or log)
 #   and stored as ANTHROPIC_API_KEY. With empty stdin the key already in the file is kept.
 # - AI_PROVIDER is set to anthropic.
-# - Settings of the removed Gemini adapter, and the old single-model setting, are deleted, so no
-#   Gemini key stays on the host.
+# - Every setting with GEMINI in its name, and the old single-model setting ANTHROPIC_MODEL, are
+#   deleted, so no Gemini key stays on the host.
 # The deployment stops here, before any build, when no Claude key is available: the running
 # containers keep serving instead of a release that cannot answer.
 set -euo pipefail
@@ -17,7 +17,7 @@ env_file="${1:?usage: sync-ai-env.sh <env-file>}"
 
 key="$(cat)"
 if [ -z "$key" ]; then
-  key="$(sed -n 's/^ANTHROPIC_API_KEY=//p' "$env_file" | tail -n 1)"
+  key="$(sed -n -E 's/^(export +)?ANTHROPIC_API_KEY=//p' "$env_file" | tail -n 1)"
   [ -n "$key" ] || {
     echo "sync-ai-env: no Claude key. Set the ANTHROPIC_API_KEY repository secret (scripts/sync_anthropic_key.sh)." >&2
     exit 1
@@ -28,7 +28,11 @@ fi
 umask 077
 tmp="$(mktemp "${env_file}.XXXXXX")"
 trap 'rm -f "$tmp"' EXIT
-grep -v -E '^(GEMINI_API_KEY|GEMINI_MODELS|VISITOR_GEMINI_MODELS|ADMIN_GEMINI_MODELS|AI_PROVIDER|ANTHROPIC_API_KEY|ANTHROPIC_MODEL)=' "$env_file" > "$tmp" || true
+# Every setting with GEMINI in its name goes, with or without a leading "export".
+status=0
+grep -v -E '^(export +)?([A-Z_]*GEMINI[A-Z_]*|AI_PROVIDER|ANTHROPIC_API_KEY|ANTHROPIC_MODEL)=' "$env_file" > "$tmp" || status=$?
+# grep exits 1 when it kept no line; anything above that is a read error and must not replace the file.
+[ "$status" -le 1 ] || { echo "sync-ai-env: could not read $env_file" >&2; exit 1; }
 printf 'AI_PROVIDER=anthropic\nANTHROPIC_API_KEY=%s\n' "$key" >> "$tmp"
 chmod --reference="$env_file" "$tmp" 2>/dev/null || chmod 600 "$tmp"
 mv "$tmp" "$env_file"

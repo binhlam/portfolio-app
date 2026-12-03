@@ -20,6 +20,7 @@ from email.utils import parsedate_to_datetime
 from typing import Any
 
 import anthropic
+import httpx2
 
 from app.adapters.outbound.ai.prompts import (
     ADMIN_ORCHESTRATOR_ADDENDUM,
@@ -150,8 +151,22 @@ class ClaudeClient:
             except anthropic.APITimeoutError as exc:
                 raise ModelUnavailable("provider_timeout", "Claude did not respond in time. Try again.") from exc
             except anthropic.APIStatusError as exc:
-                logger.warning("claude_request_failed model=%s status=%s request_id=%s", model, exc.status_code, exc.request_id)
-                if exc.status_code < 500 and exc.status_code != 408:
+                kind = error_type(exc)
+                logger.warning(
+                    "claude_request_failed model=%s status=%s type=%s request_id=%s",
+                    model, exc.status_code, kind, exc.request_id,
+                )
+                if exc.status_code < 400:
+                    # An error event inside an open stream carries the stream's 200 status;
+                    # only its type says what happened.
+                    if kind == "rate_limit_error":
+                        raise ModelUnavailable(
+                            "quota_exceeded", "Claude is rate limited right now. Try again shortly.",
+                        ) from exc
+                    rejected = kind in REQUEST_ERROR_TYPES
+                else:
+                    rejected = exc.status_code < 500 and exc.status_code != 408
+                if rejected:
                     # A rejected request would be rejected by the next model too; do not fail over.
                     raise ModelUnavailable("invalid_request", "Claude could not accept this request.") from exc
                 raise ModelUnavailable(
@@ -160,12 +175,47 @@ class ClaudeClient:
                 ) from exc
             except anthropic.APIConnectionError as exc:
                 raise ModelUnavailable("provider_unreachable", "Claude could not be reached. Check the connection and try again.") from exc
+            except httpx2.TimeoutException as exc:
+                # The SDK wraps transport errors only while sending; one raised while the
+                # stream body is read arrives here unwrapped.
+                raise ModelUnavailable("provider_timeout", "Claude did not respond in time. Try again.") from exc
+            except httpx2.TransportError as exc:
+                raise ModelUnavailable("provider_unreachable", "Claude's response was interrupted. Try again.") from exc
             generation.update(usage_details=claude_usage(response))
             if response.stop_reason == "refusal":
                 raise ModelUnavailable("refused", "Claude declined this request. Rephrase it and try again.")
             if response.stop_reason == "max_tokens":
-                raise ModelUnavailable("response_truncated", "Claude's response was cut off. Split the request and try again.")
+                raise ModelUnavailable("truncated_response", "Claude's response was cut off. Split the request and try again.")
             return response
+
+
+REQUEST_ERROR_TYPES = frozenset({
+    "invalid_request_error", "authentication_error", "permission_error", "not_found_error",
+    "request_too_large", "billing_error",
+})
+
+
+def error_type(exc: anthropic.APIStatusError) -> str:
+    """The API's error type from the response body, e.g. overloaded_error."""
+    body = exc.body if isinstance(exc.body, dict) else {}
+    error = body.get("error")
+    return str(error.get("type") or "") if isinstance(error, dict) else ""
+
+
+UNFINISHED_BLOCKS = ("thinking", "redacted_thinking", "tool_use")
+
+
+def settled(content: list) -> list:
+    """The assistant turn as it is kept and sent back.
+
+    After a fallback inside one response, the thinking and tool-call blocks written before the
+    last `fallback` block were abandoned by the API: they are left out, no tool runs for them,
+    and the `fallback` block stays in place. A response without a fallback is returned unchanged.
+    """
+    last = max((i for i, block in enumerate(content) if getattr(block, "type", "") == "fallback"), default=-1)
+    if last < 0:
+        return content
+    return [block for i, block in enumerate(content) if i >= last or getattr(block, "type", "") not in UNFINISHED_BLOCKS]
 
 
 def tool_param(name: str, description: str, schema: dict) -> dict:
@@ -230,10 +280,11 @@ class ClaudeLanguageModel:
             max_tokens=8000,
             missing_key_message=self.MISSING_KEY,
         )
-        history = [*messages, {"role": "assistant", "content": response.content}]
-        calls = tuple(ToolCall(block.name, dict(block.input or {}), block.id) for block in tool_uses(response.content))
+        content = settled(response.content)
+        history = [*messages, {"role": "assistant", "content": content}]
+        calls = tuple(ToolCall(block.name, dict(block.input or {}), block.id) for block in tool_uses(content))
         prompt, completion, cached = usage_of(response)
-        return ModelTurn(calls, ClaudeState(history), text_of(response.content), prompt, completion, cached)
+        return ModelTurn(calls, ClaudeState(history), text_of(content), prompt, completion, cached)
 
     async def select_tool(self, question: str, project_id: str | None, tools: list[ToolDefinition]) -> ModelTurn:
         messages = [{
@@ -262,11 +313,6 @@ class AdminClaudeState:
     content: list
 
 
-def without_thinking(content: list) -> list:
-    """Text and tool calls only; another model cannot read this model's thinking blocks."""
-    return [block for block in content if getattr(block, "type", "") not in ("thinking", "redacted_thinking")]
-
-
 class ClaudeAdminAgentModel:
     """Admin Agent orchestrator and sub-agents: one ReAct step per call, with model failover."""
 
@@ -285,9 +331,8 @@ class ClaudeAdminAgentModel:
         await self.client.close()
 
     def _messages(self, user_command: str, history: list[dict[str, Any]], model: str) -> list[dict]:
-        states = [e["raw_state"] for e in history if e.get("role") == "model"]
-        # After a model switch the earlier thinking blocks are dropped; tool calls and text stay.
-        switched = any(isinstance(s, AdminClaudeState) and s.model != model for s in states)
+        # Earlier turns are sent back unchanged, also after a model switch: the API leaves out
+        # the thinking blocks the current model cannot read, and an edited history is rejected.
         messages: list[dict] = [{"role": "user", "content": f"Administrator Command: {user_command}"}]
         pending_results: list[dict] = []
         for entry in history:
@@ -297,7 +342,7 @@ class ClaudeAdminAgentModel:
                     pending_results = []
                 state = entry["raw_state"]
                 content = state.content if isinstance(state, AdminClaudeState) else state
-                messages.append({"role": "assistant", "content": without_thinking(content) if switched else content})
+                messages.append({"role": "assistant", "content": content})
             elif entry.get("role") == "tool":
                 pending_results.append(
                     tool_result_block(entry["call_id"], entry["result"], bool(entry.get("is_error")))
@@ -350,17 +395,18 @@ class ClaudeAdminAgentModel:
                 last_error.code if last_error else "model_unavailable",
                 "The configured admin models are temporarily unavailable. Please try again.",
             ) from last_error
+        content = settled(response.content)
         calls = tuple(
             AdminAgentToolCall(block.id, block.name, dict(block.input or {}))
-            for block in tool_uses(response.content)
+            for block in tool_uses(content)
         )
         prompt, completion, cached = usage_of(response)
         return AdminAgentModelTurn(
             thought="",
             calls=calls,
-            text=text_of(response.content),
+            text=text_of(content),
             prompt_tokens=prompt,
             completion_tokens=completion,
-            raw_state=AdminClaudeState(model, response.content),
+            raw_state=AdminClaudeState(model, content),
             cached_tokens=cached,
         )

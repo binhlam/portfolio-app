@@ -204,7 +204,7 @@ async def test_truncated_answer_keeps_its_usage_and_is_marked_as_error(traced):
         await pinned(observer, response(stop_reason="max_tokens")).generate()
     generation = spans()["claude-test-model"]
     assert attr(generation, "observation.level") == "ERROR"
-    assert attr(generation, "observation.status_message") == "response_truncated"
+    assert attr(generation, "observation.status_message") == "truncated_response"
     assert attr(generation, "observation.usage_details")["output"] == 312
 
 

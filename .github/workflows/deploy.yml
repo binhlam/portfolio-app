@@ -259,6 +259,12 @@ jobs:
 
           # Check out the release, then write the AI settings into the host's .env before anything
           # is built. The key travels on stdin, so it is in no command line, log or image.
+          # Stop before the host's checkout moves when there is no key at all, so a failed
+          # deployment leaves the working tree and the running containers on the same commit.
+          if [ -z "$ANTHROPIC_API_KEY" ] && ! ssh private-target "grep -q -E '^(export +)?ANTHROPIC_API_KEY=.' /opt/Portfolio/.env" < /dev/null; then
+            echo "No Claude key: the ANTHROPIC_API_KEY secret is empty and the host has none. Run scripts/sync_anthropic_key.sh, then re-run this job." >&2
+            exit 1
+          fi
           ssh private-target "set -e; cd /opt/Portfolio; git fetch origin ${GITHUB_REF_NAME}; git reset --hard origin/${GITHUB_REF_NAME}" < /dev/null
           printf '%s' "$ANTHROPIC_API_KEY" | ssh private-target "cd /opt/Portfolio && .github/scripts/sync-ai-env.sh .env"
 
