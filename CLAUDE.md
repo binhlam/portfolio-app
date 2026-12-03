@@ -18,7 +18,7 @@ Work in this repository follows [docs/process/README.md](docs/process/README.md)
 - Start a session with the skill `start-session` and close a piece of work with `finish-work`. State is read from `docs/process/STATE.md` and GitHub, not from an earlier conversation.
 - Only issues labeled `agent-ready` are worked on. New lines in `TASKS.md` become issues first; suggestions get the label `agent-proposed` and wait.
 - One branch and one pull request per issue, with `Closes #N`. At most two pull requests are open. The agent never merges, deploys or pushes to `main` or `production`.
-- Before a pull request: `scripts/check.sh` passes and the `code-reviewer` agent has reviewed the diff. The verdict goes into the description.
+- Before a pull request: `scripts/check.sh` passes and the `code-reviewer` agent has reviewed the diff. The pull request is written as [docs/process/pull-requests.md](docs/process/pull-requests.md) describes: title, sections of the description, verification claims and the image.
 - A choice made without the author is recorded in `docs/decisions.md` with status `needs review`. A question without a safe default goes into `docs/process/BLOCKED.md`.
 - No script that copies, uploads or prints a key is committed to this repository; a helper of that kind stays in the ignored `.local/` folder. The deployment step `.github/scripts/sync-ai-env.sh` is the one exception: it runs on the host, receives the key on standard input and contains none.
 - The agent never reads, types or moves a key, password or token. [docs/runbook.md](docs/runbook.md) has the commands the author runs for those steps.

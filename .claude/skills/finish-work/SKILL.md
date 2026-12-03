@@ -32,22 +32,15 @@ Start the `code-reviewer` agent with the base and head of the change (`origin/ma
 
 ## 4. Pull request
 
+Read `docs/process/pull-requests.md` before writing anything; it defines the branch name, the commit and title style, the sections of the description, the visual evidence and how it is uploaded. Then:
+
 ```bash
 git push -u origin <branch>
-gh pr create --base main --title "<what changes for the user of the system>" --body-file <file>
+gh pr create --base main --title "<what changes for a user of the system>" --body-file <file>
+gh pr checks <number>
 ```
 
-The description contains, in this order:
-
-1. What changed and why, in a few sentences.
-2. `Closes #N`.
-3. Verification: the commands that ran and their result, and what was not verified.
-4. Review: the verdict and one line per finding with how it was handled.
-5. README: "updated" with what changed, or "checked, still accurate".
-6. Visual evidence: a screenshot of the real build for a UI change, or a diagram of the changed components and their direct neighbors for a backend or infrastructure change, uploaded so that it renders in the description; or "Visual: not applicable (<reason>)". No date on the image.
-7. What the author has to do before or after merging, if anything.
-
-No attribution line of any kind goes into a commit or a pull request.
+The description has the sections What changes (with `Closes #N`), Before merging, Verification, Review, Docs and Visual, each filled in or stated as empty. Open the pull request page once and confirm that the image and the issue link render. No attribution line of any kind goes into a commit or a pull request.
 
 ## 5. Stop
 

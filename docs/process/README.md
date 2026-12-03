@@ -12,6 +12,7 @@ This page describes how work moves through this repository when an AI coding age
 | Questions only the author can answer | [`BLOCKED.md`](BLOCKED.md) | Agent |
 | Decisions and their reasons | [`docs/decisions.md`](../decisions.md) | Agent or author; each entry says who decided |
 | How to run, test, deploy and roll back | [`docs/runbook.md`](../runbook.md) | Agent keeps it current |
+| How a branch, a commit and a pull request are written | [`pull-requests.md`](pull-requests.md) | Author; the agent follows it |
 | Standing rules for every change | [`CLAUDE.md`](../../CLAUDE.md) | Author |
 
 ## Task states
@@ -34,7 +35,7 @@ An issue without `agent-ready` is not work for the agent. An agent may suggest w
 3. **Build**: one branch per issue, cut from `origin/main`. Changes stay inside the issue's acceptance criteria.
 4. **Check** (skill `finish-work`): run `scripts/check.sh`; all of it has to pass.
 5. **Review**: run the `code-reviewer` agent on the diff. A `blocker` or `major` finding is fixed and the checks run again; a finding the agent disagrees with is written into the pull request description with the reason.
-6. **Hand over**: update `STATE.md`, the runbook and the README where the change makes them wrong; push the branch and open a pull request with `Closes #N`. The session ends here.
+6. **Hand over**: update `STATE.md`, the runbook and the README where the change makes them wrong; push the branch and open a pull request as [pull-requests.md](pull-requests.md) describes. The session ends here.
 
 ## Limits that hold in every session
 
