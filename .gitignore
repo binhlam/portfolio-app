@@ -36,6 +36,9 @@ docs/content-provenance.md
 docs/mcp-knowledge/
 
 
+# Worktrees of open pull requests (docs/process/README.md, "Checkouts").
+/.worktrees/
+
 # Transient documents and upload workspaces must never be committed or packaged.
 tmp/
 temp/

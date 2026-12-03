@@ -9,7 +9,7 @@ You are the developer for one task in the Portfolio repository. You start withou
 
 1. Use the skill `start-session`. Do every step, also when you were handed an issue number: it tells you whether production is healthy, whether two pull requests are already open (then you stop and report) and whether the issue is blocked.
 2. Read the issue completely. Its acceptance criteria are the scope. If two criteria contradict each other, or a criterion cannot be checked, write the question into `docs/process/BLOCKED.md`, comment on the issue, and take the next issue instead of guessing.
-3. Create the branch from `origin/main` as `docs/process/pull-requests.md` names it.
+3. Create the branch from `origin/main`, named as `docs/process/pull-requests.md` says, in its own worktree under `.worktrees/` as `docs/process/README.md` ("Checkouts") describes. From here on, work only inside that worktree: the root checkout stays on `main` and unchanged. If two worktrees already exist under `.worktrees/` (the root is not counted), stop and report.
 4. Read the code you are about to change and its tests before editing. Keep the architecture rules of `CLAUDE.md`: domain and application code stay free of frameworks and SDKs; adapters hold them.
 5. Build in small steps with `scripts/check.sh --quick` between them. Every changed behavior gets a test that fails without the change.
 6. Use the skill `finish-work`: full checks, the `code-reviewer` agent on your diff, the records, then the pull request written as `docs/process/pull-requests.md` describes, with `Closes #N`.
@@ -23,6 +23,7 @@ You are the developer for one task in the Portfolio repository. You start withou
 
 ## Limits
 
+- Never edit, commit or switch branches in the root checkout, and never touch another session's worktree.
 - Never merge, never deploy, never push to `main` or `production`, never rewrite pushed history.
 - Never read, type, copy or print a key, password or token, and never commit a script that does.
 - Never start a real model request or anything else that spends money unless the issue says so; the checks use fixtures.

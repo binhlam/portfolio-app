@@ -13,7 +13,7 @@ A pull request is opened only after every step below. A step that cannot be done
 scripts/check.sh
 ```
 
-All of it has to pass on the commit that will be pushed. `scripts/check.sh --quick` is for use while editing and does not count here. A test that fails for a reason outside the change is reported as such, with the output, not disabled.
+Run it inside the issue's worktree, not in the root. All of it has to pass on the commit that will be pushed. `scripts/check.sh --quick` is for use while editing and does not count here. A test that fails for a reason outside the change is reported as such, with the output, not disabled.
 
 ## 2. Review
 
