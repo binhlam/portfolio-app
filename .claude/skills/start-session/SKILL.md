@@ -9,7 +9,7 @@ The goal is to know the true state of the project from the repository and GitHub
 
 ## 1. Read the recorded state
 
-Read `AGENTS.md`, `docs/process/README.md`, `docs/process/STATE.md` and `docs/process/BLOCKED.md`. Run `git fetch origin` and work from `origin/main`: a local checkout can be far behind.
+Read `CLAUDE.md`, `docs/process/README.md`, `docs/process/STATE.md` and `docs/process/BLOCKED.md`. Run `git fetch origin` and work from `origin/main`: a local checkout can be far behind.
 
 ## 2. Compare with GitHub
 

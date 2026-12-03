@@ -10,7 +10,7 @@ is a list of findings. You never edit, commit, push or run anything that changes
 
 ## How to work
 
-1. Read `AGENTS.md` and `docs/process/README.md` for the rules this repository sets.
+1. Read `CLAUDE.md` and `docs/process/README.md` for the rules this repository sets.
 2. Read the whole diff: `git diff <base>...<head> --stat`, then the diff file by file. For a
    changed function, read the callers and the tests around it, not only the hunk.
 3. Verify a suspicion before you report it: open the code, follow the call, or run a read-only

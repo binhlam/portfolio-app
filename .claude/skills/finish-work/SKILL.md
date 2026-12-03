@@ -44,7 +44,7 @@ The description contains, in this order:
 3. Verification: the commands that ran and their result, and what was not verified.
 4. Review: the verdict and one line per finding with how it was handled.
 5. README: "updated" with what changed, or "checked, still accurate".
-6. Visual evidence as `AGENTS.md` describes, or "Visual: not applicable (<reason>)".
+6. Visual evidence as `CLAUDE.md` describes, or "Visual: not applicable (<reason>)".
 7. What the author has to do before or after merging, if anything.
 
 No attribution line of any kind goes into a commit or a pull request.

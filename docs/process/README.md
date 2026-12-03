@@ -12,7 +12,7 @@ This page describes how work moves through this repository when an AI coding age
 | Questions only the author can answer | [`BLOCKED.md`](BLOCKED.md) | Agent |
 | Decisions and their reasons | [`docs/decisions.md`](../decisions.md) | Agent or author; each entry says who decided |
 | How to run, test, deploy and roll back | [`docs/runbook.md`](../runbook.md) | Agent keeps it current |
-| Standing rules for every change | [`AGENTS.md`](../../AGENTS.md) | Author |
+| Standing rules for every change | [`CLAUDE.md`](../../CLAUDE.md) | Author |
 
 ## Task states
 
@@ -29,7 +29,7 @@ An issue without `agent-ready` is not work for the agent. An agent may suggest w
 
 ## One session
 
-1. **Start** (skill `start-session`): read `AGENTS.md`, this page, `STATE.md` and `BLOCKED.md`; ask GitHub for open pull requests and for pull requests merged since the last session; for each merged one, confirm the deployment and the production check and record the result in `STATE.md`; turn every new line of `TASKS.md` into an issue and replace the line with the issue link.
+1. **Start** (skill `start-session`): read `CLAUDE.md`, this page, `STATE.md` and `BLOCKED.md`; ask GitHub for open pull requests and for pull requests merged since the last session; for each merged one, confirm the deployment and the production check and record the result in `STATE.md`; turn every new line of `TASKS.md` into an issue and replace the line with the issue link.
 2. **Choose**: take the oldest `agent-ready` issue that has no open pull request. With two pull requests already open, the session stops after step 1 and reports; a third is not opened.
 3. **Build**: one branch per issue, cut from `origin/main`. Changes stay inside the issue's acceptance criteria.
 4. **Check** (skill `finish-work`): run `scripts/check.sh`; all of it has to pass.
@@ -49,7 +49,7 @@ An issue without `agent-ready` is not work for the agent. An agent may suggest w
 - `scripts/check.sh` passed on the final commit, and the pull request's CI is green.
 - The reviewer's verdict and how each finding was handled are in the pull request description.
 - `STATE.md` describes the change; README, runbook and decisions say what the code now does.
-- The description has `Closes #N`, the README statement and the visual evidence that `AGENTS.md` asks for.
+- The description has `Closes #N`, the README statement, and an image of the result (a screenshot for a UI change, a diagram of the changed components otherwise) or the reason why none applies.
 
 CI enforces one part of this: a pull request that changes `backend/` or `frontend/` without changing `docs/process/STATE.md` fails the `process-check` job. The label `skip-state` turns the check off for a change that has nothing to record, such as a dependency bump.
 

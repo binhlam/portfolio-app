@@ -99,3 +99,11 @@ An agent records every choice it made without the author as `needs review`. The 
 - Decision: all three files are published, together with the process description, the skills and the reviewer agent. The process is shown as it is used.
 - Alternatives: leave the three files out (hides unfinished notes, but also the evidence that the process is followed, and leaves dead links in the mirror).
 - Consequence: these files are public text. Nothing private goes into them: no host name, no key or account detail, no employer or third-party name, no personal data. Pull request and issue numbers in them refer to the private repository.
+
+## 2026-12-03 — CLAUDE.md is the only rules file; AGENTS.md is removed
+- Decided by: author
+- Status: accepted
+- Context: the repository had its rules in `AGENTS.md`, and a `CLAUDE.md` that only pointed to it. All work is done with one coding agent, which reads `CLAUDE.md`.
+- Decision: the rules and the process summary are in `CLAUDE.md`; `AGENTS.md` is deleted.
+- Alternatives: keep `AGENTS.md` as a one-line pointer for other tools (keeps a file for tools that are not in use).
+- Consequence: a tool that reads only `AGENTS.md` finds no rules. If one is adopted, a pointer file brings them back.
