@@ -28,7 +28,7 @@ scripts/check.sh --quick   # lint and unit tests, about a minute
 scripts/check.sh           # what CI runs: also migrations, integration tests, browser tests, build
 ```
 
-The full run starts its own PostgreSQL container on port 55432 and removes it, so local data is untouched. It needs Docker, `backend/.venv` and `frontend/node_modules`; the script prints the setup command when one is missing. Tests marked `live` call the real model, are excluded from both runs and from CI, and are run by hand:
+Run the checks inside the issue's worktree; `docs/process/README.md`, "Checkouts", has its setup. The full run starts its own PostgreSQL container on port 55432 and removes it, so local data is untouched, and only one full run can be active on the machine at a time. It needs Docker, `backend/.venv` and `frontend/node_modules`; the script prints the setup command when one is missing. Tests marked `live` call the real model, are excluded from both runs and from CI, and are run by hand:
 
 ```bash
 cd backend && .venv/bin/python -m pytest -m live

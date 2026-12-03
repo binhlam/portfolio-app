@@ -25,17 +25,28 @@ For each pull request that `STATE.md` lists as open and GitHub now shows as merg
 2. Run the production check from `docs/runbook.md`.
 3. Write the result into `STATE.md` (merged, deployed, production check passed or failed). When the deployment or the check failed, stop here and report; do not start new work on top of a broken production.
 
-Then clean up after each pull request whose merge and production check are now recorded, from the root checkout:
+The root checkout is never edited. Keep what steps 2 and 3 found and write it into `STATE.md` and `TASKS.md` inside the worktree created in step 5, as the first commit of that branch. When the session stops in step 4, the findings go into the report only, and the next session that opens a worktree records them.
+
+Then clean up after each pull request that is merged and whose production check passed in this or an earlier session. The commands work from any folder:
 
 ```bash
-git worktree list                                  # find the worktree of the merged branch
-git -C .worktrees/<name> status --short            # must print nothing
-git worktree remove .worktrees/<name>
-git branch -d <branch>
-git switch main && git merge --ff-only origin/main # the root follows main
+root="$(git worktree list --porcelain | head -1 | cut -d' ' -f2-)"
+git -C "$root" worktree list                              # find the worktree of the merged branch
+git -C "$root/.worktrees/<name>" status --short           # must print nothing
+git -C "$root" worktree remove "$root/.worktrees/<name>"
+git -C "$root" switch main && git -C "$root" merge --ff-only origin/main   # the root follows main
+git -C "$root" branch -d <branch>
 ```
 
-If the status command prints files, do not remove the worktree and do not use `--force`: list the files in your report and leave the decision to the author. If the root checkout is not on `main` or has changes of its own, report that as well and do not reset it.
+Do not go on by force, and report instead, in each of these cases:
+
+- The status command prints files: leave the worktree and list the files.
+- The worktree is the folder this session runs in: leave it; a session started from the root removes it.
+- The pull request was closed without a merge, or the worktree has no pull request: leave it; the author decides.
+- The root is not on `main` or has changes of its own: do not reset it.
+- `git branch -d` refuses: do not use `-D`.
+
+The branch on GitHub is left alone; deleting it is the author's step. When the merge changed `backend/requirements.lock` or `frontend/package-lock.json`, refresh the root's installs afterwards (the setup commands are in `docs/process/README.md`, "Checkouts") so that the root runs what `main` is.
 
 For each open pull request with a failing check or a review comment, that pull request is the first task of the session.
 
@@ -47,12 +58,12 @@ Most tasks arrive as issues that already carry `agent-ready`, created by the ass
 2. Create it with `gh issue create`. Do not add `agent-ready`: the author has not confirmed your reading of a hand-written line, and approves the issue by adding that label.
 3. Delete the line. The file keeps no list of filed tasks; the issues are the record.
 
-Commit the `TASKS.md` change on the session's working branch, not on `main`.
+Make the `TASKS.md` change in the session's worktree (step 5), not in the root and not on `main`.
 
 ## 4. Choose the task
 
-- Two pull requests are open, or two worktrees exist: stop. Report the state and what each pull request waits for.
-- Otherwise take the oldest `agent-ready` issue with no open pull request, skipping any issue that has an entry in `BLOCKED.md`.
+- Two pull requests are open, or two worktrees exist under `.worktrees/` (the root is not counted): stop. Report the state and what each pull request waits for.
+- Otherwise take the oldest `agent-ready` issue with no open pull request and no worktree, skipping any issue that has an entry in `BLOCKED.md`.
 - No such issue: report that the queue is empty. Work that seems worth doing is proposed as an issue with the label `agent-proposed`, not started.
 
 ## 5. Report before building

@@ -60,23 +60,27 @@ An issue without `agent-ready` is not work for the agent. An agent may suggest w
 
 Git state on the author's machine follows three rules, so that the repository folder always shows what `main` is and no folder is left behind after a merge.
 
-- **The root checkout stays on `main` and clean.** Nobody builds in it. It is where a session starts, where the author reads the current code, and it holds the shared installs: `backend/.venv`, `frontend/node_modules` and the ignored local configuration.
+- **The root checkout stays on `main` and clean.** Nobody builds in it. It is where a session starts and where the author reads and runs the current code, with its own installs and the ignored local configuration.
 - **One worktree per issue**, inside the repository folder: `.worktrees/<branch name with "/" replaced by "-">`. The folder is ignored by Git. The developer creates it and works only there:
 
   ```bash
   git fetch origin
-  git worktree add -b fix/short-description .worktrees/fix-short-description origin/main
+  git worktree add --no-track -b fix/short-description .worktrees/fix-short-description origin/main
   cd .worktrees/fix-short-description
-  ln -s ../../../backend/.venv backend/.venv     # reuse the root's Python environment
-  (cd frontend && npm ci)                        # the frontend needs its own install
+  (cd backend && python3.12 -m venv .venv && .venv/bin/pip install -r requirements.lock && .venv/bin/pip install --no-deps -e '.[dev]')
+  (cd frontend && npm ci)
   ```
 
-  When the branch changes `backend/requirements.lock`, it gets its own `backend/.venv` instead of the link, so that the root's environment keeps matching `main`.
-- **A worktree lives as long as its pull request.** The session that finds the pull request merged and has recorded the production check removes the worktree and the local branch and updates the root (skill `start-session`, step 2). A worktree with uncommitted changes is not removed: the session reports it instead.
+  Each worktree has its own installs. The backend needs Python 3.12 or newer; CI runs 3.12, so use that version when it is installed and otherwise the newest one (`python3.13 -m venv .venv`). A link to the root's `backend/.venv` is not used: that environment has the root's code installed, so a script started from it can run `main` instead of the branch. A stacked branch ([pull-requests.md](pull-requests.md)) uses the lower branch as its start point instead of `origin/main`.
 
-**At most two worktrees exist**, the same number as open pull requests. Two developer sessions may therefore run at the same time, under two conditions:
+  To run the app from a worktree, link the root's local configuration (`ln -s ../../.env .env`; the file is not read, copied or printed) and stop a stack that runs from the root first: container names and ports are fixed, so one local stack runs at a time.
+- **A worktree lives as long as its pull request.** The session that finds the pull request merged and has recorded the production check removes the worktree and the local branch and updates the root (skill `start-session`, step 2). A worktree with uncommitted changes is not removed, and neither is one whose pull request was closed without a merge or that has no pull request: the session names it in its report and the author decides.
+
+**At most two worktrees exist under `.worktrees/`** (the root is not counted), the same number as open pull requests. Two developer sessions may therefore run at the same time, under these conditions:
 
 - The two issues do not change the same files. The assistant checks this before starting the second session; when it cannot tell, the sessions run one after the other.
+- An issue whose branch already has a worktree (`git worktree list`) is taken, also while it has no pull request yet; the second session takes the next issue.
+- Only one full `scripts/check.sh` runs at a time, because it uses fixed ports for its database and its browser tests. The other session waits and then runs it; it does not report the bound port as a failure of the change.
 - `docs/process/STATE.md` is the one file both will change. Each session edits only the row of its own pull request and its own entries under "Next steps" and "Known gaps". The pull request that is merged second merges `origin/main` into its branch first and keeps both sets of rows.
 
 ## Limits that hold in every session
