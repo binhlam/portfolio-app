@@ -4,14 +4,17 @@ The agent rewrites this page at the close of every session. It says what is true
 
 ## Last session: 2026-12-03
 
+### Released
+
+| Pull request | What it did | Verified |
+| --- | --- | --- |
+| #58 | All AI features call the Claude API; Gemini adapters, dependency and settings removed; the deployment writes the key to the host | Merged on 2026-12-03 (commit `523692e`). Production: the `deploy-to-aws` job succeeded and its log shows `sync-ai-env: AI settings written (provider anthropic, Gemini settings removed)`; `/api/health` reports `"chat": "configured"` with model `claude-sonnet-5-5`; one question to the live chat was answered through the tool lookup. The public mirror run succeeded. |
+
 ### Open pull requests
 
 | Pull request | Branch | What it does | Verified | Waits for |
 | --- | --- | --- | --- | --- |
-| #58 | `feat/claude-provider-model-tiers` | All AI features call the Claude API; Gemini adapters, dependency and settings removed; the deployment writes the key to the host | Fixtures: 367 passed, 14 skipped (`pytest -m "not live"` on a throwaway PostgreSQL, migrations and seed applied). Live service: visitor chat on both models, Admin Agent, prompt caching, failover with an unchanged history that contains a thinking block, and the CV parser's PDF request were run against the Claude API. Not verified: the deployment step on the host, the `/parse-cv` route end to end | Author: review and merge |
-| process (this branch) | `feat/ai-development-process` | The working process: this page, the inbox, skills, reviewer agent, runbook, `scripts/check.sh`, the `process-check` CI job | `scripts/check.sh` passed locally; `check-state-updated.sh` run on real refs (fails without a STATE.md change, passes without code changes). The CI job itself has not run yet: CI starts only for pull requests against `main` | Author: review and merge after #58 |
-
-Two pull requests are open, which is the limit. No new task is started until one is merged.
+| #59 | `feat/ai-development-process` | The working process: this page, the task intake, skills, the developer and reviewer agents, the pull request guide, the runbook, `scripts/check.sh`, the `process-check` CI job | `scripts/check.sh` passed locally; `check-state-updated.sh` run on real refs. CI runs since the pull request targets `main` | Author: review and merge |
 
 ### Review of #58
 
@@ -22,12 +25,12 @@ The `code-reviewer` agent reviewed `origin/main...feat/claude-provider-model-tie
 - Minor: truncation code not known to the failover list; a stale README sentence; the host checkout could move ahead of the running containers on a failed deployment; documentation broader than the script; no tests for the host script.
 - Questions that led to changes: thinking blocks are no longer removed on a model switch; tool calls abandoned by a fallback inside one response are no longer executed.
 
-What the review could not cover was checked live afterwards (model ids, effort levels, caching, failover with an unchanged history). Still open for #58: the production host's `.env`, which only the deployment touches.
+What the review could not cover was checked live afterwards (model ids, effort levels, caching, failover with an unchanged history). The production host's `.env` was written by the deployment of #58, as its log shows.
 
 ### Next steps, in order
 
-1. After #58 is merged: confirm `deploy-to-aws` succeeded and `/api/health` reports `"chat": "configured"`; ask the live chat one question; confirm that no `GEMINI` line is left in the host `.env` by reading the deployment log line of `sync-ai-env`.
-2. After this branch is merged: the first task goes through the full loop, from a confirmed draft to an issue, a developer session and a pull request.
+1. After #59 is merged: bring the root checkout to `main`, remove the worktrees of merged pull requests, and record the worktree rule (one worktree per open pull request under `.worktrees/`, removed after the merge is verified) in the process, as agreed with the author.
+2. The first task then goes through the full loop: a confirmed draft, an issue, a developer session, a pull request.
 
 ### Known gaps
 
