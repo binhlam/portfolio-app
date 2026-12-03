@@ -99,6 +99,10 @@ After each push to `main`, the [mirror workflow](.github/workflows/mirror.yml) r
 
 See [production Compose](docker-compose.prod.yml), [runtime configuration](docs/runtime-configuration.md) and the [admin workspace guide](docs/admin-review-workspace.md) for setup details.
 
+## Development process
+
+Changes are implemented by an AI coding agent and reviewed and merged by the author. The steps of a working session, the task states and the limits of the agent are described in [docs/process](docs/process/README.md); [the runbook](docs/runbook.md) has the commands to run, check, release and roll back. `scripts/check.sh` runs the same checks as CI on a local machine.
+
 ## License
 
 The code is released under the [MIT License](LICENSE). The portfolio articles, images and diagrams describe the author's own work and are not covered by that license.

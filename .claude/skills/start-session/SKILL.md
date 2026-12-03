@@ -1,0 +1,52 @@
+---
+name: start-session
+description: Begin a working session on the Portfolio repository. Reads the recorded state, confirms what was merged and deployed since the last session, files new inbox lines as GitHub issues and picks the next task. Use at the start of every session, or when asked to "continue the work", "pick the next task" or "what is the state".
+---
+
+# Start a session
+
+The goal is to know the true state of the project from the repository and GitHub before touching code. Do the steps in order; do not skip one because the answer seems obvious.
+
+## 1. Read the recorded state
+
+Read `AGENTS.md`, `docs/process/README.md`, `docs/process/STATE.md` and `docs/process/BLOCKED.md`. Run `git fetch origin` and work from `origin/main`: a local checkout can be far behind.
+
+## 2. Compare with GitHub
+
+```bash
+gh pr list --state open --json number,title,headRefName,statusCheckRollup,reviewDecision
+gh pr list --state merged --limit 10 --json number,title,mergedAt,mergeCommit
+gh issue list --state open --label agent-ready --json number,title,createdAt
+```
+
+For each pull request that `STATE.md` lists as open and GitHub now shows as merged:
+
+1. Find the workflow run for the merge commit: `gh run list --commit <sha> --json name,conclusion,databaseId`. The job `deploy-to-aws` has to be `success`.
+2. Run the production check from `docs/runbook.md`.
+3. Write the result into `STATE.md` (merged, deployed, production check passed or failed). When the deployment or the check failed, stop here and report; do not start new work on top of a broken production.
+
+For each open pull request with a failing check or a review comment, that pull request is the first task of the session.
+
+## 3. File the inbox
+
+For every line under "New" in `TASKS.md`:
+
+1. Write an issue: a title, the author's line quoted unchanged, acceptance criteria as a checklist that a test or a look at the running app can confirm, and what is out of scope. When the line can be read in two ways, write both readings into the issue as a question and add it to `BLOCKED.md`.
+2. Create it with `gh issue create`. Do not add `agent-ready`: the author approves the issue by adding that label.
+3. Move the line to "Filed" as `- #N Title`.
+
+Commit the `TASKS.md` change on the session's working branch, not on `main`.
+
+## 4. Choose the task
+
+- Two pull requests are open: stop. Report the state and what each pull request waits for.
+- Otherwise take the oldest `agent-ready` issue with no open pull request, skipping any issue that has an entry in `BLOCKED.md`.
+- No such issue: report that the queue is empty. Work that seems worth doing is proposed as an issue with the label `agent-proposed`, not started.
+
+## 5. Report before building
+
+State in a few lines: what was merged and verified since the last session, what is open, what is blocked, and which issue this session takes. Then create the branch from `origin/main` and start.
+
+## Limits
+
+Never merge, deploy or push to `main` or `production`. Never read or enter a key; a step that needs one goes into `BLOCKED.md` with the command for the author.

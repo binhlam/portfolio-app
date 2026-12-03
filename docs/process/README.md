@@ -1,0 +1,57 @@
+# Development process
+
+This page describes how work moves through this repository when an AI coding agent does the implementation and the author reviews and merges. Everything an agent needs to resume the work on another day is in the repository or in GitHub; nothing depends on an earlier chat.
+
+## Where each kind of information lives
+
+| Information | Place | Written by |
+| --- | --- | --- |
+| New work, in the author's own words | [`TASKS.md`](../../TASKS.md) (inbox) | Author |
+| A task with acceptance criteria, and its state | GitHub issue | Agent creates it from the inbox; author approves with the label `agent-ready` |
+| What happened in the last session and what comes next | [`STATE.md`](STATE.md) | Agent, at the close of every session |
+| Questions only the author can answer | [`BLOCKED.md`](BLOCKED.md) | Agent |
+| Decisions and their reasons | [`docs/decisions.md`](../decisions.md) | Agent or author; each entry says who decided |
+| How to run, test, deploy and roll back | [`docs/runbook.md`](../runbook.md) | Agent keeps it current |
+| Standing rules for every change | [`AGENTS.md`](../../AGENTS.md) | Author |
+
+## Task states
+
+A task is always in exactly one of four states, and the state is read from GitHub, never from memory.
+
+| State | How to recognize it |
+| --- | --- |
+| Todo | Open issue with the label `agent-ready` and no open pull request |
+| In review | Open pull request whose description contains `Closes #N` |
+| Blocked | Open issue with an entry in `BLOCKED.md` |
+| Done | Issue closed by a merged pull request, and the production check recorded in `STATE.md` |
+
+An issue without `agent-ready` is not work for the agent. An agent may suggest work by opening an issue with the label `agent-proposed`; it does not start that work until the author replaces the label with `agent-ready`.
+
+## One session
+
+1. **Start** (skill `start-session`): read `AGENTS.md`, this page, `STATE.md` and `BLOCKED.md`; ask GitHub for open pull requests and for pull requests merged since the last session; for each merged one, confirm the deployment and the production check and record the result in `STATE.md`; turn every new line of `TASKS.md` into an issue and replace the line with the issue link.
+2. **Choose**: take the oldest `agent-ready` issue that has no open pull request. With two pull requests already open, the session stops after step 1 and reports; a third is not opened.
+3. **Build**: one branch per issue, cut from `origin/main`. Changes stay inside the issue's acceptance criteria.
+4. **Check** (skill `finish-work`): run `scripts/check.sh`; all of it has to pass.
+5. **Review**: run the `code-reviewer` agent on the diff. A `blocker` or `major` finding is fixed and the checks run again; a finding the agent disagrees with is written into the pull request description with the reason.
+6. **Hand over**: update `STATE.md`, the runbook and the README where the change makes them wrong; push the branch and open a pull request with `Closes #N`. The session ends here.
+
+## Limits that hold in every session
+
+- The agent never merges, never deploys and never pushes to `main` or `production`. Merging is the author's decision.
+- The agent never reads, types or moves a key, password or token. A step that needs one goes into `BLOCKED.md` with the exact command for the author to run.
+- When a requirement is ambiguous and a reasonable default exists, the agent takes the default and records it in `docs/decisions.md` with status `needs review`. When no safe default exists (data loss, cost, a public statement about the author), it writes the question into `BLOCKED.md` and takes the next task.
+- A statement in a pull request or in `STATE.md` says whether a thing was tested with fixtures, tested against the live service, merged, or verified in production. These are four different claims.
+
+## Definition of done for a pull request
+
+- `scripts/check.sh` passed on the final commit, and the pull request's CI is green.
+- The reviewer's verdict and how each finding was handled are in the pull request description.
+- `STATE.md` describes the change; README, runbook and decisions say what the code now does.
+- The description has `Closes #N`, the README statement and the visual evidence that `AGENTS.md` asks for.
+
+CI enforces one part of this: a pull request that changes `backend/` or `frontend/` without changing `docs/process/STATE.md` fails the `process-check` job. The label `skip-state` turns the check off for a change that has nothing to record, such as a dependency bump.
+
+## What is not in place
+
+An unattended loop that starts sessions by itself is not set up. Every session is started by the author, and the process above is what a session follows.
