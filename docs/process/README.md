@@ -38,6 +38,7 @@ An issue without `agent-ready` is not work for the agent. An agent may suggest w
 
 ## Limits that hold in every session
 
+- `TASKS.md`, `STATE.md` and `BLOCKED.md` are published in the public mirror of this repository. They never contain a host name, a key or account detail, an employer or third-party name, or personal data.
 - The agent never merges, never deploys and never pushes to `main` or `production`. Merging is the author's decision.
 - The agent never reads, types or moves a key, password or token. A step that needs one goes into `BLOCKED.md` with the exact command for the author to run.
 - When a requirement is ambiguous and a reasonable default exists, the agent takes the default and records it in `docs/decisions.md` with status `needs review`. When no safe default exists (data loss, cost, a public statement about the author), it writes the question into `BLOCKED.md` and takes the next task.

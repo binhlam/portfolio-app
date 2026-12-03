@@ -92,11 +92,10 @@ An agent records every choice it made without the author as `needs review`. The 
 - Alternatives: deploy anyway and rely on `/api/health` (the site would be up with a broken chat); make the key optional in production (hides a configuration error).
 - Consequence: a missing secret blocks every release, also one that has nothing to do with the model, until the author sets it.
 
-## 2026-12-03 — Session state and the task inbox are left out of the public mirror
-- Decided by: agent
-- Status: needs review
-- Context: `main` is published as a filtered public mirror. `TASKS.md`, `docs/process/STATE.md` and `docs/process/BLOCKED.md` are working notes that refer to private pull requests and unfinished work.
-- Decision: the mirror filter excludes these three files. The process description, the skills and the reviewer agent stay public.
-- Alternatives: publish everything (shows the process in use, but also half-finished notes); exclude all of `docs/process` and `.claude` (hides how the project is built, which the README states openly).
-- Consequence: links to the three files are dead in the public mirror.
-
+## 2026-12-03 — The task inbox and the session state are published in the public mirror
+- Decided by: author
+- Status: accepted
+- Context: `main` is published as a filtered public mirror. The agent had proposed to leave `TASKS.md`, `docs/process/STATE.md` and `docs/process/BLOCKED.md` out of it, because they are working notes.
+- Decision: all three files are published, together with the process description, the skills and the reviewer agent. The process is shown as it is used.
+- Alternatives: leave the three files out (hides unfinished notes, but also the evidence that the process is followed, and leaves dead links in the mirror).
+- Consequence: these files are public text. Nothing private goes into them: no host name, no key or account detail, no employer or third-party name, no personal data. Pull request and issue numbers in them refer to the private repository.
