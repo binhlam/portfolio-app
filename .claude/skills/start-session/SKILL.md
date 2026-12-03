@@ -29,11 +29,11 @@ For each open pull request with a failing check or a review comment, that pull r
 
 ## 3. File the inbox
 
-For every line under "New" in `TASKS.md`:
+Most tasks arrive as issues that already carry `agent-ready`, created by the assistant after the author confirmed a draft; nothing is to be done for those here. `TASKS.md` is only the path for lines the author wrote by hand, and it is normally empty. For every line under "New":
 
 1. Write an issue: a title, the author's line quoted unchanged, acceptance criteria as a checklist that a test or a look at the running app can confirm, and what is out of scope. When the line can be read in two ways, write both readings into the issue as a question and add it to `BLOCKED.md`.
-2. Create it with `gh issue create`. Do not add `agent-ready`: the author approves the issue by adding that label.
-3. Move the line to "Filed" as `- #N Title`.
+2. Create it with `gh issue create`. Do not add `agent-ready`: the author has not confirmed your reading of a hand-written line, and approves the issue by adding that label.
+3. Delete the line. The file keeps no list of filed tasks; the issues are the record.
 
 Commit the `TASKS.md` change on the session's working branch, not on `main`.
 

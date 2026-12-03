@@ -6,14 +6,33 @@ This page describes how work moves through this repository when an AI coding age
 
 | Information | Place | Written by |
 | --- | --- | --- |
-| New work, in the author's own words | [`TASKS.md`](../../TASKS.md) (inbox) | Author |
-| A task with acceptance criteria, and its state | GitHub issue | Agent creates it from the inbox; author approves with the label `agent-ready` |
+| A task with acceptance criteria, and its state | GitHub issue with the label `agent-ready` | Assistant, after the author confirmed the draft of the task |
+| A task noted by hand, until the next session files it | [`TASKS.md`](../../TASKS.md) (inbox, normally empty) | Author |
 | What happened in the last session and what comes next | [`STATE.md`](STATE.md) | Agent, at the close of every session |
 | Questions only the author can answer | [`BLOCKED.md`](BLOCKED.md) | Agent |
 | Decisions and their reasons | [`docs/decisions.md`](../decisions.md) | Agent or author; each entry says who decided |
 | How to run, test, deploy and roll back | [`docs/runbook.md`](../runbook.md) | Agent keeps it current |
 | How a branch, a commit and a pull request are written | [`pull-requests.md`](pull-requests.md) | Author; the agent follows it |
 | Standing rules for every change | [`CLAUDE.md`](../../CLAUDE.md) | Author |
+
+## Roles
+
+| Role | Who | What it does | What it never does |
+| --- | --- | --- | --- |
+| Author | The owner of the repository | Describes the work, confirms the draft of a task, reviews and merges, handles keys | |
+| Assistant | The agent session the author talks to | Restates a request as a draft of work items, creates the issues after the author's yes, starts a developer session, reports back | Builds on an unconfirmed reading of a request |
+| Developer | An agent session in this repository, defined in `.claude/agents/developer.md` | Takes one `agent-ready` issue from start to an open pull request | Merges, deploys, handles keys, widens the issue |
+| Reviewer | The `code-reviewer` agent, started by the developer | Reviews the finished diff, read-only and without the developer's context | Edits anything |
+
+## How a task enters
+
+1. The author describes the work in any wording, typed or dictated.
+2. The assistant answers with a draft: one item per task, each saying what will be true afterwards, how that can be checked and what is out of scope. Unclear points are asked here, not guessed.
+3. The author confirms or corrects. Nothing is recorded before this.
+4. The assistant creates one GitHub issue per item with the confirmed text and its acceptance criteria as a checklist, and adds the label `agent-ready`: the confirmation of the draft is the approval.
+5. The assistant starts a developer session, or the author starts one later; either way it begins with the skill `start-session`.
+
+A line the author wrote into `TASKS.md` by hand takes a shorter path: the next session files it as an issue **without** `agent-ready`, removes the line, and the author approves the issue by adding the label. The file never keeps a list of filed tasks.
 
 ## Task states
 
@@ -30,7 +49,7 @@ An issue without `agent-ready` is not work for the agent. An agent may suggest w
 
 ## One session
 
-1. **Start** (skill `start-session`): read `CLAUDE.md`, this page, `STATE.md` and `BLOCKED.md`; ask GitHub for open pull requests and for pull requests merged since the last session; for each merged one, confirm the deployment and the production check and record the result in `STATE.md`; turn every new line of `TASKS.md` into an issue and replace the line with the issue link.
+1. **Start** (skill `start-session`): read `CLAUDE.md`, this page, `STATE.md` and `BLOCKED.md`; ask GitHub for open pull requests and for pull requests merged since the last session; for each merged one, confirm the deployment and the production check and record the result in `STATE.md`; file every hand-written line of `TASKS.md` as an issue and delete the line.
 2. **Choose**: take the oldest `agent-ready` issue that has no open pull request. With two pull requests already open, the session stops after step 1 and reports; a third is not opened.
 3. **Build**: one branch per issue, cut from `origin/main`. Changes stay inside the issue's acceptance criteria.
 4. **Check** (skill `finish-work`): run `scripts/check.sh`; all of it has to pass.

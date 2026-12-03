@@ -115,3 +115,11 @@ An agent records every choice it made without the author as `needs review`. The 
 - Decision: such helpers are not committed. The helper was removed before the merge; the author sets the secret with `gh secret set ANTHROPIC_API_KEY`. A local copy may stay in the ignored `.local/` folder.
 - Alternatives: keep the helper in the repository (one command for a rotation, but key-moving code in a repository that is mirrored publicly).
 - Consequence: `.github/scripts/sync-ai-env.sh` stays, because the deployment cannot write the host's settings without it; it receives the key on standard input and holds none.
+
+## 2026-12-03 — A confirmed draft becomes issues directly; TASKS.md is an inbox that empties
+- Decided by: author, on the agent's proposal
+- Status: accepted
+- Context: the first version had the author write every task into `TASKS.md` and kept a list of filed tasks there. The author asked how the file should behave over days (append, clear, or one file per day), and described the wanted flow: say the work in natural language, get a draft of the items back, confirm, then have a developer agent do it.
+- Decision: the assistant restates a request as a draft of items; after the author's confirmation it creates the GitHub issues itself and labels them `agent-ready`. `TASKS.md` stays only as a hand-written inbox: the next session files each line as an issue and deletes it. The developer role is defined in `.claude/agents/developer.md`.
+- Alternatives: one task file per day (repeats what an issue already records, and a task that outlives its day has no clear home); the assistant writes confirmed items into `TASKS.md` and the developer files them (two rewordings of the author's request instead of one, and a file change that needs a commit although the agent cannot push to `main`).
+- Consequence: the backlog is only in GitHub. A hand-written line is still filed without `agent-ready`, because nobody confirmed the agent's reading of it.

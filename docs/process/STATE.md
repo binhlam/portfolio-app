@@ -27,7 +27,7 @@ What the review could not cover was checked live afterwards (model ids, effort l
 ### Next steps, in order
 
 1. After #58 is merged: confirm `deploy-to-aws` succeeded and `/api/health` reports `"chat": "configured"`; ask the live chat one question; confirm that no `GEMINI` line is left in the host `.env` by reading the deployment log line of `sync-ai-env`.
-2. After this branch is merged: the first task goes through the full loop from `TASKS.md`.
+2. After this branch is merged: the first task goes through the full loop, from a confirmed draft to an issue, a developer session and a pull request.
 
 ### Known gaps
 
