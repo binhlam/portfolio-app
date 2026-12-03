@@ -74,19 +74,19 @@ Revert the pull request on GitHub and merge the revert; the same pipeline deploy
 
 ## The model key
 
-The key exists in two places: the ignored local `.env` and the GitHub secret `ANTHROPIC_API_KEY`. The deployment copies the secret to the host. To set or rotate it, the author puts the new key into the local `.env` and runs:
+The key exists in two places: the ignored local `.env` and the GitHub secret `ANTHROPIC_API_KEY`. The deployment copies the secret to the host. To set or rotate it, the author runs the GitHub CLI, which asks for the value and keeps it out of the command line and the shell history:
 
 ```bash
-scripts/sync_anthropic_key.sh
+gh secret set ANTHROPIC_API_KEY
 ```
 
-The next deployment writes it to the host. When the secret is empty, the deployment keeps the key that is already on the host; when neither exists, it stops before the build and the running site is unchanged.
+No script that copies or uploads a key is kept in this repository. The next deployment writes the secret to the host. When the secret is empty, the deployment keeps the key that is already on the host; when neither exists, it stops before the host's checkout moves and the running site is unchanged.
 
 ## Common failures
 
 | Symptom | Likely cause | What to do |
 | --- | --- | --- |
-| Deployment fails with `No Claude key` | The secret `ANTHROPIC_API_KEY` is not set and the host has none | Author runs `scripts/sync_anthropic_key.sh`, then re-run the failed job |
+| Deployment fails with `No Claude key` | The secret `ANTHROPIC_API_KEY` is not set and the host has none | Author runs `gh secret set ANTHROPIC_API_KEY`, then re-run the failed job |
 | Chat answers "invalid API key" | Wrong or revoked key | Rotate as above |
 | Chat answers "model unavailable" | A model id in `*_ANTHROPIC_MODELS` no longer exists | Correct the defaults in `backend/app/config.py` (or the override in the host `.env`, when one is set) and release |
 | Chat answers "busy" or "quota" repeatedly | Provider rate limit or spending limit | Check the provider console; the model chain already falls back to the next model once |

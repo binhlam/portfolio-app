@@ -107,3 +107,11 @@ An agent records every choice it made without the author as `needs review`. The 
 - Decision: the rules and the process summary are in `CLAUDE.md`; `AGENTS.md` is deleted.
 - Alternatives: keep `AGENTS.md` as a one-line pointer for other tools (keeps a file for tools that are not in use).
 - Consequence: a tool that reads only `AGENTS.md` finds no rules. If one is adopted, a pointer file brings them back.
+
+## 2026-12-03 — No script that copies a key is committed
+- Decided by: author
+- Status: accepted
+- Context: the provider change added a helper that read the model key from the local `.env` and set the GitHub secret. It contained no key, but it was code whose purpose is to move one.
+- Decision: such helpers are not committed. The helper was removed before the merge; the author sets the secret with `gh secret set ANTHROPIC_API_KEY`. A local copy may stay in the ignored `.local/` folder.
+- Alternatives: keep the helper in the repository (one command for a rotation, but key-moving code in a repository that is mirrored publicly).
+- Consequence: `.github/scripts/sync-ai-env.sh` stays, because the deployment cannot write the host's settings without it; it receives the key on standard input and holds none.
