@@ -8,32 +8,33 @@ The agent rewrites this page at the close of every session. It says what is true
 
 | Pull request | What it did | Verified |
 | --- | --- | --- |
-| #58 | All AI features call the Claude API; Gemini adapters, dependency and settings removed; the deployment writes the key to the host | Merged on 2026-12-03 (commit `523692e`). Production: the `deploy-to-aws` job succeeded and its log shows `sync-ai-env: AI settings written (provider anthropic, Gemini settings removed)`; `/api/health` reports `"chat": "configured"` with model `claude-sonnet-5-5`; one question to the live chat was answered through the tool lookup. The public mirror run succeeded. |
+| #59 | The working process: `CLAUDE.md` as the only rules file, the task intake, this page, the skills, the developer and reviewer agents, the pull request guide, the runbook, `scripts/check.sh`, the `process-check` CI job | Merged on 2026-12-03 (commit `a91a8f6`). Production: the `deploy-to-aws` job succeeded; `/api/health` reports `"status": "ok"` and `"chat": "configured"`; one question to the live chat was answered. The public mirror run succeeded and the mirror shows `CLAUDE.md` and no `AGENTS.md`. |
+| #58 | All AI features call the Claude API; Gemini adapters, dependency and settings removed; the deployment writes the key to the host | Merged on 2026-12-03 (commit `523692e`), verified in production the same day; details are in that pull request. |
 
 ### Open pull requests
 
 | Pull request | Branch | What it does | Verified | Waits for |
 | --- | --- | --- | --- | --- |
-| #59 | `feat/ai-development-process` | The working process: this page, the task intake, skills, the developer and reviewer agents, the pull request guide, the runbook, `scripts/check.sh`, the `process-check` CI job | `scripts/check.sh` passed locally; `check-state-updated.sh` run on real refs. CI runs since the pull request targets `main` | Author: review and merge |
+| #61 | `docs/worktree-rule` | Records the checkout rule (issue #60): root on `main`, one worktree per issue under `.worktrees/`, at most two, removed after the merge is verified | Documentation only. The commands in the rule were run once by hand during the cleanup below; the developer agent has not yet followed them in a session of its own | Author: review and merge |
 
-### Review of #58
+### Checkout cleanup on 2026-12-03
 
-The `code-reviewer` agent reviewed `origin/main...feat/claude-provider-model-tiers`. Verdict: fix-before-merge, with two major findings, five minor ones and two questions. All were fixed in commit `40bd661` on that branch.
+Done by hand, with the author's agreement, before the rule existed:
 
-- Major: an error event inside an open stream was treated as an invalid request, so an overloaded provider produced an error without retry or failover.
-- Major: a transport error while the stream is read escaped as a raw exception (HTTP 500).
-- Minor: truncation code not known to the failover list; a stale README sentence; the host checkout could move ahead of the running containers on a failed deployment; documentation broader than the script; no tests for the host script.
-- Questions that led to changes: thinking blocks are no longer removed on a model switch; tool calls abandoned by a fallback inside one response are no longer executed.
-
-What the review could not cover was checked live afterwards (model ids, effort levels, caching, failover with an unchanged history). The production host's `.env` was written by the deployment of #58, as its log shows.
+- The root checkout had been on a branch merged long ago, 103 commits behind `main`, with uncommitted files. Those files are kept in the local branch `backup/root-wip`, which is never pushed. The root is now on `main` at `a91a8f6` and clean.
+- The author's private working records, which older commits still tracked, were copied aside before the switch and put back as ignored files; the file counts before and after are equal.
+- The six worktrees of merged pull requests were removed, after checking that none held a file the root does not have, and 33 local branches already merged into `main` were deleted. Four local branches that were never merged remain; the author decides about them.
 
 ### Next steps, in order
 
-1. After #59 is merged: bring the root checkout to `main`, remove the worktrees of merged pull requests, and record the worktree rule (one worktree per open pull request under `.worktrees/`, removed after the merge is verified) in the process, as agreed with the author.
-2. The first task then goes through the full loop: a confirmed draft, an issue, a developer session, a pull request.
+1. After #61 is merged: remove its worktree as the rule says. That is the first run of the cleanup step in `start-session`.
+2. The first task then goes through the full loop: a confirmed draft, an issue, a developer session in its own worktree, a pull request.
+3. The author decides whether the local branch `backup/root-wip` and the four unmerged local branches can be deleted.
 
 ### Known gaps
 
 - `ruff` is not part of CI. Thirteen older import-order findings remain in files this work did not touch; `scripts/check.sh` lints only the files a branch changes.
 - No test covers what the visitor chain does with a truncated response, only that the adapter reports it.
 - The unattended loop is not set up; sessions are started by the author.
+- The developer agent and the skills `start-session` and `finish-work` have not yet been run on a real issue.
+- Two developer sessions in parallel have not been tried.

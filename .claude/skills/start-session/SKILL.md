@@ -25,6 +25,18 @@ For each pull request that `STATE.md` lists as open and GitHub now shows as merg
 2. Run the production check from `docs/runbook.md`.
 3. Write the result into `STATE.md` (merged, deployed, production check passed or failed). When the deployment or the check failed, stop here and report; do not start new work on top of a broken production.
 
+Then clean up after each pull request whose merge and production check are now recorded, from the root checkout:
+
+```bash
+git worktree list                                  # find the worktree of the merged branch
+git -C .worktrees/<name> status --short            # must print nothing
+git worktree remove .worktrees/<name>
+git branch -d <branch>
+git switch main && git merge --ff-only origin/main # the root follows main
+```
+
+If the status command prints files, do not remove the worktree and do not use `--force`: list the files in your report and leave the decision to the author. If the root checkout is not on `main` or has changes of its own, report that as well and do not reset it.
+
 For each open pull request with a failing check or a review comment, that pull request is the first task of the session.
 
 ## 3. File the inbox
@@ -39,13 +51,13 @@ Commit the `TASKS.md` change on the session's working branch, not on `main`.
 
 ## 4. Choose the task
 
-- Two pull requests are open: stop. Report the state and what each pull request waits for.
+- Two pull requests are open, or two worktrees exist: stop. Report the state and what each pull request waits for.
 - Otherwise take the oldest `agent-ready` issue with no open pull request, skipping any issue that has an entry in `BLOCKED.md`.
 - No such issue: report that the queue is empty. Work that seems worth doing is proposed as an issue with the label `agent-proposed`, not started.
 
 ## 5. Report before building
 
-State in a few lines: what was merged and verified since the last session, what is open, what is blocked, and which issue this session takes. Then create the branch from `origin/main` and start.
+State in a few lines: what was merged and verified since the last session, what is open, what is blocked, and which issue this session takes. Then create the branch and its worktree from `origin/main`, as `docs/process/README.md` ("Checkouts") describes, and start there.
 
 ## Limits
 

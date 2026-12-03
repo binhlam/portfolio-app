@@ -49,12 +49,35 @@ An issue without `agent-ready` is not work for the agent. An agent may suggest w
 
 ## One session
 
-1. **Start** (skill `start-session`): read `CLAUDE.md`, this page, `STATE.md` and `BLOCKED.md`; ask GitHub for open pull requests and for pull requests merged since the last session; for each merged one, confirm the deployment and the production check and record the result in `STATE.md`; file every hand-written line of `TASKS.md` as an issue and delete the line.
+1. **Start** (skill `start-session`): read `CLAUDE.md`, this page, `STATE.md` and `BLOCKED.md`; ask GitHub for open pull requests and for pull requests merged since the last session; for each merged one, confirm the deployment and the production check, record the result in `STATE.md` and remove that pull request's worktree and local branch; file every hand-written line of `TASKS.md` as an issue and delete the line.
 2. **Choose**: take the oldest `agent-ready` issue that has no open pull request. With two pull requests already open, the session stops after step 1 and reports; a third is not opened.
-3. **Build**: one branch per issue, cut from `origin/main`. Changes stay inside the issue's acceptance criteria.
+3. **Build**: one branch per issue, cut from `origin/main`, in its own worktree (see "Checkouts"). Changes stay inside the issue's acceptance criteria.
 4. **Check** (skill `finish-work`): run `scripts/check.sh`; all of it has to pass.
 5. **Review**: run the `code-reviewer` agent on the diff. A `blocker` or `major` finding is fixed and the checks run again; a finding the agent disagrees with is written into the pull request description with the reason.
 6. **Hand over**: update `STATE.md`, the runbook and the README where the change makes them wrong; push the branch and open a pull request as [pull-requests.md](pull-requests.md) describes. The session ends here.
+
+## Checkouts
+
+Git state on the author's machine follows three rules, so that the repository folder always shows what `main` is and no folder is left behind after a merge.
+
+- **The root checkout stays on `main` and clean.** Nobody builds in it. It is where a session starts, where the author reads the current code, and it holds the shared installs: `backend/.venv`, `frontend/node_modules` and the ignored local configuration.
+- **One worktree per issue**, inside the repository folder: `.worktrees/<branch name with "/" replaced by "-">`. The folder is ignored by Git. The developer creates it and works only there:
+
+  ```bash
+  git fetch origin
+  git worktree add -b fix/short-description .worktrees/fix-short-description origin/main
+  cd .worktrees/fix-short-description
+  ln -s ../../../backend/.venv backend/.venv     # reuse the root's Python environment
+  (cd frontend && npm ci)                        # the frontend needs its own install
+  ```
+
+  When the branch changes `backend/requirements.lock`, it gets its own `backend/.venv` instead of the link, so that the root's environment keeps matching `main`.
+- **A worktree lives as long as its pull request.** The session that finds the pull request merged and has recorded the production check removes the worktree and the local branch and updates the root (skill `start-session`, step 2). A worktree with uncommitted changes is not removed: the session reports it instead.
+
+**At most two worktrees exist**, the same number as open pull requests. Two developer sessions may therefore run at the same time, under two conditions:
+
+- The two issues do not change the same files. The assistant checks this before starting the second session; when it cannot tell, the sessions run one after the other.
+- `docs/process/STATE.md` is the one file both will change. Each session edits only the row of its own pull request and its own entries under "Next steps" and "Known gaps". The pull request that is merged second merges `origin/main` into its branch first and keeps both sets of rows.
 
 ## Limits that hold in every session
 
