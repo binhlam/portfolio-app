@@ -82,7 +82,7 @@ An agent records every choice it made without the author as `needs review`. The 
 - Context: a thinking block can only be read by some models. The first implementation removed thinking blocks after a failover; the code review pointed to the API guidance, which says the opposite.
 - Decision: earlier turns are sent back exactly as received, also to another model. The API leaves out the thinking blocks that model cannot read. The agent keeps using the model that answered. One exception follows the API contract: after a fallback inside a single response, the thinking and tool calls written before the `fallback` block are dropped and no tool runs for them.
 - Alternatives: remove thinking blocks on a switch (an edited history can be rejected, and the reasoning is lost when the conversation returns to the first model); restart the conversation on the new model (loses tool results already gathered).
-- Consequence: fixture-tested only. One live failover has to confirm that the standby model accepts the unchanged history.
+- Consequence: confirmed live on 2026-12-03: after a failed first model, Sonnet 5 and Haiku 5.5 each accepted the unchanged history of Sonnet 5.5, thinking block included.
 
 ## 2026-12-03 — A deployment stops before the build when no model key is available
 - Decided by: agent
