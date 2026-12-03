@@ -3,7 +3,7 @@
 .env.*
 !.env.example
 !.env.test.example
-.venv/
+.venv
 __pycache__/
 *.py[cod]
 *.egg-info/
@@ -27,7 +27,8 @@ crash.log
 frontend/public/images/
 backend/data/uploads/
 data/uploads/
-skills/
+# The author's private skill folder at the repository root; .claude/skills is tracked.
+/skills/
 patch.py
 docs/content-revisions/
 # Private working records: source provenance and recorded tool results stay local.

@@ -44,3 +44,82 @@ The visitor chat, the Admin Agent and the CV parser call the Claude API. The Gem
 
 Models were matched to the role each Gemini model had, by tier and price rather than by benchmark: the visitor chat moved from Gemini Flash at low thinking with a Flash-Lite fallback to Claude Sonnet 5.5 at low effort with a Claude Haiku 5.5 fallback, and the Admin Agent and CV parser from Flash with an older Flash fallback to Sonnet 5.5 with a Sonnet 5 fallback. Each agent keeps its own ordered list (`VISITOR_ANTHROPIC_MODELS`, `ADMIN_ANTHROPIC_MODELS`, `ANTHROPIC_MODELS`) with an optional effort level per model. See [runtime configuration](runtime-configuration.md).
 
+## Decision records from 2026-12-03 onward
+
+Entries below this line use one format, so that a reader can tell who took a decision and whether the author has confirmed it:
+
+```
+## <date> — <the decision in one line>
+- Decided by: author | agent
+- Status: accepted | needs review | superseded by <entry>
+- Context: what forced a choice
+- Decision: what was chosen
+- Alternatives: what was not chosen, and why
+- Consequence: what this makes harder or what to watch
+```
+
+An agent records every choice it made without the author as `needs review`. The author changes the status to `accepted` or asks for a change; a decision is never rewritten later, it is superseded by a new entry.
+
+## 2026-12-03 — Which Claude model takes the place of each Gemini model
+- Decided by: agent
+- Status: accepted (the author confirmed the mapping before implementation)
+- Context: the provider change needed a model for each role, and the two providers' model lines do not correspond one to one.
+- Decision: match by the role and price tier of the model that was replaced. Visitor chat: Sonnet 5.5 at low effort, then Haiku 5.5. Admin Agent and CV parser: Sonnet 5.5, then Sonnet 5.
+- Alternatives: the strongest model everywhere (several times the cost for a portfolio chat with one tool); Haiku first for visitors (cheaper, but the answer quality of the first model is what a visitor sees).
+- Consequence: the mapping rests on price and role, not on a measurement. The visitor evaluation has to be run against the live models before the order is treated as settled.
+
+## 2026-12-03 — The SDK's own retries are off; the adapter retries once
+- Decided by: agent
+- Status: needs review
+- Context: the model chain already moves to the next model on a retryable error. With the SDK's default retries on top, one visitor question could wait through several hidden attempts per model before the fallback starts.
+- Decision: `max_retries=0` in the SDK client. The adapter repeats a request once, and only for a server-side error whose suggested wait is at most one second; every other retryable error goes straight to the next model.
+- Alternatives: keep the SDK default (simpler, slower failover, the trace shows one call where several happened); no retry at all (a single transient error would always cost a model switch).
+- Consequence: rate-limit errors are never retried on the same model. Under a sustained rate limit the chain ends on the last model and the visitor sees the busy message.
+
+## 2026-12-03 — The history is sent unchanged when the Admin Agent changes model
+- Decided by: agent
+- Status: needs review
+- Context: a thinking block can only be read by some models. The first implementation removed thinking blocks after a failover; the code review pointed to the API guidance, which says the opposite.
+- Decision: earlier turns are sent back exactly as received, also to another model. The API leaves out the thinking blocks that model cannot read. The agent keeps using the model that answered. One exception follows the API contract: after a fallback inside a single response, the thinking and tool calls written before the `fallback` block are dropped and no tool runs for them.
+- Alternatives: remove thinking blocks on a switch (an edited history can be rejected, and the reasoning is lost when the conversation returns to the first model); restart the conversation on the new model (loses tool results already gathered).
+- Consequence: confirmed live on 2026-12-03: after a failed first model, Sonnet 5 and Haiku 5.5 each accepted the unchanged history of Sonnet 5.5, thinking block included.
+
+## 2026-12-03 — A deployment stops before the build when no model key is available
+- Decided by: agent
+- Status: needs review
+- Context: the key now reaches the host through the deployment. A release without a key would start and answer every chat question with an error.
+- Decision: the deployment checks for a key before the host's checkout moves, and `sync-ai-env.sh` runs before the build; both stop with an error when neither the GitHub secret nor the host's `.env` has a key. The checkout and the running containers are not touched.
+- Alternatives: deploy anyway and rely on `/api/health` (the site would be up with a broken chat); make the key optional in production (hides a configuration error).
+- Consequence: a missing secret blocks every release, also one that has nothing to do with the model, until the author sets it.
+
+## 2026-12-03 — The task inbox and the session state are published in the public mirror
+- Decided by: author
+- Status: accepted
+- Context: `main` is published as a filtered public mirror. The agent had proposed to leave `TASKS.md`, `docs/process/STATE.md` and `docs/process/BLOCKED.md` out of it, because they are working notes.
+- Decision: all three files are published, together with the process description, the skills and the reviewer agent. The process is shown as it is used.
+- Alternatives: leave the three files out (hides unfinished notes, but also the evidence that the process is followed, and leaves dead links in the mirror).
+- Consequence: these files are public text. Nothing private goes into them: no host name, no key or account detail, no employer or third-party name, no personal data. Pull request and issue numbers in them refer to the private repository.
+
+## 2026-12-03 — CLAUDE.md is the only rules file; AGENTS.md is removed
+- Decided by: author
+- Status: accepted
+- Context: the repository had its rules in `AGENTS.md`, and a `CLAUDE.md` that only pointed to it. All work is done with one coding agent, which reads `CLAUDE.md`.
+- Decision: the rules and the process summary are in `CLAUDE.md`; `AGENTS.md` is deleted.
+- Alternatives: keep `AGENTS.md` as a one-line pointer for other tools (keeps a file for tools that are not in use).
+- Consequence: a tool that reads only `AGENTS.md` finds no rules. If one is adopted, a pointer file brings them back.
+
+## 2026-12-03 — No script that copies a key is committed
+- Decided by: author
+- Status: accepted
+- Context: the provider change added a helper that read the model key from the local `.env` and set the GitHub secret. It contained no key, but it was code whose purpose is to move one.
+- Decision: such helpers are not committed. The helper was removed before the merge; the author sets the secret with `gh secret set ANTHROPIC_API_KEY`. A local copy may stay in the ignored `.local/` folder.
+- Alternatives: keep the helper in the repository (one command for a rotation, but key-moving code in a repository that is mirrored publicly).
+- Consequence: `.github/scripts/sync-ai-env.sh` stays, because the deployment cannot write the host's settings without it; it receives the key on standard input and holds none.
+
+## 2026-12-03 — A confirmed draft becomes issues directly; TASKS.md is an inbox that empties
+- Decided by: author, on the agent's proposal
+- Status: accepted
+- Context: the first version had the author write every task into `TASKS.md` and kept a list of filed tasks there. The author asked how the file should behave over days (append, clear, or one file per day), and described the wanted flow: say the work in natural language, get a draft of the items back, confirm, then have a developer agent do it.
+- Decision: the assistant restates a request as a draft of items; after the author's confirmation it creates the GitHub issues itself and labels them `agent-ready`. `TASKS.md` stays only as a hand-written inbox: the next session files each line as an issue and deletes it. The developer role is defined in `.claude/agents/developer.md`.
+- Alternatives: one task file per day (repeats what an issue already records, and a task that outlives its day has no clear home); the assistant writes confirmed items into `TASKS.md` and the developer files them (two rewordings of the author's request instead of one, and a file change that needs a commit although the agent cannot push to `main`).
+- Consequence: the backlog is only in GitHub. A hand-written line is still filed without `agent-ready`, because nobody confirmed the agent's reading of it.

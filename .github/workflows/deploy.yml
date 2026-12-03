@@ -33,6 +33,24 @@ jobs:
           COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
         run: .github/scripts/notify-slack.sh ${{ github.event_name == 'pull_request' && 'ci-started' || 'merged' }}
 
+  process-check:
+    name: process-check
+    # A pull request that changes application code also records it in docs/process/STATE.md,
+    # so the next working session can read what happened. The label "skip-state" turns the
+    # check off for a change with nothing to record, such as a dependency bump.
+    if: github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'skip-state')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Require a STATE.md update with code changes
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: .github/scripts/check-state-updated.sh "$BASE_SHA" "$HEAD_SHA"
+
   frontend-ci:
     name: frontend-ci
     runs-on: ubuntu-latest
