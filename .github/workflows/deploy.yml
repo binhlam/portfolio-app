@@ -262,7 +262,7 @@ jobs:
           # Stop before the host's checkout moves when there is no key at all, so a failed
           # deployment leaves the working tree and the running containers on the same commit.
           if [ -z "$ANTHROPIC_API_KEY" ] && ! ssh private-target "grep -q -E '^(export +)?ANTHROPIC_API_KEY=.' /opt/Portfolio/.env" < /dev/null; then
-            echo "No Claude key: the ANTHROPIC_API_KEY secret is empty and the host has none. Run scripts/sync_anthropic_key.sh, then re-run this job." >&2
+            echo "No Claude key: the ANTHROPIC_API_KEY secret is empty and the host has none. Set the secret (gh secret set ANTHROPIC_API_KEY), then re-run this job." >&2
             exit 1
           fi
           ssh private-target "set -e; cd /opt/Portfolio; git fetch origin ${GITHUB_REF_NAME}; git reset --hard origin/${GITHUB_REF_NAME}" < /dev/null
