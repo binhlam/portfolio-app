@@ -37,3 +37,10 @@ A frontend build, unit tests, and MCP/database checks establish the parts that d
 ## 2026-10-19 — Admin proposals and explicit approval
 
 Admin AI mutations now prepare private PostgreSQL proposals and use the same versioned approval boundary for projects, profile, dashboards, media and notifications. The model has preparation-only private FastMCP tools; approval is an authenticated UI action bound to the displayed revision and digest. Admin sessions persist across workers. External effects use a claimed outbox and uncertain outcomes are never replayed automatically. See [admin review workspace](admin-review-workspace.md) for capabilities, tests and rollout boundaries.
+
+## 2026-12-03 — Claude replaces Gemini as the only model provider
+
+The visitor chat, the Admin Agent and the CV parser call the Claude API. The Gemini adapters, the `google-genai` dependency and every `GEMINI_*` setting were removed, so the project depends on one provider and one key; a leftover `GEMINI_API_KEY` in an environment is read by no code. The ports and the composition root are unchanged, so another provider is a new outbound adapter. This supersedes the "hosted Google Gemini Flash family" choice of the first milestone above.
+
+Models were matched to the role each Gemini model had, by tier and price rather than by benchmark: the visitor chat moved from Gemini Flash at low thinking with a Flash-Lite fallback to Claude Sonnet 5.5 at low effort with a Claude Haiku 5.5 fallback, and the Admin Agent and CV parser from Flash with an older Flash fallback to Sonnet 5.5 with a Sonnet 5 fallback. Each agent keeps its own ordered list (`VISITOR_ANTHROPIC_MODELS`, `ADMIN_ANTHROPIC_MODELS`, `ANTHROPIC_MODELS`) with an optional effort level per model. See [runtime configuration](runtime-configuration.md).
+

@@ -9,6 +9,7 @@ import pytest
 
 from app.adapters.outbound.ai.claude import (
     NO_MORE_LOOKUPS,
+    AdminClaudeState,
     ClaudeAdminAgentModel,
     ClaudeClient,
     ClaudeLanguageModel,
@@ -28,6 +29,10 @@ def text(value):
 
 def tool_use(id, name, arguments):
     return SimpleNamespace(type="tool_use", id=id, name=name, input=arguments)
+
+
+def thinking():
+    return SimpleNamespace(type="thinking", thinking="", signature="signed-by-primary")
 
 
 class FakeMessages:
@@ -50,7 +55,7 @@ class FakeMessages:
 
 
 def client_with(*responses):
-    client = ClaudeClient("fixture-key", "claude-opus-5-5", 30)
+    client = ClaudeClient("fixture-key", 30)
     fake = FakeMessages(responses)
     client.client = SimpleNamespace(beta=SimpleNamespace(messages=fake), close=None)
     return client, fake
@@ -59,12 +64,17 @@ def client_with(*responses):
 TOOLS = [ToolDefinition("get_project", "Read", {"type": "object"})]
 
 
+def busy():
+    """A transient failure as the provider reports it: the adapter retries once, so it comes twice."""
+    return [status_error(anthropic.InternalServerError, 503)] * 2
+
+
 async def test_visitor_loop_returns_all_results_in_one_message_and_can_forbid_more_lookups():
     client, fake = client_with(
         message(tool_use("t1", "get_project", {"project_id": "a"}), tool_use("t2", "get_project", {"project_id": "b"}), stop_reason="tool_use"),
         message(text("Answer from both.")),
     )
-    model = ClaudeLanguageModel(client)
+    model = ClaudeLanguageModel(client, "claude-sonnet-5-5")
     turn = await model.select_tool("Compare a and b", None, TOOLS)
     assert [c.id for c in turn.calls] == ["t1", "t2"]
     assert turn.prompt_tokens == 8 and turn.completion_tokens == 7
@@ -80,6 +90,7 @@ async def test_visitor_loop_returns_all_results_in_one_message_and_can_forbid_mo
     # Assistant content is replayed unchanged so the history stays append-only.
     assert request["messages"][1]["role"] == "assistant"
     assert request["system"][0]["cache_control"] == {"type": "ephemeral"}
+    assert request["model"] == "claude-sonnet-5-5" and request["output_config"] == {"effort": "low"}
     assert request["fallbacks"] == "default"
     assert request["cache_control"] == {"type": "ephemeral"}
     assert final.cached_tokens == 3
@@ -87,7 +98,7 @@ async def test_visitor_loop_returns_all_results_in_one_message_and_can_forbid_mo
 
 async def test_admin_history_groups_tool_results_and_selects_role_instructions():
     client, fake = client_with(message(text("done")))
-    model = ClaudeAdminAgentModel(client)
+    model = ClaudeAdminAgentModel(client, [("claude-sonnet-5-5", None)])
     raw = [tool_use("a", "get_project", {}), tool_use("b", "get_project", {})]
     history = [
         {"role": "model", "calls": [], "raw_state": raw},
@@ -102,7 +113,9 @@ async def test_admin_history_groups_tool_results_and_selects_role_instructions()
     assert [b["tool_use_id"] for b in request["messages"][2]["content"]] == ["a", "b"]
     assert "researcher sub-agent" in request["system"][1]["text"]
     assert request["output_config"] == {"effort": "low"}
-    assert result.text == "done" and result.raw_state[0].type == "text"
+    assert result.text == "done"
+    assert result.raw_state == AdminClaudeState("claude-sonnet-5-5", result.raw_state.content)
+    assert result.raw_state.content[0].type == "text"
 
 
 def status_error(cls, code):
@@ -115,18 +128,39 @@ def status_error(cls, code):
     (status_error(anthropic.AuthenticationError, 401), "invalid_api_key"),
     (status_error(anthropic.NotFoundError, 404), "model_unavailable"),
     (status_error(anthropic.InternalServerError, 500), "provider_error"),
+    (status_error(anthropic.BadRequestError, 400), "invalid_request"),
+    (anthropic.APITimeoutError(httpx2.Request("POST", "https://api.anthropic.com/v1/messages")), "provider_timeout"),
 ])
-async def test_provider_errors_are_normalized(error, code):
-    client, _ = client_with(error)
+async def test_provider_errors_are_normalized(error, code, no_retry_pause):
+    client, _ = client_with(error, error)
     with pytest.raises(ModelUnavailable) as captured:
-        await ClaudeLanguageModel(client).select_tool("q", None, TOOLS)
+        await ClaudeLanguageModel(client, "claude-sonnet-5-5").select_tool("q", None, TOOLS)
     assert captured.value.code == code
 
 
 async def test_refusal_and_missing_key_are_reported_without_a_call():
     client, _ = client_with(message(stop_reason="refusal"))
     with pytest.raises(ModelUnavailable, match="declined"):
-        await ClaudeLanguageModel(client).select_tool("q", None, TOOLS)
+        await ClaudeLanguageModel(client, "claude-sonnet-5-5").select_tool("q", None, TOOLS)
     with pytest.raises(ModelUnavailable) as captured:
-        await ClaudeLanguageModel(ClaudeClient("", "claude-opus-5-5", 30)).select_tool("q", None, TOOLS)
+        await ClaudeLanguageModel(ClaudeClient("", 30), "claude-sonnet-5-5").select_tool("q", None, TOOLS)
     assert captured.value.code == "missing_api_key"
+
+
+async def test_haiku_requests_leave_out_the_server_side_fallback():
+    client, fake = client_with(message(text("Short answer.")))
+    await ClaudeLanguageModel(client, "claude-haiku-5-5", "medium").select_tool("q", None, TOOLS)
+    request = fake.requests[0]
+    assert request["model"] == "claude-haiku-5-5" and request["output_config"] == {"effort": "medium"}
+    assert "fallbacks" not in request and "betas" not in request
+
+
+async def test_rate_limit_carries_the_retry_after_delay():
+    response = httpx2.Response(
+        429, headers={"retry-after": "12"},
+        request=httpx2.Request("POST", "https://api.anthropic.com/v1/messages"),
+    )
+    client, _ = client_with(anthropic.RateLimitError("fixture", response=response, body=None))
+    with pytest.raises(ModelUnavailable) as captured:
+        await ClaudeLanguageModel(client, "claude-sonnet-5-5").select_tool("q", None, TOOLS)
+    assert captured.value.retry_after == 12

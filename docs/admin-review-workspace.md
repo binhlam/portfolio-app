@@ -51,7 +51,7 @@ Document extraction accepts DOCX, text-based PDF, XLSX, CSV, TXT and Markdown. S
 
 The Admin Agent replies and generates editable content in English even when the command is in another language. Proper names, URLs, IDs and unrelated existing content are preserved. Profile education, experience and technology categories have typed MCP schemas. Recognized bare LinkedIn/GitHub profile URLs receive an HTTPS prefix; other invalid or unsafe URLs remain rejected.
 
-Document uploads are read with a strict limit and the multipart spool is closed immediately, including read failures and oversized uploads. Extraction runs in memory; source documents and extracted attachment context are not saved in the repository, media storage or provider Files API. Extracted text is still sent to the configured Gemini model for requested analysis. Both Compose configurations use memory-backed temporary mounts for backend document spooling and Nginx request bodies. Temporary/document-cache/upload paths are excluded from Git and image build contexts. This is a source-file cleanup guarantee, not a promise that derived data disappears: reviewed draft/profile fields and conversation responses persist in the admin database. Approved media images intentionally persist in the configured media storage.
+Document uploads are read with a strict limit and the multipart spool is closed immediately, including read failures and oversized uploads. Extraction runs in memory; source documents and extracted attachment context are not saved in the repository, media storage or provider Files API. Extracted text is still sent to the configured Claude model for requested analysis. Both Compose configurations use memory-backed temporary mounts for backend document spooling and Nginx request bodies. Temporary/document-cache/upload paths are excluded from Git and image build contexts. This is a source-file cleanup guarantee, not a promise that derived data disappears: reviewed draft/profile fields and conversation responses persist in the admin database. Approved media images intentionally persist in the configured media storage.
 
 The application emits real OpenTelemetry spans as redacted JSON in backend logs. Spans carry correlation, tool names, duration and outcome, not prompts, documents, tool arguments or model thoughts. Prometheus metrics support the two Gunicorn workers through a multiprocess registry. Grafana uses histogram p95 and does not report a fabricated 100% success rate when there is no data.
 
@@ -65,7 +65,7 @@ The regression suite includes real PostgreSQL transactions and actual FastMCP di
 
 Covered scenarios include repeated draft refinements, metadata edits, approve/reject/close, reload recovery, lost approval response, stale revision/hash/target/category, simultaneous approvals, duplicate delivery, cross-owner access, expiry, role revocation, worker-shared sessions, create collisions, profile/navigation, dashboard create/update/delete, archive/restore/publication, hidden-slot ordering, HTML injection, attachment bounds, provider failure and private-content-free traces.
 
-Three opt-in live Gemini checks use only synthetic test data: prepare and refine an article title, navigate/edit Account Profile in Vietnamese, and create/refine an analytics dashboard in Vietnamese. Every case confirms live content is unchanged and rejects the candidate. These opt-in checks did not exercise AWS. The later native Brave follow-up verified real S3/CDN publication with synthetic media; SNS recipient delivery remains unverified.
+Three opt-in live model checks (run on the Gemini adapter in use at the time, since replaced by Claude) use only synthetic test data: prepare and refine an article title, navigate/edit Account Profile in Vietnamese, and create/refine an analytics dashboard in Vietnamese. Every case confirms live content is unchanged and rejects the candidate. These opt-in checks did not exercise AWS. The later native Brave follow-up verified real S3/CDN publication with synthetic media; SNS recipient delivery remains unverified.
 
 Run only against an explicitly disposable database whose name ends in `_test`:
 
@@ -74,7 +74,7 @@ Run only against an explicitly disposable database whose name ends in `_test`:
 export APP_ENV=test DB_HOST=127.0.0.1 DB_PORT=5432
 export POSTGRES_USER=portfolio_test DB_PASSWORD=fixture-only POSTGRES_DB=portfolio_test
 export MIGRATION_DB_USER= MIGRATION_DB_PASSWORD=
-export ALLOW_DEV_ADMIN_LOGIN=false LOCAL_ADMIN_PROXY_TOKEN= GEMINI_API_KEY= GEMINI_MODELS=fixture
+export ALLOW_DEV_ADMIN_LOGIN=false LOCAL_ADMIN_PROXY_TOKEN= ANTHROPIC_API_KEY= ANTHROPIC_MODELS=fixture
 # Test-only descriptor for reset safety/browser fixtures; not an application input.
 export PORTFOLIO_TEST_DATABASE_URL=postgresql+psycopg://portfolio_test:fixture-only@127.0.0.1:5432/portfolio_test
 alembic upgrade head

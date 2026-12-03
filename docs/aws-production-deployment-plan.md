@@ -1,5 +1,7 @@
 # Technical Specification: Production AWS Deployment for Portfolio & Central Monitoring
 
+> Provider note (2026-12-03): this dated record describes the Google Gemini adapter the project used at the time. That adapter was removed and the application now calls the Claude API; see [decisions](decisions.md). The text below is kept unchanged as a record.
+
 > Runtime configuration update (2026-10-20): [the current runbook](runtime-configuration.md) uses one ignored root `.env`, Compose `env_file` and manual Session Manager access. The earlier custom Apply/Parameter Store automation was removed before AWS activation. Backend has no environment overrides; Python builds its database URL from required root `.env` components. Prepare the existing production file before deploying this revision. Public Google Client ID is read at runtime.
 
 - **Version**: 2.0 (Production As-Built Master Blueprint — Updated for 2026 AWS Console UI)
@@ -51,7 +53,7 @@ flowchart LR
         end
     end
 
-    Gemini["Google Gemini API\n& Google OAuth"]
+    Gemini["Claude API\n& Google OAuth"]
     CW["AWS CloudWatch\nLogs (/portfolio/production)"]
     SNS["AWS SNS Topic\n(portfolio-deploy-alerts)"]
 
@@ -176,7 +178,7 @@ CMD ["nginx", "-g", "daemon off;"]
 ```
 
 ### Step 1.2: Frontend Nginx Reverse Proxy, Rate Limiting & CDN Fallback (`frontend/nginx.conf`)
-- Rate-limits `/api/chat` (`6r/m` with `burst=3`) to protect Gemini API quota.
+- Rate-limits `/api/chat` (`6r/m` with `burst=3`) to protect the model API quota.
 - Proxies `/api/`, `/metrics`, `/diagrams/`, and `/mcp/` to `backend:8000`.
 - Redirects any direct `/images/` requests (`302`) to `https://cdn.lbapps.dev$request_uri`.
 
@@ -752,7 +754,7 @@ Create or update the single `/opt/Portfolio/.env` using the current root
 and `DB_PORT` (`db`/`5432` for the existing Compose database), `POSTGRES_USER` and
 `POSTGRES_DB`; keep `DB_PASSWORD` unchanged. Set `ALLOW_DEV_ADMIN_LOGIN=false`, empty
 `LOCAL_ADMIN_PROXY_TOKEN` and `AWS_EC2_METADATA_DISABLED=false` for instance-role use.
-Configure Gemini, Google, S3/CDN, region, SNS and monitoring values in that same file.
+Configure Google login, S3/CDN, region, SNS and monitoring values in that same file; the deployment writes the Claude API key into it.
 Do not use retired full-URL variables or a second backend/frontend env file.
 Follow [the migration and Session Manager runbook](runtime-configuration.md).
 

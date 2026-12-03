@@ -8,19 +8,19 @@ from sqlalchemy import URL
 BACKEND_ROOT = Path(__file__).resolve().parent.parent
 ENV_FILE = BACKEND_ROOT.parent / ".env"
 NonBlank = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
-THINKING_LEVELS = ("minimal", "low", "medium", "high")
+EFFORT_LEVELS = ("low", "medium", "high", "xhigh", "max")
 
 
 def parse_model_specs(value: str, field: str = "model list") -> list[tuple[str, str | None]]:
-    """Parse "model[:thinking_level],..." into (model, level) pairs; no level keeps the model default."""
+    """Parse "model[:effort],..." into (model, effort) pairs; no effort keeps the agent's default."""
     specs: list[tuple[str, str | None]] = []
     for part in value.split(","):
         name, _, level = part.strip().partition(":")
         name, level = name.strip(), level.strip().lower()
         if not name:
             continue
-        if level and level not in THINKING_LEVELS:
-            raise ValueError(f"{field}: unknown thinking level '{level}' for {name}; use one of {', '.join(THINKING_LEVELS)}")
+        if level and level not in EFFORT_LEVELS:
+            raise ValueError(f"{field}: unknown effort level '{level}' for {name}; use one of {', '.join(EFFORT_LEVELS)}")
         specs.append((name, level or None))
     return specs
 
@@ -42,18 +42,17 @@ class Settings(BaseSettings):
     google_client_id: str = ""
     allow_dev_admin_login: bool = False
     local_admin_proxy_token: SecretStr = SecretStr("")
-    # Gemini stays the default until an Anthropic key is provisioned; switch with AI_PROVIDER=anthropic.
-    ai_provider: Literal["gemini", "anthropic"] = "gemini"
-    gemini_api_key: SecretStr = SecretStr("")
+    # The provider behind the model ports. Claude is the only adapter wired today; a new
+    # provider is a new adapter plus a value here.
+    ai_provider: Literal["anthropic"] = "anthropic"
+    anthropic_api_key: SecretStr = SecretStr("")
     # Visitor questions answered per UTC day across the whole site; 0 turns the limit off.
     chat_daily_limit: int = Field(default=200, ge=0)
-    gemini_models: NonBlank = "gemini-3.8-flash,gemini-3.6-flash"
-    # Per-agent model order; empty means "use GEMINI_MODELS". Each entry may carry a thinking
-    # level, e.g. "gemini-3.5-flash-lite,gemini-3.8-flash:low".
-    visitor_gemini_models: str = ""
-    admin_gemini_models: str = ""
-    anthropic_api_key: SecretStr = SecretStr("")
-    anthropic_model: NonBlank = "claude-opus-5-5"
+    # Models in fallback order. Each entry may carry an effort level, e.g. "claude-sonnet-5-5:low".
+    anthropic_models: NonBlank = "claude-sonnet-5-5,claude-sonnet-5"
+    # Per-agent model order; empty means "use ANTHROPIC_MODELS".
+    visitor_anthropic_models: str = "claude-sonnet-5-5:low,claude-haiku-5-5"
+    admin_anthropic_models: str = ""
     # Agent observability in Langfuse; off unless both keys are set. The base URL is the region
     # (cloud.langfuse.com is the EU region); the project URL is where Admin "Agent Observability" opens.
     langfuse_public_key: str = ""
@@ -77,22 +76,23 @@ class Settings(BaseSettings):
     cache_ttl_seconds: int = Field(default=28800, ge=1, le=604800)
 
     @property
-    def gemini_model_list(self) -> list[str]:
-        return [name for name, _ in parse_model_specs(self.gemini_models)]
+    def anthropic_model_specs(self) -> list[tuple[str, str | None]]:
+        """General model order; the CV parser uses its first entry."""
+        return parse_model_specs(self.anthropic_models)
 
     @property
     def visitor_model_specs(self) -> list[tuple[str, str | None]]:
-        """Visitor chat models in fallback order, each with an optional thinking level."""
-        return parse_model_specs(self.visitor_gemini_models or self.gemini_models)
+        """Visitor chat models in fallback order, each with an optional effort level."""
+        return parse_model_specs(self.visitor_anthropic_models or self.anthropic_models)
 
     @property
     def admin_model_specs(self) -> list[tuple[str, str | None]]:
-        """Admin Agent models in fallback order, each with an optional thinking level."""
-        return parse_model_specs(self.admin_gemini_models or self.gemini_models)
+        """Admin Agent models in fallback order, each with an optional effort level."""
+        return parse_model_specs(self.admin_anthropic_models or self.anthropic_models)
 
     @model_validator(mode="after")
     def validate_operating_mode(self):
-        for field in ("gemini_models", "visitor_gemini_models", "admin_gemini_models"):
+        for field in ("anthropic_models", "visitor_anthropic_models", "admin_anthropic_models"):
             value = getattr(self, field)
             if value.strip() and not any(part.strip() for part in value.split(",")):
                 raise ValueError(f"{field} must contain at least one model ID")

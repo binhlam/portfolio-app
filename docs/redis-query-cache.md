@@ -1,5 +1,7 @@
 # Redis query cache — deployment notes
 
+> Provider note (2026-12-03): this dated record describes the Google Gemini adapter the project used at the time. That adapter was removed and the application now calls the Claude API; see [decisions](decisions.md). The text below is kept unchanged as a record.
+
 **Prepared for review; not deployed.** The PR includes query/command separation with one PostgreSQL primary, Redis public-data caching, article-only SSE, and the shared Gemini 3.8 → 3.6 model order. It adds no PostgreSQL replica or gRPC and does not change the public Nginx host.
 
 ## Before the approved deployment

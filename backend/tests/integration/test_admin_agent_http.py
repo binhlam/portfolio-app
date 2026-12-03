@@ -61,18 +61,13 @@ class ScriptedModel:
 
 
 def live_key(settings):
-    key = settings.anthropic_api_key if settings.ai_provider == "anthropic" else settings.gemini_api_key
-    return key.get_secret_value()
+    return settings.anthropic_api_key.get_secret_value()
 
 
 def live_admin_model(settings):
-    if settings.ai_provider == "anthropic":
-        from app.adapters.outbound.ai.claude import ClaudeAdminAgentModel, ClaudeClient
+    from app.adapters.outbound.ai.claude import ClaudeAdminAgentModel, ClaudeClient
 
-        return ClaudeAdminAgentModel(ClaudeClient(live_key(settings), settings.anthropic_model, 120))
-    from app.adapters.outbound.ai.admin_agent_gemini import AdminAgentGeminiAdapter
-
-    return AdminAgentGeminiAdapter(live_key(settings), settings.gemini_model_list, 60)
+    return ClaudeAdminAgentModel(ClaudeClient(live_key(settings), 120), settings.admin_model_specs)
 
 
 def project_values(id="alpha", archive=False, order=0):
@@ -152,8 +147,7 @@ async def system(monkeypatch):
     settings = Settings(
         _env_file=None,
         **database_settings(URL),
-        gemini_models="fixture",
-        gemini_api_key="",
+        anthropic_models="fixture",
         anthropic_api_key="",
         google_client_id="fixture-client",
     )
@@ -1356,7 +1350,7 @@ async def test_all_menus_have_discoverable_search_diagnostics_and_validated_entr
     assert outcomes["inspect_system_monitoring"]["database"] == "connected"
     assert outcomes["read_analytics"]["total_views"] == 0
     status = json.dumps(await app.state.admin_store.read("system_status"))
-    assert "gemini_api_key" not in status and "anthropic_api_key" not in status
+    assert "anthropic_api_key" not in status
     assert (await app.state.admin_store.read("system_status"))["grafana_api"] == "not_connected"
 
 

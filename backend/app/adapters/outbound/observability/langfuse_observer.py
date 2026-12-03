@@ -6,7 +6,7 @@ What leaves the server is decided here, per agent:
 - visitor chat: the visitor's question and the answer, and tool arguments (search keywords, IDs);
 - Admin Agent: the owner's command and the agent's final reply, plus names, statuses, counts, tokens
   and timings — never tool arguments or results, draft content, attachments or document text;
-- model calls (both agents): model, thinking level and token usage — never prompts or model thoughts.
+- model calls (both agents): model, effort level and token usage — never prompts or model thoughts.
 Observability never fails a request: setup or update errors are logged and ignored.
 """
 
@@ -44,22 +44,20 @@ def _error_code(exc: BaseException) -> str:
     return str(getattr(exc, "code", None) or type(exc).__name__)[:100]
 
 
-def gemini_usage(response: Any) -> dict[str, int]:
-    """Gemini usage as Langfuse's non-overlapping buckets.
+def claude_usage(response: Any) -> dict[str, int]:
+    """Claude usage as Langfuse's non-overlapping buckets.
 
-    Gemini's prompt count includes cached tokens and its candidate count excludes thinking tokens,
-    so cached tokens are moved out of "input" and thinking tokens are reported separately.
+    The Messages API already reports uncached input, cache reads and cache writes separately;
+    output tokens include thinking tokens.
     """
-    usage = getattr(response, "usage_metadata", None)
+    usage = getattr(response, "usage", None)
     if usage is None:
         return {}
-    prompt = usage.prompt_token_count or 0
-    cached = min(usage.cached_content_token_count or 0, prompt)
     return {
-        "input": prompt - cached,
-        "input_cached_tokens": cached,
-        "output": usage.candidates_token_count or 0,
-        "output_reasoning_tokens": usage.thoughts_token_count or 0,
+        "input": usage.input_tokens or 0,
+        "input_cached_tokens": usage.cache_read_input_tokens or 0,
+        "input_cache_creation": usage.cache_creation_input_tokens or 0,
+        "output": usage.output_tokens or 0,
     }
 
 
@@ -133,10 +131,10 @@ class AgentObserver:
             metadata={k: v for k, v in (metadata or {}).items() if v is not None} or None,
         )
 
-    def generation(self, model: str, thinking_level: str | None):
+    def generation(self, model: str, effort: str | None):
         return self._observe(
             name=model, as_type="generation", model=model,
-            model_parameters={"thinking_level": thinking_level or "default"},
+            model_parameters={"effort": effort or "default"},
         )
 
     def tool(self, name: str, arguments: dict | None = None):

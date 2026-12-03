@@ -34,7 +34,7 @@ package "Backend · FastAPI process" {
  package "Outbound adapters" #FFF4E8 {
   rectangle "SQLAlchemy\nPostgreSQL persistence" as Persistence
   rectangle "Redis\nCache / invalidation / Pub/Sub" as Redis
-  rectangle "Gemini provider\nMCP client / tool dispatch" as AI
+  rectangle "Claude provider\nMCP client / tool dispatch" as AI
  }
 }
 Browser --> HTTP : HTTP / SSE

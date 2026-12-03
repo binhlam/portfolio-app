@@ -40,7 +40,7 @@ package "AWS Cloud" {
  }
 }
 
-rectangle "Google Gemini API\ngemini-3.8-flash" as Gemini #F1F5F9
+rectangle "Claude API (Anthropic)\nSonnet 5.5 · fallbacks Haiku 5.5 / Sonnet 5" as Claude #F1F5F9
 rectangle "Langfuse Cloud\nEU region · Hobby plan\ntraces · tokens · cost · sessions" as Langfuse #F4F0FA
 
 Visitor --> Edge : HTTPS question\n+ session_id
@@ -53,7 +53,7 @@ Chat -[dashed]-> Observer : question, answer,\ntool arguments, usage
 Admin -[dashed]-> Observer : command, reply,\ntool names, usage
 Observer -[dashed]-> Edge : batched OTLP export
 Edge -[dashed]-> Langfuse : via NAT
-Edge --> Gemini : model calls via NAT
+Edge --> Claude : model calls via NAT
 Owner -[dashed]-> Langfuse : Admin > Agent Observability\nopens the project
 footer Prompts, model thoughts, tool results, admin tool arguments, drafts and attachments stay on the private host
 @enduml

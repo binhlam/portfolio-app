@@ -97,7 +97,7 @@ jobs:
       POSTGRES_USER: portfolio_user
       DB_PASSWORD: portfolio_password
       POSTGRES_DB: portfolio_test
-      GEMINI_MODELS: gemini-3.8-flash,gemini-3.6-flash
+      ANTHROPIC_MODELS: claude-sonnet-5-5,claude-sonnet-5
       RUN_POSTGRES_TESTS: "1"
       RUN_ORDER_DB_TESTS: "1"
       PORTFOLIO_TEST_DATABASE_URL: postgresql+psycopg://portfolio_user:portfolio_password@localhost:5432/portfolio_test
@@ -230,6 +230,7 @@ jobs:
           SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
           BASTION_HOST: ${{ secrets.BASTION_HOST }}
           PRIVATE_HOST: ${{ secrets.PRIVATE_HOST }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
           if [ -z "$BASTION_HOST" ] || [ -z "$PRIVATE_HOST" ] || [ -z "$SSH_PRIVATE_KEY" ]; then
             echo "AWS Bastion/Private EC2 secrets are not configured yet. Skipping remote SSH deployment."
@@ -256,11 +257,14 @@ jobs:
           EOF
           chmod 600 ~/.ssh/config
 
+          # Check out the release, then write the AI settings into the host's .env before anything
+          # is built. The key travels on stdin, so it is in no command line, log or image.
+          ssh private-target "set -e; cd /opt/Portfolio; git fetch origin ${GITHUB_REF_NAME}; git reset --hard origin/${GITHUB_REF_NAME}" < /dev/null
+          printf '%s' "$ANTHROPIC_API_KEY" | ssh private-target "cd /opt/Portfolio && .github/scripts/sync-ai-env.sh .env"
+
           ssh private-target << ENDSSH
             set -e
             cd /opt/Portfolio
-            git fetch origin ${GITHUB_REF_NAME}
-            git reset --hard origin/${GITHUB_REF_NAME}
             docker compose -f docker-compose.prod.yml build < /dev/null
             docker compose -f docker-compose.prod.yml run --rm -T backend alembic upgrade head < /dev/null
             docker compose -f docker-compose.prod.yml up -d < /dev/null

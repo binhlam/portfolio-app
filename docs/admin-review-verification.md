@@ -1,5 +1,7 @@
 # Admin workspace verification — 19 October 2026
 
+> Provider note (2026-12-03): this dated record describes the Google Gemini adapter the project used at the time. That adapter was removed and the application now calls the Claude API; see [decisions](decisions.md). The text below is kept unchanged as a record.
+
 The implementation is present on `feat/admin-ai-agent` and is running in local Docker Compose at `http://localhost`. The report records local verification; production deployment remains separate from the review PR. Mutation acceptance tests used synthetic records in isolated databases. Local runtime changes are the approved schema migration, development-login configuration and verified CDN URL replacement; the real dashboard test draft was rejected.
 
 ## Results

@@ -2,11 +2,11 @@ import asyncio
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
-import httpx
+import anthropic
+import httpx2
 import pytest
-from google.genai import errors, types
 
-from app.adapters.outbound.ai.resilient_gemini import PinnedGeminiLanguageModel
+from app.adapters.outbound.ai.claude import ClaudeClient
 from app.application.ports.chat import ModelTurn, ModelUnavailable, ToolCall, ToolDefinition
 from app.application.use_cases.answer_project_question import AnswerProjectQuestion, ChatFailure
 from app.application.use_cases.resilient_chat import ResilientChat
@@ -115,59 +115,76 @@ async def test_unsupported_and_invalid_tool_never_fall_back_to_weaker_policy():
     g.call.assert_not_awaited()
 
 
-def pinned(*results):
-    m = PinnedGeminiLanguageModel("", "pinned-model", 12)
-    call = AsyncMock(side_effect=list(results))
-    m.client = SimpleNamespace(aio=SimpleNamespace(models=SimpleNamespace(generate_content=call)))
-    return m, call
+REQUEST = httpx2.Request("POST", "https://api.anthropic.com/v1/messages")
+
+
+def status_error(cls, code, **headers):
+    response = httpx2.Response(code, headers=headers, request=REQUEST)
+    return cls("private-provider-payload", response=response, body=None)
+
+
+def reply(stop_reason="end_turn"):
+    usage = SimpleNamespace(input_tokens=1, output_tokens=1, cache_read_input_tokens=0, cache_creation_input_tokens=0)
+    return SimpleNamespace(content=[], stop_reason=stop_reason, usage=usage)
+
+
+class Pinned:
+    """One pinned Claude model behind the shared client; results are served in order."""
+
+    def __init__(self, *results):
+        from tests.unit.test_claude_adapter import FakeMessages
+
+        self.client = ClaudeClient("fixture-key", 12)
+        self.calls = FakeMessages(results)
+        self.client.client = SimpleNamespace(beta=SimpleNamespace(messages=self.calls))
+
+    async def generate(self):
+        return await self.client.create(
+            model="pinned-model", system=[], messages=[], missing_key_message="missing"
+        )
 
 
 async def test_one_transient_retry_then_success(monkeypatch):
     sleep = AsyncMock()
-    monkeypatch.setattr("app.adapters.outbound.ai.resilient_gemini.asyncio.sleep", sleep)
-    response = types.GenerateContentResponse()
-    m, call = pinned(errors.ServerError(503, {"error": {"message": "private"}}), response)
-    assert await m._generate([], types.GenerateContentConfig()) is response
-    assert call.await_count == 2
-    assert {c.kwargs["model"] for c in call.await_args_list} == {"pinned-model"}
+    monkeypatch.setattr("app.adapters.outbound.ai.claude.asyncio.sleep", sleep)
+    response = reply()
+    m = Pinned(status_error(anthropic.InternalServerError, 503), response)
+    assert await m.generate() is response
+    assert [r["model"] for r in m.calls.requests] == ["pinned-model", "pinned-model"]
     assert 0.25 <= sleep.await_args.args[0] <= 0.75
 
 
 @pytest.mark.parametrize(
-    "code,expected",
+    "error,expected",
     [
-        (400, "invalid_request"),
-        (401, "invalid_api_key"),
-        (402, "billing_unavailable"),
-        (403, "invalid_api_key"),
-        (404, "model_unavailable"),
-        (429, "quota_exceeded"),
+        (status_error(anthropic.BadRequestError, 400), "invalid_request"),
+        (status_error(anthropic.AuthenticationError, 401), "invalid_api_key"),
+        (status_error(anthropic.PermissionDeniedError, 403), "invalid_api_key"),
+        (status_error(anthropic.NotFoundError, 404), "model_unavailable"),
+        (status_error(anthropic.RateLimitError, 429), "quota_exceeded"),
     ],
 )
-async def test_provider_error_classification_and_no_payload_leak(code, expected):
-    m, call = pinned(errors.ClientError(code, {"error": {"message": "private-provider-payload"}}))
+async def test_provider_error_classification_and_no_payload_leak(error, expected):
+    m = Pinned(error)
     with pytest.raises(ModelUnavailable) as e:
-        await m._generate([], types.GenerateContentConfig())
+        await m.generate()
     assert e.value.code == expected
     assert "private-provider-payload" not in str(e.value)
-    assert call.await_count == 1
+    assert len(m.calls.requests) == 1
 
 
 async def test_timeout_switches_instead_of_repeating_slow_request():
-    m, call = pinned(httpx.ReadTimeout("private"))
+    m = Pinned(anthropic.APITimeoutError(REQUEST))
     with pytest.raises(ModelUnavailable) as e:
-        await m._generate([], types.GenerateContentConfig())
-    assert e.value.code == "provider_timeout" and call.await_count == 1
+        await m.generate()
+    assert e.value.code == "provider_timeout" and len(m.calls.requests) == 1
 
 
 async def test_partial_token_limited_answer_is_not_returned_as_complete():
-    r = types.GenerateContentResponse(
-        candidates=[types.Candidate(finish_reason=types.FinishReason.MAX_TOKENS)]
-    )
-    m, _ = pinned(r)
+    m = Pinned(reply("max_tokens"))
     with pytest.raises(ModelUnavailable) as e:
-        await m._generate([], types.GenerateContentConfig())
-    assert e.value.code == "truncated_response"
+        await m.generate()
+    assert e.value.code == "response_truncated"
 
 
 async def test_all_models_unavailable_fail_fast_during_cooldown_then_recover(monkeypatch):
@@ -197,38 +214,18 @@ async def test_all_models_unavailable_fail_fast_during_cooldown_then_recover(mon
 
 async def test_long_retry_after_does_not_hold_chat_slot_sleeping(monkeypatch):
     sleep = AsyncMock()
-    monkeypatch.setattr("app.adapters.outbound.ai.resilient_gemini.asyncio.sleep", sleep)
-    error = errors.ServerError(
-        503,
-        {"error": {"message": "private"}},
-        response=httpx.Response(503, headers={"retry-after": "120"}),
-    )
-    m, call = pinned(error)
+    monkeypatch.setattr("app.adapters.outbound.ai.claude.asyncio.sleep", sleep)
+    m = Pinned(status_error(anthropic.InternalServerError, 503, **{"retry-after": "120"}))
     with pytest.raises(ModelUnavailable) as e:
-        await m._generate([], types.GenerateContentConfig())
+        await m.generate()
     assert e.value.retry_after == 120
-    assert call.await_count == 1
+    assert len(m.calls.requests) == 1
     sleep.assert_not_awaited()
 
 
-async def test_sdk_retry_is_disabled_to_avoid_multiplying_attempts(monkeypatch):
-    from unittest.mock import MagicMock
-
-    client = MagicMock()
-    monkeypatch.setattr("app.adapters.outbound.ai.gemini.genai.Client", client)
-    PinnedGeminiLanguageModel("synthetic-test-key", "model", 20)
-    assert client.call_args.kwargs["http_options"].retry_options.attempts == 1
-
-
-async def test_provider_call_deadline_releases_for_fallback():
-    m, call = pinned()
-    m.timeout_seconds = 0.01
-
-    async def slow(**kwargs):
-        await asyncio.sleep(10)
-
-    call.side_effect = slow
-    with pytest.raises(ModelUnavailable) as e:
-        await m._generate([], types.GenerateContentConfig())
-    assert e.value.code == "provider_timeout"
-    assert call.await_count == 1
+async def test_sdk_retry_is_disabled_to_avoid_multiplying_attempts():
+    client = ClaudeClient("synthetic-test-key", 20)
+    assert client.client.max_retries == 0
+    assert client.client.timeout == 20
+    await client.close()
+    await client.close()  # Shared by several agent models, so a second close is harmless.

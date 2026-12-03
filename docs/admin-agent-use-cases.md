@@ -44,6 +44,6 @@ Scrolling and a subtle working indicator respect reduced-motion preferences. Res
 - Dashboard tests cover create/update/delete plus targeted widget add/update/move and schema validation; analytics reads remain read-only.
 - Diagram reuse resolves a real manifest asset; monitoring reports database reachability and explicitly unconnected Grafana.
 - Browser tests cover attachment transfer during a pending request, actual rendered private images, chat refinements, approval, profile form refresh, reload/reject and phone/desktop widths. Existing responsive/navigation/order/recovery regressions remain in the suite.
-- Provider fixtures use synthetic images and disposable PostgreSQL. Opt-in live Gemini tests exercise natural-language image selection/refinement, reject the results and never upload to real S3. Real production/Grafana/S3 verification is a separate deployment step.
+- Provider fixtures use synthetic images and disposable PostgreSQL. Opt-in live model tests exercise natural-language image selection/refinement, reject the results and never upload to real S3. Real production/Grafana/S3 verification is a separate deployment step.
 
 See `admin-agent-coverage-verification.md` for the exact results of this revision.
